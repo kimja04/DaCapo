@@ -1,3 +1,11 @@
+# Team text defaults (LFS rules below override these).
+* text=auto
+.gitattributes text eol=lf
+.editorconfig text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.ps1 text eol=crlf
+
 # Unity .gitattributes Template
 # Source: https://github.com/gitattributes/gitattributes/blob/master/Unity.gitattributes
 # Last synced: 2026-02-04
