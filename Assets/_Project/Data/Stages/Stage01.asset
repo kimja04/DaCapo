@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49e11ee8faf0c49399615a7dccfbcd17, type: 3}
+  m_Name: Stage01
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StageData
+  stageLabel: STAGE 1
+  title: "\uCCAB \uD569\uC8FC\uC758 \uAE30\uC5B5"
+  layout: '#..#..##....
+
+    .#..#.....rG
+
+    #.##.[]...#.
+
+    .........#.#
+
+    .#....##..#.
+
+    S^...#..#...'
+  totalBeats: 17
+  bpm: 96
+  continuousMusic: 1
+  musicIdleDelay: 1
+  musicFadeSeconds: 0.1
+  pauseMusicOnBeat: 1
+  pitchUpSemitones: 1
+  song: {fileID: 0}
+  theme: {fileID: 11400000, guid: b27efbdf32aaa47afb4923d5c7749b8c, type: 2}

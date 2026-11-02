@@ -7,6 +7,23 @@ Unity와 GitHub를 사용하는 팀 게임 프로젝트입니다.
 - 저장소: https://github.com/kimja04/DaCapo
 - 기본 브랜치: `main`
 
+## 현재 게임 버전 실행
+
+이 브랜치는 `feature/UI`의 `51de376` 프로토타입에 도돌이표, 음높이 아이템과 연속 음악 재생을 추가한 버전입니다.
+
+1. GitHub Desktop에서 Fetch origin을 누른 뒤 `codex/gameplay-items-continuous-music` 브랜치를 선택합니다.
+2. Unity **6000.6.7f1**로 프로젝트를 열고 패키지/에셋 임포트를 기다립니다. LFS 에셋이 포인터로 보이면 `git lfs pull`을 실행합니다.
+3. Project 창에서 `Assets/_Project/Scenes/Game.unity`를 열고 Play를 누릅니다. 게임 화면을 클릭한 뒤 방향키/WASD 또는 캐릭터 옆 칸 클릭으로 이동합니다.
+4. Z/Backspace는 되돌리기, R은 초기화입니다. 현재 Stage01은 17박이며 쉼표와 도돌이표 2개가 별점 대상입니다. 음높이 아이템은 별점에 포함되지 않습니다.
+
+일반 이동 중 음악은 이어 재생됩니다. 1초 동안 이동이 없으면 다음 음악 박 경계에서 부드럽게 멈추고, 다시 이동하면 같은 위치에서 재개됩니다. 두 번째 도돌이표는 첫 기호의 칸과 실제 음악 위치로 돌아갑니다. 음높이 아이템은 기본 +1반음입니다.
+
+- 아이템과 확인 경로: [Tools/Item-Guide.md](Tools/Item-Guide.md)
+- 음악 설정과 기존 방식 비교: [Tools/Music-Guide.md](Tools/Music-Guide.md)
+- 선택 사항인 Unity GPT 도구: [Tools/GPT-Unity-Guide.md](Tools/GPT-Unity-Guide.md). 각자 자신의 Codex 로그인과 확장이 필요합니다.
+
+Unity의 `Dacapo > Validate Item Rules`에서 퍼즐/별점 7개 검사를 실행합니다. Play 모드의 `Dacapo > Validate Continuous Music (Play Mode)`는 실제 오디오 11개 검사를 실행합니다. 이 버전은 두 검사 모두 통과했습니다.
+
 ## 팀원 첫 설정 (Windows)
 
 1. GitHub 초대를 수락하고 Unity Hub, Unity **6000.6.7f1**, Git for Windows, GitHub Desktop을 준비합니다. GitHub 로그인은 본인 계정으로 진행합니다.

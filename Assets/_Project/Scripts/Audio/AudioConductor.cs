@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Dacapo
+{
+    /// <summary>
+    /// 소리 담당. 기본 이동은 MovementMusic으로 곡을 이어 재생합니다.
+    /// 기존 조각 재생과 경로 연주 기능도 비교/복원용으로 유지합니다.
+    ///
+    /// 두 가지 재생 방식
+    ///  - PlaySlice   : 길을 짜는 중에 칸을 이동할 때, 그 박의 조각 하나를 바로 들려줌
+    ///  - StartPerformance : 지금까지의 길(악보)을 처음부터 박자에 맞춰 연주 (연주하기/클리어 연주)
+    ///
+    /// 박자의 기준 시계는 이 클래스가 가집니다. 연주 중 박이 시작될 때마다 BeatStarted가 발생하고,
+    /// 배경 이펙트가 쓰는 Pulse(박마다 1에서 0으로 줄어드는 값)도 여기서 만듭니다.
+    ///
+    /// 곡 파일: StageData.song에 넣습니다. 비어 있으면 Resources/PlaceholderSong(임시 곡)을 씁니다.
+    /// 곡 길이를 전체 박 수로 나눈 값이 한 박의 길이가 되므로, 곡은 정확히 박 수만큼의 길이로 편집해 두세요.
+    /// (예: 16박, 96BPM → 10초)
+    /// </summary>
+    public class AudioConductor : MonoBehaviour
+    {
+        /// <summary>연주 중 n번째 박(1부터)이 시작될 때</summary>
+        public event Action<int> BeatStarted;
+        /// <summary>연주가 끝까지 재생되어 끝났을 때 (중간에 멈추면 발생하지 않음)</summary>
+        public event Action PerformanceFinished;
+
+        public bool IsPerforming { get { return performing; } }
+        public bool ContinuousMusicEnabled { get { return movement != null; } }
+        public MovementMusic Movement { get { return movement; } }
+        /// <summary>박 시작 순간 1, 다음 박까지 0으로 줄어드는 값 (배경 이펙트용)</summary>
+        public float Pulse { get; private set; }
+        public float BeatLength { get { return movement != null && !performing ? musicBeatLength : beatLength; } }
+
+        StageTheme theme;
+        AudioSource source;
+        AudioClip clip;
+        MovementMusic movement;
+        float musicBeatLength;
+        readonly Dictionary<int, AudioClip> pitchClips = new Dictionary<int, AudioClip>();
+        float beatLength = 0.625f;
+
+        // 조각 하나를 바로 들려주는 중 (볼륨을 살짝 올렸다 내려 "톡" 소리를 막는다)
+        bool previewing;
+        double envStart, envEnd;
+
+        // 연주 중
+        bool performing;
+        double perfStart;
+        int perfBeat, prevSlice, prevPitch;
+        readonly List<BeatSlot> perfBeats = new List<BeatSlot>();
+
+        public void Init(StageData stage)
+        {
+            theme = stage.theme;
+            clip = stage.song != null ? stage.song : Resources.Load<AudioClip>("PlaceholderSong");
+
+            if (clip != null) beatLength = clip.length / Mathf.Max(1, stage.totalBeats);
+            else
+            {
+                beatLength = 60f / Mathf.Max(1, stage.bpm);
+                Debug.LogWarning("AudioConductor: 곡이 없습니다. StageData의 Song 칸에 곡을 넣어 주세요. (소리 없이 진행합니다)");
+            }
+
+            source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.spatialBlend = 0f;
+            source.clip = clip;
+            musicBeatLength = 60f / Mathf.Max(1, stage.bpm);
+            if (stage.continuousMusic)
+            {
+                // 음높이 획득 순간에 변환 작업으로 멈추지 않도록 로딩 중에 준비합니다.
+                int count = stage.CountTiles(TileKind.ItemPitchUp);
+                GetPitchClip(0);
+                for (int i = 1; i <= Mathf.Min(12, count); i++)
+                    GetPitchClip(Mathf.Clamp(i * stage.pitchUpSemitones, 0, 12));
+                movement = gameObject.AddComponent<MovementMusic>();
+                movement.Init(stage, clip, GetPitchClip);
+            }
+        }
+
+        public void HandleMovement(PuzzleState state, int previousBeats)
+        {
+            StopPerformance(false);
+            if (movement == null) { PlayBeat(state.Beats[previousBeats]); return; }
+            movement.OnMove(state, previousBeats);
+            if (state.Status != Outcome.Playing) movement.Finish(state.Status == Outcome.Success);
+        }
+        public void UndoMovement()
+        {
+            StopPerformance(false);
+            if (movement != null) movement.UndoMove();
+            else StopAll();
+        }
+        public void ResetMovement()
+        {
+            StopAll();
+            if (movement != null) movement.ResetMusic();
+        }
+
+        /// <summary>곡의 slice번째 조각(1부터) 하나를 한 박 길이만큼 들려줍니다.</summary>
+        public void PlaySlice(int slice)
+        {
+            PlayBeat(new BeatSlot(default, BeatKind.Move, slice));
+        }
+
+        public void PlayBeat(BeatSlot slot)
+        {
+            StopAll();
+            if (clip == null || slot.Kind == BeatKind.Rest || slot.Slice <= 0) return;
+            StartSliceAt(slot.Slice, 0f, slot.PitchSemitones);
+            previewing = true;
+            double now = AudioSettings.dspTime;
+            envStart = now;
+            envEnd = now + beatLength;
+            source.SetScheduledEndTime(envEnd);
+        }
+
+        /// <summary>지금까지의 박(악보)을 처음부터 박자에 맞춰 연주합니다.</summary>
+        public void StartPerformance(IReadOnlyList<BeatSlot> beats)
+        {
+            if (clip == null || beats == null || beats.Count == 0) return;
+            if (movement != null) movement.Suspend();
+            source.Stop();
+            previewing = false;
+            perfBeats.Clear();
+            for (int i = 0; i < beats.Count; i++)
+            {
+                perfBeats.Add(beats[i]);
+                if (beats[i].Slice > 0) GetPitchClip(beats[i].PitchSemitones);
+            }
+            performing = true;
+            perfStart = AudioSettings.dspTime + 0.15; // 시작 준비를 위한 아주 짧은 여유
+            perfBeat = 0;
+            prevSlice = -1;
+            prevPitch = -1;
+        }
+
+        public void StopPerformance(bool notifyFinished)
+        {
+            if (!performing) return;
+            performing = false;
+            source.Stop();
+            if (notifyFinished && PerformanceFinished != null) PerformanceFinished();
+        }
+
+        public void StopAll()
+        {
+            previewing = false;
+            StopPerformance(false);
+            if (source != null) source.Stop();
+            if (movement != null) movement.Suspend();
+        }
+
+        void StartSliceAt(int slice, float volume, int semitones)
+        {
+            source.Stop();
+            var pitched = GetPitchClip(semitones);
+            source.clip = pitched;
+            source.pitch = 1f;
+            source.timeSamples = Mathf.Clamp(Mathf.RoundToInt((slice - 1) * beatLength * pitched.frequency), 0, pitched.samples - 1);
+            source.volume = volume;
+            source.Play();
+        }
+
+        AudioClip GetPitchClip(int semitones)
+        {
+            if (!pitchClips.TryGetValue(semitones, out var pitched))
+            {
+                pitched = PitchAudio.CreateVariant(clip, semitones);
+                pitchClips[semitones] = pitched;
+            }
+            return pitched;
+        }
+
+        void Update()
+        {
+            if (theme == null) return;
+            UpdatePulse();
+            if (performing) UpdatePerformance();
+            else if (previewing) UpdatePreview();
+        }
+
+        void UpdatePulse()
+        {
+            double t = performing ? Math.Max(0.0, AudioSettings.dspTime - perfStart) : Time.timeAsDouble;
+            bool live = movement != null && movement.IsPlaying;
+            if (live) t = movement.PositionSeconds;
+            float phase = Mathf.Repeat((float)(t / (live ? musicBeatLength : beatLength)), 1f);
+            float strength = performing || live ? 1f : theme.idlePulse;
+            Pulse = Mathf.Pow(1f - phase, 3f) * strength;
+        }
+
+        void UpdatePreview()
+        {
+            double now = AudioSettings.dspTime;
+            float fadeIn = Mathf.Clamp01((float)((now - envStart) / 0.01));
+            float fadeOut = Mathf.Clamp01((float)((envEnd - now) / 0.04));
+            source.volume = fadeIn * fadeOut;
+            if (now >= envEnd) previewing = false;
+        }
+
+        void UpdatePerformance()
+        {
+            double elapsed = AudioSettings.dspTime - perfStart;
+            int target = elapsed < 0.0 ? 0 : Mathf.FloorToInt((float)(elapsed / beatLength)) + 1;
+
+            while (perfBeat < target && perfBeat < perfBeats.Count)
+            {
+                perfBeat++;
+                var slot = perfBeats[perfBeat - 1];
+                if (BeatStarted != null) BeatStarted(perfBeat);
+
+                if (slot.Slice > 0)
+                {
+                    // 바로 앞 조각의 다음 조각이면 계속 흘러가게 두고(끊김 없음), 아니면 그 조각 위치에서 새로 시작
+                    if (slot.Slice != prevSlice + 1 || slot.PitchSemitones != prevPitch || !source.isPlaying)
+                        StartSliceAt(slot.Slice, 1f, slot.PitchSemitones);
+                    prevSlice = slot.Slice;
+                    prevPitch = slot.PitchSemitones;
+                }
+                else
+                {
+                    // 쉼: 소리를 멈춘다
+                    source.Stop();
+                    prevSlice = -1;
+                }
+            }
+
+            if (perfBeat >= perfBeats.Count && elapsed >= perfBeats.Count * (double)beatLength)
+            {
+                performing = false;
+                source.Stop();
+                if (PerformanceFinished != null) PerformanceFinished();
+            }
+        }
+
+        void OnDestroy()
+        {
+            StopAll();
+            foreach (var pitched in pitchClips.Values) if (pitched != null && pitched != clip) Destroy(pitched);
+            pitchClips.Clear();
+        }
+    }
+}
