@@ -24,6 +24,17 @@ Unity와 GitHub를 사용하는 팀 게임 프로젝트입니다.
 
 Unity의 `Dacapo > Validate Item Rules`에서 퍼즐/별점 7개 검사를 실행합니다. Play 모드의 `Dacapo > Validate Continuous Music (Play Mode)`는 실제 오디오 11개 검사를 실행합니다. 이 버전은 두 검사 모두 통과했습니다.
 
+## Windows 실행 파일 빌드
+
+`Game.unity`가 공유 Scene List의 0번 시작 씬으로 등록되어 있고, Windows Intel 64-bit 프로필이 포함되어 있습니다.
+
+1. Unity의 File → Build Profiles를 엽니다.
+2. 왼쪽 Windows 프로필을 선택합니다. Active 표시가 없으면 해당 프로필을 활성화합니다.
+3. Scene List에서 `_Project/Scenes/Game`의 체크와 순서 0을 확인합니다. Windows 프로필은 공유 Scene List를 사용합니다.
+4. Build 또는 Build And Run을 누르고 프로젝트의 `Builds/Windows` 폴더에 저장합니다. 이 폴더는 Git에서 제외됩니다.
+
+빌드 결과를 다른 PC에 전달할 때는 실행 파일과 함께 생성된 데이터 폴더 및 DLL도 같은 폴더에 포함합니다. 빌드 프로필을 새로 만든 경우에도 공유 Scene List를 사용하면 같은 Game 씬에서 시작합니다.
+
 ## 팀원 첫 설정 (Windows)
 
 1. GitHub 초대를 수락하고 Unity Hub, Unity **6000.6.7f1**, Git for Windows, GitHub Desktop을 준비합니다. GitHub 로그인은 본인 계정으로 진행합니다.
