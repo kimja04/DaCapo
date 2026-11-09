@@ -36,8 +36,14 @@ namespace Dacapo
 
             tiles = new TileView[stage.Width, stage.Height];
             for (int y = 0; y < stage.Height; y++)
+            {
                 for (int x = 0; x < stage.Width; x++)
+                {
                     tiles[x, y] = TileView.Create(grid, "Tile_" + x + "_" + y, stage.GetKind(x, y), theme);
+                    if (stage.GetKind(x, y) == TileKind.Void)
+                        tiles[x, y].gameObject.SetActive(false);
+                }
+            }
 
             Relayout();
         }

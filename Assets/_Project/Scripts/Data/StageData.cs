@@ -5,7 +5,7 @@ namespace Dacapo
 {
     /// <summary>칸의 종류. 맵 글자(layout)와 1:1로 대응합니다.</summary>
     // 기존 값의 순서를 유지해야 저장된 스테이지와 호환됩니다.
-    public enum TileKind { Floor, Wall, Start, Goal, ItemRest, ItemRepeatStart, ItemRepeatEnd, ItemPitchUp }
+    public enum TileKind { Floor, Wall, Start, Goal, ItemRest, ItemRepeatStart, ItemRepeatEnd, ItemPitchUp, Void }
 
     /// <summary>
     /// 스테이지 하나의 "설계도" 파일. 맵 모양, 박자, 곡, 테마가 들어 있습니다.
@@ -18,7 +18,7 @@ namespace Dacapo
         public string stageLabel = "STAGE 1";
         public string title = "첫 합주의 기억";
 
-        [Header("맵: #=벽 .=빈칸 S=출발 G=도착 r=쉼표 [=도돌이표 시작 ]=끝 ^=음높이 상승")]
+        [Header("맵: #=벽 .=빈칸 S=출발 G=도착 r=쉼표 [=도돌이표 시작 ]=끝 ^=음높이 상승 _=허공")]
         [TextArea(6, 14)]
         public string layout =
             "#..#..##....\n" +
@@ -121,6 +121,7 @@ namespace Dacapo
                         case '[': grid[x, y] = TileKind.ItemRepeatStart; break;
                         case ']': grid[x, y] = TileKind.ItemRepeatEnd; break;
                         case '^': grid[x, y] = TileKind.ItemPitchUp; break;
+                        case '_': grid[x, y] = TileKind.Void; break;
                         default: grid[x, y] = TileKind.Floor; break;
                     }
                 }

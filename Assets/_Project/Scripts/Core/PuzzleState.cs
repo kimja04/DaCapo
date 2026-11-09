@@ -152,7 +152,7 @@ namespace Dacapo
         MoveResult Probe(Vector2Int target)
         {
             if (target.x < 0 || target.y < 0 || target.x >= stage.Width || target.y >= stage.Height) return MoveResult.OutOfBounds;
-            if (stage.GetKind(target.x, target.y) == TileKind.Wall) return MoveResult.Wall;
+            if (stage.GetKind(target.x, target.y) == TileKind.Wall || stage.GetKind(target.x, target.y) == TileKind.Void) return MoveResult.Wall;
             foreach (var step in path) if (step.Cell == target) return MoveResult.AlreadyVisited;
             return MoveResult.Moved;
         }

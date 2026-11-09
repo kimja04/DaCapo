@@ -177,8 +177,12 @@ namespace Dacapo
         {
             if (theme == null) return;
 
-            int radius = Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
-            fill.sprite = SpriteFactory.RoundedRect(radius);
+            Sprite blockSprite = Kind == TileKind.Wall ? theme.wallSprite : theme.floorSprite;
+            int radius = blockSprite != null 
+                ? Mathf.Max(2, Mathf.RoundToInt(size * 0.05f))
+                : Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
+            fill.sprite = blockSprite != null ? blockSprite : SpriteFactory.RoundedRect(radius);
+            fill.type = blockSprite != null ? Image.Type.Simple : Image.Type.Sliced;
 
             Color fillColor = theme.floorFill;
             Color borderColor = theme.floorBorder;
@@ -190,7 +194,7 @@ namespace Dacapo
                 case TileKind.Wall:
                     fillColor = theme.wallFill;
                     stroke = 0f;
-                    showWall = true;
+                    showWall = theme.wallSprite == null;
                     break;
                 case TileKind.Goal:
                     fillColor = theme.goalFill;

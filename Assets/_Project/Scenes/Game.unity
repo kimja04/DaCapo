@@ -148,8 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 89b6d5d0a54d74bac8619d231ed4859e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.GameBootstrap
-  stage: {fileID: 11400000, guid: bfbafec9c8c624b109ad78164560ee3a, type: 2}
-  showDemoPath: 1
+  stage: {fileID: 11400000, guid: b5e2c561700ac3d478defbbfa1772750, type: 2}
 --- !u!4 &1298260689
 Transform:
   m_ObjectHideFlags: 0

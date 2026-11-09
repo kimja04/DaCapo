@@ -67,6 +67,8 @@ namespace Dacapo
         public Color goalFill = H(0x15325A);
         [Tooltip("도착점과 아이템 블록의 포인트 색")]
         public Color accent = H(0x7FD6FF);
+        public Sprite floorSprite;
+        public Sprite wallSprite;
 
         [Header("지나온 길 (출발 → 현재로 갈수록 색이 변함)")]
         public Color pathStart = H(0x8B6CF0);
