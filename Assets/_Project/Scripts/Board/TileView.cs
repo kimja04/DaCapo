@@ -20,18 +20,26 @@ namespace Dacapo
         public TileKind Kind { get; private set; }
 
         StageTheme theme;
+        StageArt art;
+        Text symbol,routeLabel;
+        bool collected;
+        Image feedbackTint;
+        float feedbackTime=-1;
+        Color feedbackColor;
         TileState state = TileState.Normal;
         Color pathColor;
         float size;
 
         // 칸 하나를 이루는 그림들 (아래에 있는 것부터 위로 겹쳐 그려짐)
         Image glow, fill, outline, wallMark, goalRing, goalDot, itemIcon;
-        Image startRing, startDot, charDot, charShine;
+        Image startRing, startDot, charDot, charShine, carriedRepeat;
+        bool carryingRepeat;
 
-        public static TileView Create(Transform parent, string name, TileKind kind, StageTheme theme)
+        public static TileView Create(Transform parent, string name, TileKind kind, StageTheme theme, StageArt art=null)
         {
             var rt = UiFactory.Rect(name, parent);
             var view = rt.gameObject.AddComponent<TileView>();
+            view.art=art;
             view.Init(rt, kind, theme);
             return view;
         }
@@ -57,11 +65,29 @@ namespace Dacapo
             wallMark = UiFactory.Img("WallMark", rt, SpriteFactory.Ring(0.11f, 8), Color.white);
             goalRing = UiFactory.Img("GoalRing", rt, SpriteFactory.Ring(0.07f), Color.white);
             goalDot = UiFactory.Img("GoalDot", rt, SpriteFactory.Circle(), Color.white);
-            itemIcon = UiFactory.Img("ItemRest", rt, SpriteFactory.Icon(IconKind.Rest), Color.white);
+            IconKind item = kind == TileKind.ItemRepeatStart ? IconKind.RepeatStart :
+                kind == TileKind.ItemRepeatEnd ? IconKind.RepeatEnd : kind == TileKind.ItemPitchUp ? IconKind.PitchUp : IconKind.Rest;
+            itemIcon = UiFactory.Img("ItemIcon", rt, SpriteFactory.Icon(item), Color.white);
             startRing = UiFactory.Img("StartRing", rt, SpriteFactory.Ring(0.09f), Color.white);
             startDot = UiFactory.Img("StartDot", rt, SpriteFactory.Circle(), Color.white);
             charDot = UiFactory.Img("Character", rt, SpriteFactory.Circle(), Color.white);
             charShine = UiFactory.Img("CharacterShine", rt, SpriteFactory.Circle(), Color.white);
+            carriedRepeat = UiFactory.Img("CarriedRepeat", rt, SpriteFactory.Icon(IconKind.RepeatStart), theme.accent);
+            if(art!=null)
+            {
+                var itemSprite=art.Item(kind);if(itemSprite!=null){itemIcon.sprite=itemSprite;itemIcon.preserveAspect=true;}
+                if(art.player!=null){charDot.sprite=art.player;charDot.preserveAspect=true;}
+                if(art.start!=null){startRing.sprite=art.start;startRing.preserveAspect=true;}
+                if(art.goal!=null){goalRing.sprite=art.goal;goalRing.preserveAspect=true;}
+            }
+            symbol=UiFactory.Label("ItemSymbol",rt,"D.C.",25,theme.accent,TextAnchor.MiddleCenter,FontStyle.Bold);
+            UiFactory.Stretch(symbol.rectTransform);
+            routeLabel=UiFactory.Label("RouteWeight",rt,"",19,Color.white,TextAnchor.UpperCenter,FontStyle.Bold);
+            UiFactory.Stretch(routeLabel.rectTransform);
+            feedbackTint=UiFactory.Img("RouteFeedbackFlash",rt,SpriteFactory.RoundedOutline(10,4),Color.clear,Image.Type.Sliced);
+            UiFactory.Stretch(feedbackTint.rectTransform);feedbackTint.enabled=false;
+            if(theme.rehearsalRoom && (art==null||(kind==TileKind.Wall?art.wall==null:art.floor==null)))
+                RoomDecor.DecorateTile(rt,kind);
 
             Refresh(); // 크기가 정해지기 전에도 이상한 모양이 보이지 않도록 한 번 정리
         }
@@ -93,9 +119,20 @@ namespace Dacapo
         /// <summary>막혔을 때 좌우로 흔들리는 효과</summary>
         public void Shake() { shakeTime = 0f; }
 
+        public void SetCarryingRepeat(bool carrying) { carryingRepeat = carrying; Refresh(); }
+        public void SetCollected(bool value){collected=value;}
+        public void SetRouteLabel(string text,Color color){routeLabel.text=text??"";routeLabel.color=color;}
+        public void PlayFeedback(Color color){feedbackColor=color;feedbackTime=0;feedbackTint.enabled=true;feedbackTint.color=color;}
+
         // Update는 매 프레임 Unity가 불러 줍니다. 효과가 재생 중일 때만 움직임을 계산합니다.
         void Update()
         {
+            if(feedbackTime>=0)
+            {
+                feedbackTime+=Time.deltaTime;
+                var c=feedbackColor;c.a=Mathf.Clamp01(1-feedbackTime/.85f);feedbackTint.color=c;
+                if(feedbackTime>=.85f){feedbackTime=-1;feedbackTint.enabled=false;}
+            }
             if (popTime >= 0f)
             {
                 popTime += Time.deltaTime;
@@ -160,6 +197,7 @@ namespace Dacapo
             {
                 // 처음부터/되돌리기로 길에서 빠진 칸은 진행 중인 효과를 즉시 멈춘다.
                 popTime = lightTime = -1f;
+                feedbackTime=-1;feedbackTint.enabled=false;
                 Rect.localScale = Vector3.one;
             }
             if (state == TileState.Current) transform.SetAsLastSibling(); // 현재 칸이 이웃 칸 위에 그려지게
@@ -171,8 +209,10 @@ namespace Dacapo
         {
             if (theme == null) return;
 
-            int radius = Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
-            fill.sprite = SpriteFactory.RoundedRect(radius);
+            int radius = theme.rehearsalRoom?4:Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
+            var tileSprite=art==null?null:Kind==TileKind.Wall?art.wall:art.floor;
+            fill.sprite = tileSprite!=null?tileSprite:SpriteFactory.RoundedRect(radius);
+            fill.type=tileSprite!=null?art.tileType:Image.Type.Sliced;
 
             Color fillColor = theme.floorFill;
             Color borderColor = theme.floorBorder;
@@ -193,15 +233,21 @@ namespace Dacapo
                     showGoal = true;
                     break;
                 case TileKind.ItemRest:
+                case TileKind.ItemRepeatStart:
+                case TileKind.ItemRepeatEnd:
+                case TileKind.ItemPitchUp:
+                case TileKind.ItemDaCapo:
                     borderColor = theme.accent;
                     stroke = 0.043f;
-                    showItem = true;
+                    showItem = !collected;
                     break;
             }
 
+            if(tileSprite!=null)fillColor=Color.white;
+
             if (state == TileState.Visited)
             {
-                fillColor = Color.Lerp(theme.floorFill, pathColor, theme.visitedBlend);
+                fillColor = Color.Lerp(tileSprite!=null?Color.white:theme.floorFill, pathColor, theme.visitedBlend);
                 borderColor = pathColor;
                 stroke = 0.043f;
                 showWall = showGoal = showItem = false;
@@ -209,7 +255,7 @@ namespace Dacapo
             else if (state == TileState.Current)
             {
                 // 현재 칸도 평소에는 지나온 길과 같은 차분한 색. 캐릭터 점으로만 위치를 알려 준다.
-                fillColor = Color.Lerp(theme.floorFill, pathColor, theme.currentBlend);
+                fillColor = Color.Lerp(tileSprite!=null?Color.white:theme.floorFill, pathColor, theme.currentBlend);
                 borderColor = Color.Lerp(pathColor, Color.white, 0.25f);
                 stroke = 0.043f;
                 showWall = showGoal = showItem = showStart = false;
@@ -227,14 +273,20 @@ namespace Dacapo
                 outline.color = borderColor;
             }
 
-            Mark(wallMark, showWall, size * 0.39f, theme.wallMark);
-            Mark(goalRing, showGoal, size * 0.61f, theme.accent);
-            Mark(goalDot, showGoal, size * 0.30f, theme.accent);
-            Mark(itemIcon, showItem, size * 0.85f, theme.accent);
-            Mark(startRing, showStart, size * 0.48f, theme.pathStart);
-            Mark(startDot, showStart, size * 0.17f, theme.pathStart);
-            Mark(charDot, showChar, size * 0.43f, theme.playerBody);
-            Mark(charShine, showChar, size * 0.13f, theme.playerShine);
+            Mark(wallMark, showWall&&!theme.rehearsalRoom&&tileSprite==null, size * 0.39f, theme.wallMark);
+            bool ownGoal=art!=null&&art.goal!=null,ownStart=art!=null&&art.start!=null,ownPlayer=art!=null&&art.player!=null;
+            bool ownItem=art!=null&&art.Item(Kind)!=null;
+            Mark(goalRing, showGoal, size * (ownGoal?0.85f:0.61f), ownGoal?Color.white:theme.accent);
+            Mark(goalDot, showGoal&&!ownGoal, size * 0.30f, theme.accent);
+            Mark(itemIcon, showItem&&(Kind!=TileKind.ItemDaCapo||ownItem), size * (ownItem?art.itemScale:0.80f), ownItem?Color.white:theme.accent);
+            symbol.enabled=showItem&&Kind==TileKind.ItemDaCapo&&!ownItem;
+            symbol.fontSize=Mathf.Max(14,Mathf.RoundToInt(size*0.25f));
+            Mark(carriedRepeat, carryingRepeat && showChar, size * 0.36f, theme.accent);
+            carriedRepeat.rectTransform.anchoredPosition = new Vector2(size * 0.27f, size * 0.27f);
+            Mark(startRing, showStart, size * (ownStart?0.85f:0.48f), ownStart?Color.white:theme.pathStart);
+            Mark(startDot, showStart&&!ownStart, size * 0.17f, theme.pathStart);
+            Mark(charDot, showChar, size * (ownPlayer?art.playerScale:0.43f), ownPlayer?Color.white:theme.playerBody);
+            Mark(charShine, showChar&&!ownPlayer, size * 0.13f, theme.playerShine);
             charShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
             if (lightTime < 0f) glow.enabled = false; // 빛 번짐은 새 칸에 들어간 순간에만 보인다
         }

@@ -21,6 +21,9 @@ namespace Dacapo
 
         StageTheme theme;
         Text counter;
+        Text itemStatus;
+        Text routeStatus;
+        Text routeMessage;
 
         public static HudView Build(RectTransform canvasRoot, StageData stage)
         {
@@ -46,7 +49,7 @@ namespace Dacapo
             titleBlock.sizeDelta = new Vector2(1000f, BarHeight);
             titleBlock.anchoredPosition = Vector2.zero;
 
-            var label = UiFactory.Label("StageLabel", titleBlock, stage.stageLabel, 28, theme.textMuted, TextAnchor.UpperLeft);
+            var label = UiFactory.Label("StageLabel", titleBlock, stage.stageLabel+(stage.requireAllItems?" / 모든 기호 사용":""), 26, theme.textMuted, TextAnchor.UpperLeft);
             label.rectTransform.anchorMin = new Vector2(0f, 1f);
             label.rectTransform.anchorMax = new Vector2(1f, 1f);
             label.rectTransform.pivot = new Vector2(0f, 1f);
@@ -75,6 +78,51 @@ namespace Dacapo
             AddButton(bar, "ResetButton", x, IconKind.Restart, theme.buttonFill, theme.buttonBorder, theme.buttonIcon, () => ResetClicked?.Invoke());
             x -= BarHeight + 20f;
             AddButton(bar, "UndoButton", x, IconKind.Undo, theme.buttonFill, theme.buttonBorder, theme.buttonIcon, () => UndoClicked?.Invoke());
+            itemStatus = UiFactory.Label("ItemStatus", root, "", 27, theme.textPrimary, TextAnchor.MiddleCenter);
+            itemStatus.rectTransform.anchorMin = new Vector2(0f, 0f);
+            itemStatus.rectTransform.anchorMax = new Vector2(1f, 0f);
+            itemStatus.rectTransform.pivot = new Vector2(0.5f, 0f);
+            itemStatus.rectTransform.sizeDelta = new Vector2(-128f, 42f);
+            itemStatus.rectTransform.anchoredPosition = new Vector2(0f, 68f);
+            var legend = UiFactory.Label("ItemLegend", root,
+                "쉼표: 1회 쉬기     |     도돌이표: 두 번째를 먹으면 첫 위치로 복귀     |     Z 되돌리기 · R 초기화",
+                23, theme.textMuted, TextAnchor.MiddleCenter);
+            legend.rectTransform.anchorMin = new Vector2(0f, 0f);
+            legend.rectTransform.anchorMax = new Vector2(1f, 0f);
+            legend.rectTransform.pivot = new Vector2(0.5f, 0f);
+            legend.rectTransform.sizeDelta = new Vector2(-128f, 40f);
+            legend.rectTransform.anchoredPosition = new Vector2(0f, 20f);
+            legend.text="쉼표 +1박  |  도돌이표: 첫 위치 복귀·중간 길 해제  |  D.C.: 출발 복귀·길 해제  |  Z 되돌리기 · R 초기화";
+            legend.fontSize=21;
+            routeStatus=UiFactory.Label("RouteStatus",root,"",20,theme.textMuted,TextAnchor.MiddleRight);
+            routeStatus.rectTransform.anchorMin=routeStatus.rectTransform.anchorMax=new Vector2(1,1);
+            routeStatus.rectTransform.pivot=new Vector2(1,1);
+            routeStatus.rectTransform.anchoredPosition=new Vector2(-64,-157);
+            routeStatus.rectTransform.sizeDelta=new Vector2(1100,28);
+            routeMessage=UiFactory.Label("RouteMessage",root,"",25,theme.textMuted,TextAnchor.MiddleCenter,FontStyle.Bold);
+            routeMessage.rectTransform.anchorMin=new Vector2(0,0);routeMessage.rectTransform.anchorMax=new Vector2(1,0);
+            routeMessage.rectTransform.pivot=new Vector2(.5f,0);routeMessage.rectTransform.anchoredPosition=new Vector2(0,112);
+            routeMessage.rectTransform.sizeDelta=new Vector2(-128,32);
+        }
+
+        public void SetItems(PuzzleState state)
+        {
+            string repeat = state.HasRepeatMarker ? "도돌이표 소지 · 다음 기호에서 복귀" : "도돌이표 대기";
+            if (state.Beats.Count > 0 && state.Beats[state.Beats.Count - 1].IsTeleport) repeat = "도돌이표 발동 · 첫 위치로 복귀!";
+            itemStatus.text = "별점 아이템 " + state.ItemsUsed + " / " + state.ItemsTotal + "     |     " + repeat;
+        }
+
+        public void SetRouteStatus(bool enabled,bool debug,float? weight)
+        {
+            string detail=debug?" · 정답 선택 "+(weight.HasValue?Mathf.RoundToInt(weight.Value*100)+"%":"저장 데이터 없음"):"";
+            routeStatus.gameObject.SetActive(debug);
+            routeStatus.text="개발용 · 청음 "+(enabled?"ON":"OFF")+" (F3)"+detail;
+        }
+        public void SetRouteMessage(string message,RouteCue cue)
+        {
+            // 경로의 정답 여부를 글이나 경고 색으로 알려주지 않는다.
+            routeMessage.text="";
+            routeMessage.gameObject.SetActive(false);
         }
 
         /// <summary>"13 / 16 박" 표시를 갱신합니다. 숫자 색은 진행에 따라 보라 → 주황으로 변합니다.</summary>

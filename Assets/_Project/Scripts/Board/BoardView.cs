@@ -37,7 +37,7 @@ namespace Dacapo
             tiles = new TileView[stage.Width, stage.Height];
             for (int y = 0; y < stage.Height; y++)
                 for (int x = 0; x < stage.Width; x++)
-                    tiles[x, y] = TileView.Create(grid, "Tile_" + x + "_" + y, stage.GetKind(x, y), theme);
+                    tiles[x, y] = TileView.Create(grid, "Tile_" + x + "_" + y, stage.GetKind(x, y), theme, stage.art);
 
             Relayout();
         }
@@ -95,6 +95,31 @@ namespace Dacapo
         public void PlayEnter(Vector2Int cell) { tiles[cell.x, cell.y].PlayEnter(); }
         public void PlayReject(Vector2Int cell) { tiles[cell.x, cell.y].Shake(); }
 
+        public void ShowState(PuzzleState state)
+        {
+            for(int y=0;y<stage.Height;y++)for(int x=0;x<stage.Width;x++)
+                tiles[x,y].SetCollected(state.IsCollected(new Vector2Int(x,y)));
+            ShowPath(state.Path, state.BeatsUsed,state);
+            foreach (var tile in tiles) tile.SetCarryingRepeat(false);
+            tiles[state.Current.x, state.Current.y].SetCarryingRepeat(state.HasRepeatMarker);
+        }
+
+        public void PlayRouteWarning(Vector2Int cell,Color color){tiles[cell.x,cell.y].PlayFeedback(color);}
+
+        public void ShowRouteWeights(PuzzleState state, Reachability[] choices, bool visible)
+        {
+            foreach(var tile in tiles)tile.SetRouteLabel(null,Color.white);
+            if(!visible)return;
+            for(int i=0;i<4;i++)
+            {
+                if(state.CheckMove((Direction)i)!=MoveResult.Moved)continue;
+                var cell=state.Current+PuzzleState.ToVector((Direction)i);
+                var value=choices[i];
+                tiles[cell.x,cell.y].SetRouteLabel(value==Reachability.Solvable?"가능":value==Reachability.Impossible?"불가":"?",
+                    value==Reachability.Solvable?new Color(0.55f,1,0.7f):value==Reachability.Impossible?new Color(1,0.5f,0.45f):Color.gray);
+            }
+        }
+
         /// <summary>
         /// 지나온 길을 표시합니다. path[0]은 출발 칸, 마지막 원소는 현재 캐릭터가 있는 칸입니다.
         /// currentBeat는 지금까지 사용한 박 수입니다.
@@ -103,7 +128,7 @@ namespace Dacapo
         /// 그래서 한 번 칠해진 칸의 색은 바뀌지 않고, 새 칸에 들어갈 때 켜지는 빛(간접등)도
         /// 그 박의 색을 그대로 따라갑니다. (초반엔 보랏빛, 끝으로 갈수록 주황빛)
         /// </summary>
-        public void ShowPath(IReadOnlyList<PathStep> path, int currentBeat)
+        public void ShowPath(IReadOnlyList<PathStep> path, int currentBeat,PuzzleState state=null)
         {
             foreach (var tile in tiles) tile.SetState(TileState.Normal);
             if (path == null || path.Count == 0) return;
@@ -113,11 +138,11 @@ namespace Dacapo
             for (int i = 0; i < last; i++)
             {
                 var c = path[i].Cell;
-                tiles[c.x, c.y].SetState(TileState.Visited, theme.PathColor(path[i].Beat / total));
+                tiles[c.x, c.y].SetState(TileState.Visited, state!=null&&state.IsRepeatSegment(c)?theme.repeatPathColor:theme.PathColor(path[i].Beat / total));
             }
             var cur = path[last].Cell;
             // 현재 칸 색은 "지금까지 쓴 박"(쉼표로 쉰 박 포함) 기준이라 쉬고 나면 색이 한 단계 더 진행된다.
-            tiles[cur.x, cur.y].SetState(TileState.Current, theme.PathColor(currentBeat / total));
+            tiles[cur.x, cur.y].SetState(TileState.Current, state!=null&&state.IsRepeatSegment(cur)?theme.repeatPathColor:theme.PathColor(currentBeat / total));
         }
     }
 }

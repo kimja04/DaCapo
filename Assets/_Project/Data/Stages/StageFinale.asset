@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 49e11ee8faf0c49399615a7dccfbcd17, type: 3}
+  m_Name: StageFinale
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StageData
+  stageLabel: "FINAL STAGE \xB7 PROTOTYPE"
+  title: "\uB9C8\uC9C0\uB9C9 \uD569\uC8FC"
+  layout: '....#.....rG
+
+    .##.#.###.#.
+
+    .[....#...#.
+
+    .#.####.#.#.
+
+    ....]...#D..
+
+    .##.###.#.#.
+
+    S...#...r...'
+  totalBeats: 47
+  bpm: 96
+  continuousMusic: 1
+  musicIdleDelay: 1
+  musicFadeSeconds: 0.1
+  musicRepeatFadeSeconds: 0.18
+  musicPitchFadeSeconds: 0.22
+  musicRestFadeSeconds: 0.12
+  pauseMusicOnBeat: 1
+  pitchUpSemitones: 1
+  song: {fileID: 0}
+  theme: {fileID: 11400000, guid: cb889d7d39d42dc4bbc1b08bbd10f0ef, type: 2}
+  art: {fileID: 11400000, guid: 9c69188f211a45a42a652217d362e61e, type: 2}
+  requireAllItems: 1
+  routeFeedback: 1
+  routeMap: {fileID: 11400000, guid: f9245986dc479044c8c31d364dbe6b0e, type: 2}
+  feedbackVolume: 0.4
+  feedbackDropPerMove: 0.1
+  feedbackMovesPerDrop: 1
+  feedbackMaxDrop: 6
+  routeSearchNodes: 30000

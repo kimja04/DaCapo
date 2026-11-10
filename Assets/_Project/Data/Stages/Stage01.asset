@@ -18,14 +18,31 @@ MonoBehaviour:
 
     .#..#.....rG
 
-    #.##......#.
+    #.##.[]...#.
 
     .........#.#
 
     .#....##..#.
 
     S....#..#...'
-  totalBeats: 16
+  totalBeats: 17
   bpm: 96
+  continuousMusic: 1
+  musicIdleDelay: 1
+  musicFadeSeconds: 0.1
+  musicRepeatFadeSeconds: 0.18
+  musicPitchFadeSeconds: 0.22
+  musicRestFadeSeconds: 0.12
+  pauseMusicOnBeat: 1
+  pitchUpSemitones: 1
   song: {fileID: 0}
   theme: {fileID: 11400000, guid: b27efbdf32aaa47afb4923d5c7749b8c, type: 2}
+  art: {fileID: 0}
+  requireAllItems: 0
+  routeFeedback: 1
+  routeMap: {fileID: 11400000, guid: 5e21552d4ae04b64fa535f90bf329107, type: 2}
+  feedbackVolume: 0.35
+  feedbackDropPerMove: 0.1
+  feedbackMovesPerDrop: 1
+  feedbackMaxDrop: 6
+  routeSearchNodes: 30000

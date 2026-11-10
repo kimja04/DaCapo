@@ -41,6 +41,7 @@ namespace Dacapo
         float holdTimer;
         Outcome shownOutcome = Outcome.Playing;
         Coroutine autoPlay;
+        RouteFeedback routeFeedback;
 
         public void Init(PuzzleState puzzleState, BoardView boardView, HudView hudView,
             BackgroundView backgroundView, AudioConductor audioConductor, ResultPanel resultPanel)
@@ -55,17 +56,22 @@ namespace Dacapo
             state.Changed += Render;
             state.MoveRejected += OnRejected;
 
-            hud.UndoClicked += () => state.Undo();
-            hud.ResetClicked += () => state.Reset();
+            hud.UndoClicked += UndoMove;
+            hud.ResetClicked += ResetPuzzle;
             hud.PlayClicked += TogglePerformance;
 
             result.ListenClicked += StartPerformance;
-            result.UndoClicked += () => state.Undo();
-            result.RetryClicked += () => state.Reset();
+            result.UndoClicked += UndoMove;
+            result.RetryClicked += ResetPuzzle;
 
             conductor.BeatStarted += OnBeatStarted;
 
             Render();
+            if(state.Stage.routeFeedback)
+            {
+                routeFeedback=gameObject.AddComponent<RouteFeedback>();
+                routeFeedback.Init(state,hud,board);
+            }
         }
 
         // ---------------- 화면 갱신 ----------------
@@ -73,9 +79,9 @@ namespace Dacapo
         // 규칙의 현재 상황을 화면에 그린다.
         void Render()
         {
-            conductor.StopPerformance(false); // 길이 바뀌면 진행 중이던 연주는 멈춘다
-            board.ShowPath(state.Path, state.BeatsUsed);
+            board.ShowState(state);
             hud.SetBeats(state.BeatsUsed, state.TotalBeats);
+            hud.SetItems(state);
             // 진행도(0~1)에 맞춰 배경 색이 서서히 물든다.
             background.SetProgress(state.BeatsUsed / (float)Mathf.Max(1, state.TotalBeats));
             UpdateResult();
@@ -99,11 +105,12 @@ namespace Dacapo
             if (logMoves)
             {
                 string stars = status == Outcome.Success
-                    ? ", 별 " + state.Stars + "개 (아이템 " + state.ItemsUsed + " / " + state.ItemsTotal + " 사용)"
+                    ? ", 별 " + state.Stars + "개 (별점 아이템 " + state.ItemsUsed + " / " + state.ItemsTotal + " 사용)"
                     : "";
                 Debug.Log("결과: " + status + " (" + state.BeatsUsed + " / " + state.TotalBeats + " 박" + stars + ")");
             }
-            if (status == Outcome.Success && autoPlayOnClear) autoPlay = StartCoroutine(PlayAfter(resultDelay + 0.3f));
+            if (status == Outcome.Success && autoPlayOnClear && !conductor.ContinuousMusicEnabled)
+                autoPlay = StartCoroutine(PlayAfter(resultDelay + 0.3f));
         }
 
         IEnumerator PlayAfter(float seconds)
@@ -116,6 +123,7 @@ namespace Dacapo
         void OnRejected(MoveResult reason)
         {
             board.PlayReject(state.Current);
+            if(routeFeedback!=null)routeFeedback.Reject(reason);
             if (!logMoves) return;
             switch (reason)
             {
@@ -153,28 +161,21 @@ namespace Dacapo
 
         MoveResult TryMove(Direction dir)
         {
-            conductor.StopPerformance(false);
+            int previousBeats = state.BeatsUsed;
             var moveResult = state.TryMove(dir);
             if (moveResult == MoveResult.Moved)
             {
                 board.PlayEnter(state.Current);
-                PlayLastMoveSound();
+                conductor.HandleMovement(state, previousBeats);
+                if(routeFeedback!=null)routeFeedback.Analyze(true);
                 if (logMoves && state.AtGoal)
                     Debug.Log("도착! " + state.BeatsUsed + " / " + state.TotalBeats + " 박");
             }
             return moveResult;
         }
 
-        // 방금 이동한 박의 곡 조각을 들려준다. (쉼표로 쉰 박은 소리가 없다)
-        void PlayLastMoveSound()
-        {
-            for (int i = state.Beats.Count - 1; i >= 0; i--)
-            {
-                if (state.Beats[i].Kind != BeatKind.Move) continue;
-                conductor.PlaySlice(state.Beats[i].Slice);
-                return;
-            }
-        }
+        void UndoMove() { heldDir = null; if (state.Undo()) { conductor.UndoMovement(); if(routeFeedback!=null)routeFeedback.ResetBaseline(); } }
+        void ResetPuzzle() { conductor.ResetMovement(); heldDir = null; state.Reset(); if(routeFeedback!=null)routeFeedback.ResetBaseline(); }
 
         void Update()
         {
@@ -187,9 +188,14 @@ namespace Dacapo
         {
             var kb = Keyboard.current;
             if (kb == null) return;
+            if(routeFeedback!=null)
+            {
+                if(kb.f2Key.wasPressedThisFrame)routeFeedback.ToggleDebug();
+                if(kb.f3Key.wasPressedThisFrame)routeFeedback.ToggleEnabled();
+            }
 
-            if (kb.backspaceKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame) state.Undo();
-            if (kb.rKey.wasPressedThisFrame) state.Reset();
+            if (kb.backspaceKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame) { UndoMove(); return; }
+            if (kb.rKey.wasPressedThisFrame) { ResetPuzzle(); return; }
 
             // 결과 화면이 떠 있을 때는 이동 입력을 받지 않는다.
             if (result.IsVisible) { heldDir = null; return; }

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Dacapo
 {
-    public enum IconKind { Play, Undo, Restart, Rest, Star }
+    public enum IconKind { Play, Undo, Restart, Rest, Star, RepeatStart, RepeatEnd, PitchUp }
 
     /// <summary>
     /// 그림 파일 없이, 코드로 모양(둥근 사각형, 원, 고리, 아이콘)을 직접 그려서 Sprite로 만들어 주는 도구.
@@ -195,6 +195,24 @@ namespace Dacapo
                     lines.Add(new[] { V(4.3f, 5.4f), V(4.3f, 9.9f), V(8.8f, 9.9f) });
                     lines.Add(Arc(12, 12, 8, 195, 15, 20));
                     lines.Add(new[] { V(19.7f, 18.6f), V(19.7f, 14.1f), V(15.2f, 14.1f) });
+                    break;
+                case IconKind.RepeatStart:
+                case IconKind.RepeatEnd:
+                {
+                    bool start = kind == IconKind.RepeatStart;
+                    float thick = start ? 6f : 18f, thin = start ? 10f : 14f, dot = start ? 16f : 8f;
+                    lines.Add(new[] { V(thick, 4), V(thick, 20) });
+                    lines.Add(new[] { V(thick + 1.8f, 4), V(thick + 1.8f, 20) });
+                    lines.Add(new[] { V(thin, 4), V(thin, 20) });
+                    lines.Add(Arc(dot, 9, 0.7f, 0, 360, 10));
+                    lines.Add(Arc(dot, 15, 0.7f, 0, 360, 10));
+                    break;
+                }
+                case IconKind.PitchUp:
+                    lines.Add(new[] { V(9, 4), V(7, 21) });
+                    lines.Add(new[] { V(16, 3), V(14, 20) });
+                    lines.Add(new[] { V(4, 10), V(20, 7) });
+                    lines.Add(new[] { V(3, 17), V(19, 14) });
                     break;
                 case IconKind.Star:
                 {

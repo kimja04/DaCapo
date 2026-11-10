@@ -178,6 +178,12 @@ namespace Dacapo
                     messageText.text = "도착점에 닿지 못했어요.\n길을 다시 짜 볼까요?";
                     SetButtons("되돌리기", () => Fire(UndoClicked), "처음부터", () => Fire(RetryClicked));
                     break;
+                case Outcome.MissingItems:
+                    titleText.text = "아직 남은 기호가 있어요";
+                    titleText.color = theme.failColor;
+                    messageText.text = "마지막 합주는 쉼표·도돌이표·D.C.를 모두 사용해야 해요.\n음높이 아이템은 클리어 판정에 영향을 주지 않아요.";
+                    SetButtons("되돌리기", () => Fire(UndoClicked), "처음부터", () => Fire(RetryClicked));
+                    break;
                 default: // Stuck
                     titleText.text = "갈 곳이 없어요";
                     titleText.color = theme.failColor;
@@ -200,9 +206,9 @@ namespace Dacapo
         {
             switch (stars)
             {
-                case 3: return "주어진 아이템을 모두 사용했어요. 완벽해요!";
-                case 2: return "아이템을 일부만 사용했어요.";
-                default: return "아이템 없이 도착했어요.";
+                case 3: return "별점 대상 아이템을 모두 사용했어요. 완벽해요!";
+                case 2: return "별점 대상 아이템을 일부만 사용했어요.";
+                default: return "별점 대상 아이템 없이 도착했어요.";
             }
         }
 

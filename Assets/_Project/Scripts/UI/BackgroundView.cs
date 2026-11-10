@@ -23,12 +23,19 @@ namespace Dacapo
         /// <summary>박자 신호를 주는 오디오 담당. 연결하면 배경이 박자에 맞춰 뛴다. (비워 두어도 동작)</summary>
         public AudioConductor Conductor;
 
-        public static BackgroundView Build(RectTransform root, StageTheme t)
+        public static BackgroundView Build(RectTransform root, StageTheme t, StageArt art=null)
         {
             var layer = UiFactory.Rect("Background", root);
             UiFactory.Stretch(layer);
             var view = layer.gameObject.AddComponent<BackgroundView>();
             view.Create(layer, t);
+            if(art!=null&&art.background!=null)
+            {
+                for(int i=layer.childCount-1;i>=0;i--)Destroy(layer.GetChild(i).gameObject);
+                view.tinted.Clear();view.baseColors.Clear();view.stars.Clear();
+                view.solid=UiFactory.Img("BackgroundArt",layer,art.background,Color.white);
+                UiFactory.Stretch(view.solid.rectTransform);view.customBackground=true;
+            }
             return view;
         }
 
@@ -44,6 +51,7 @@ namespace Dacapo
 
             solid = UiFactory.Img("Solid", layer, null, t.background);
             UiFactory.Stretch(solid.rectTransform);
+            if(t.rehearsalRoom){RoomDecor.Build(layer);return;}
 
             // 번진 빛 (앵커 좌표: 화면 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1))
             Blob(layer, new Vector2(0.125f, 0.833f), 820f, t.nebulaViolet);
@@ -113,6 +121,7 @@ namespace Dacapo
         // 현재 진행 색을 각 요소의 원래 색에 섞어서 칠하고, 박자 신호(Pulse)만큼 크기와 밝기를 키운다.
         void Apply()
         {
+            if(customBackground||theme.rehearsalRoom)return;
             float pulse = Conductor != null ? Conductor.Pulse : 0f;
             Color progressColor = theme.PathColor(current);
             float scale = 1f + pulse * theme.pulseScale;
@@ -135,5 +144,6 @@ namespace Dacapo
                 stars[i].color = s;
             }
         }
+        bool customBackground;
     }
 }

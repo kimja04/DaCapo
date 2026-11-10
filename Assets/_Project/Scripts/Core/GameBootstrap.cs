@@ -44,13 +44,13 @@ namespace Dacapo
             var canvas = UiFactory.CreateCanvas();
             var root = (RectTransform)canvas.transform;
 
-            var background = BackgroundView.Build(root, theme);
+            var background = BackgroundView.Build(root, theme, stage.art);
 
             // 맵이 들어갈 영역: 상단 바 아래부터 화면 아래쪽 여백 전까지
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero;
             boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(64f, 48f);    // 왼쪽 64, 아래 48
+            boardArea.offsetMin = new Vector2(64f, 144f);   // 하단 아이템 안내 영역
             boardArea.offsetMax = new Vector2(-64f, -184f); // 오른쪽 64, 위 184 (상단 바 자리)
             var board = BoardView.Create(boardArea, stage);
 
