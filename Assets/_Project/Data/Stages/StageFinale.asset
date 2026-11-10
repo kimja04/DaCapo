@@ -44,7 +44,7 @@ MonoBehaviour:
   routeFeedback: 1
   routeMap: {fileID: 11400000, guid: f9245986dc479044c8c31d364dbe6b0e, type: 2}
   feedbackVolume: 0.4
-  feedbackDropPerMove: 0.5
-  feedbackMovesPerDrop: 3
+  feedbackDropPerMove: 0.1
+  feedbackMovesPerDrop: 1
   feedbackMaxDrop: 6
   routeSearchNodes: 30000

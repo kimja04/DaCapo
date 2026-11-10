@@ -65,9 +65,9 @@ namespace Dacapo
         public RouteMap routeMap;
         [HideInInspector] public float feedbackVolume = 0.35f;
         [Tooltip("완주 불가능한 길을 아래 이동 간격만큼 진행했을 때 원곡을 낮추는 반음 수. 재생 속도와 점수는 유지합니다.")]
-        [Range(0.1f,1f)] public float feedbackDropPerMove = 0.5f;
-        [Tooltip("잘못된 길에서 몇 칸 이동할 때마다 음높이를 낮출지 설정. 기본 3칸, 첫 두 칸은 정상 높이입니다.")]
-        [Range(1,6)] public int feedbackMovesPerDrop = 3;
+        [Range(0.1f,1f)] public float feedbackDropPerMove = 0.1f;
+        [Tooltip("잘못된 길에서 몇 칸 이동할 때마다 음높이를 낮출지 설정. 기본 1칸마다 0.1반음입니다.")]
+        [Range(1,6)] public int feedbackMovesPerDrop = 1;
         [Tooltip("원곡이 낮아지는 최대 반음 수")]
         [Range(1f,12f)] public float feedbackMaxDrop = 6f;
         [Range(1000,100000)] public int routeSearchNodes = 30000;

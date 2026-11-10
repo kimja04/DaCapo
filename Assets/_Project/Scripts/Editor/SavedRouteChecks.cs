@@ -159,9 +159,9 @@ namespace Dacapo.EditorTools
                 {
                     case 0:
                         sounds=Feedback.SoundCount;MoveLive('R');
-                        Require(Feedback.Weight==0&&Feedback.LastCue==RouteCue.Impossible&&Music.RoutePitch==0&&Feedback.WrongSteps==1,"첫 잘못된 칸에서 음높이가 내려감");
-                        MoveLive('R');Require(Music.RoutePitch==0&&Feedback.WrongSteps==2,"두 번째 잘못된 칸에서 음높이가 내려감");
-                        MoveLive('R');Require(Mathf.Approximately(Music.RoutePitch,-.5f)&&Feedback.WrongSteps==3,"세 번째 잘못된 칸의 하강 누락");
+                        Require(Feedback.Weight==0&&Feedback.LastCue==RouteCue.Impossible&&Mathf.Approximately(Music.RoutePitch,-.1f)&&Feedback.WrongSteps==1,"첫 칸 -0.1반음 누락");
+                        MoveLive('R');Require(Mathf.Approximately(Music.RoutePitch,-.2f)&&Feedback.WrongSteps==2,"두 번째 칸 -0.2반음 누락");
+                        MoveLive('R');Require(Mathf.Approximately(Music.RoutePitch,-.3f)&&Feedback.WrongSteps==3,"세 번째 칸 -0.3반음 누락");
                         NoRouteHints();
                         // GetOutputData의 첫 호출은 기록 버퍼를 준비한다. 다음 오디오 블록을 기다려 검사한다.
                         foreach(var voice in live.GetComponents<AudioSource>())if(voice.isPlaying)voice.GetOutputData(new float[1024],0);
@@ -172,23 +172,23 @@ namespace Dacapo.EditorTools
                         Require(source!=null&&source.clip.name.Contains("_Pitch-")&&source.pitch==1f,"원곡 하강 버전 재생 또는 속도 유지 실패");
                         var pcm=new float[1024];source.GetOutputData(pcm,0);float peak=0;foreach(float sample in pcm)peak=Mathf.Max(peak,Mathf.Abs(sample));
                         Require(peak>.001f,"실제 원곡 PCM 출력 없음: "+peak);
-                        NoStepSound();results.Add("PASS 첫 두 칸 정상·세 번째 칸 -0.5반음·원곡 PCM 출력·속도 유지");next=EditorApplication.timeSinceStartup+.1;break;
+                        NoStepSound();results.Add("PASS 한 칸마다 -0.1/-0.2/-0.3반음·원곡 PCM 출력·속도 유지");next=EditorApplication.timeSinceStartup+.1;break;
                     case 2:
-                        sounds=Feedback.SoundCount;MoveLive('U');Require(Music.RoutePitch==-.5f,"네 번째 칸에서 추가 하강");
-                        MoveLive('U');Require(Music.RoutePitch==-.5f,"다섯 번째 칸에서 추가 하강");MoveLive('L');
-                        Require(Feedback.Weight==0&&Feedback.LastCue==RouteCue.Impossible&&Music.RoutePitch==-1f,"여섯 번째 칸의 원곡 하강 누락");
-                        Require(Feedback.WrongSteps==6&&Mathf.Approximately(Feedback.PitchSemitones,-1f),"3칸 간격 하강 누락");
+                        sounds=Feedback.SoundCount;MoveLive('U');Require(Mathf.Approximately(Music.RoutePitch,-.4f),"네 번째 칸 -0.4반음 누락");
+                        MoveLive('U');Require(Mathf.Approximately(Music.RoutePitch,-.5f),"다섯 번째 칸 -0.5반음 누락");MoveLive('L');
+                        Require(Feedback.Weight==0&&Feedback.LastCue==RouteCue.Impossible&&Mathf.Approximately(Music.RoutePitch,-.6f),"여섯 번째 칸 -0.6반음 누락");
+                        Require(Feedback.WrongSteps==6&&Mathf.Approximately(Feedback.PitchSemitones,-.6f),"한 칸 간격 하강 누락");
                         Feedback.Analyze(false);Require(Feedback.WrongSteps==6,"같은 상태 조회로 중복 하강");
                         int unchanged=Feedback.SoundCount;
                         typeof(GameController).GetMethod("TryMove",Flags).Invoke(live,new object[]{Direction.Down});
                         Require(Feedback.WrongSteps==6&&Feedback.SoundCount==unchanged,"거절 입력이 음높이를 낮춤");
                         NoRouteHints();
-                        results.Add("PASS 3·6칸에서만 하강, 중복 조회·거절 입력 제외");
+                        results.Add("PASS 4~6칸도 0.1반음 누적, 중복 조회·거절 입력 제외");
                         UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.5f),"6→5칸 Undo 높이");
-                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.5f),"5→4칸 Undo 높이");
-                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.5f),"4→3칸 Undo 높이");
-                        UndoLive();Require(Feedback.PitchSemitones==0,"3→2칸 Undo 높이");
-                        UndoLive();Require(Feedback.PitchSemitones==0,"2→1칸 Undo 높이");
+                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.4f),"5→4칸 Undo 높이");
+                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.3f),"4→3칸 Undo 높이");
+                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.2f),"3→2칸 Undo 높이");
+                        UndoLive();Require(Mathf.Approximately(Feedback.PitchSemitones,-.1f),"2→1칸 Undo 높이");
                         UndoLive();Require(Feedback.WrongSteps==0&&Feedback.PitchSemitones==0,"정상 경로 높이 복구");
                         MoveLive('R');ResetLive();Require(Feedback.WrongSteps==0&&Feedback.PitchSemitones==0,"초기화 후 하강 잔류");
                         Require(Music.RoutePitch==0&&LiveState.PitchSemitones==0,"원곡 초기화 또는 삭제 아이템 효과 잔류");
@@ -197,7 +197,7 @@ namespace Dacapo.EditorTools
                         try
                         {
                             LiveState.Stage.feedbackMaxDrop=1;Feedback.ToggleEnabled();unchanged=Feedback.SoundCount;
-                            foreach(char c in "RRRUULLLU")MoveLive(c);
+                            foreach(char c in "RRRUULLLUUU")MoveLive(c);
                             Require(Feedback.PitchSemitones==-1&&Feedback.SoundCount==unchanged,"최대 하강 또는 음소거 실패");
                             Require(Music.RoutePitch==0&&Music.Movement.IsPlaying,"F3가 원곡까지 꺼버림");NoStepSound();
                         }

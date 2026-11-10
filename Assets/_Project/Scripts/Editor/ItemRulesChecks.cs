@@ -22,7 +22,7 @@ namespace Dacapo.EditorTools
             Check("도돌이표 반대 순서와 연속 쌍", ReverseAndMultiplePairs);
             Check("쉼표/정확 도착/별점 회귀", RestAndScore);
             Check("Stage01 실제 경로 17박/모든 아이템/3성", StageSolution);
-            Check("원곡 -0.5/-1/-6반음의 실제 주파수 및 길이 보존", AudioPitch);
+            Check("원곡 -0.1/-0.2/-0.5/-1/-6반음의 실제 주파수 및 길이 보존", AudioPitch);
             var report = new Report { utc = DateTime.UtcNow.ToString("o"), passed = results.FindAll(s => s.StartsWith("PASS")).Count, results = results.ToArray() };
             File.WriteAllText("Library/DaCapoItemChecks.json", JsonUtility.ToJson(report, true));
             if (report.passed == results.Count) Debug.Log("DACAPO_ITEM_CHECKS: " + report.passed + "/" + results.Count + " PASS\n" + string.Join("\n", results));
@@ -149,7 +149,7 @@ namespace Dacapo.EditorTools
             var original = AudioClip.Create("ItemTest440Hz", pcm.Length, 1, rate, false); original.SetData(pcm, 0);
             try
             {
-                foreach (float semitones in new[] { -.5f, -1f, -6f })
+                foreach (float semitones in new[] { -.1f, -.2f, -.5f, -1f, -6f })
                 {
                     var shifted = PitchAudio.CreateVariant(original, semitones);
                     try
@@ -163,7 +163,7 @@ namespace Dacapo.EditorTools
                             if (data[i - 1] <= 0 && data[i] > 0) crossings++;
                         }
                         double expected = 440.0 * Math.Pow(2.0, semitones / 12.0);
-                        Require(Math.Abs(crossings - expected) < 5.0, "주파수: " + crossings + "Hz, 기대 " + expected.ToString("F2") + "Hz");
+                        Require(Math.Abs(crossings - expected) < (Math.Abs(semitones)<.5f?1.5:5.0), "주파수: " + crossings + "Hz, 기대 " + expected.ToString("F2") + "Hz");
                     }
                     finally { if (shifted != original) UnityEngine.Object.DestroyImmediate(shifted); }
                 }

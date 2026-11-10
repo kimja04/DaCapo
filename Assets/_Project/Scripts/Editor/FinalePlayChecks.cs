@@ -44,9 +44,9 @@ namespace Dacapo.EditorTools
                         Require(feedback.Weight.Value>0,"시작 상태의 완주 가능성 누락");
                         var moved=(MoveResult)typeof(GameController).GetMethod("TryMove",Flags).Invoke(controller,new object[]{Direction.Right});
                         Require(moved==MoveResult.Moved,"잘못된 갈림길 테스트 진입 실패");
-                        Require(controller.GetComponent<AudioConductor>().RoutePitch==0,"첫 잘못된 칸에서 하강");
+                        Require(Mathf.Approximately(controller.GetComponent<AudioConductor>().RoutePitch,-.1f),"첫 칸 -0.1반음 누락");
                         typeof(GameController).GetMethod("TryMove",Flags).Invoke(controller,new object[]{Direction.Right});
-                        Require(controller.GetComponent<AudioConductor>().RoutePitch==0,"두 번째 잘못된 칸에서 하강");
+                        Require(Mathf.Approximately(controller.GetComponent<AudioConductor>().RoutePitch,-.2f),"두 번째 칸 -0.2반음 누락");
                         typeof(GameController).GetMethod("TryMove",Flags).Invoke(controller,new object[]{Direction.Right});
                         phase=2;timeout=EditorApplication.timeSinceStartup+10;next=EditorApplication.timeSinceStartup+.15;return;
                     }

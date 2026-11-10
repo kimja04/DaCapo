@@ -76,7 +76,10 @@ namespace Dacapo
                 // 이동 중 변환 비용이 생기지 않도록 원곡의 하강 버전을 시작 시 준비한다.
                 if(stage.routeFeedback&&stage.routeMap!=null)
                 {
-                    float drop=Mathf.Max(.1f,stage.feedbackDropPerMove),max=Mathf.Max(0,stage.feedbackMaxDrop);
+                    float drop=Mathf.Max(.1f,stage.feedbackDropPerMove);
+                    // 실제 박 예산에서 도달할 수 없는 하강 버전은 만들지 않는다.
+                    int maxDrops=Mathf.Max(0,stage.totalBeats)/Mathf.Max(1,stage.feedbackMovesPerDrop);
+                    float max=Mathf.Min(Mathf.Max(0,stage.feedbackMaxDrop),maxDrops*drop);
                     for(int i=1;i<=Mathf.CeilToInt(max/drop);i++)GetPitchClip(-Mathf.Min(i*drop,max));
                 }
                 movement = gameObject.AddComponent<MovementMusic>();
