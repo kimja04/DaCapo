@@ -16,13 +16,13 @@ namespace Dacapo.EditorTools
         public static void Run()
         {
             results.Clear();
-            Check("음높이 적용/되돌리기/초기화", PitchAndUndo);
+            Check("삭제된 음높이 아이템은 바닥·획득 효과 없음", PitchAndUndo);
             Check("음높이 획득/미획득과 무관한 1/2/3성 판정", PitchDoesNotAffectScore);
             Check("첫 도돌이표 복귀 + 음악 위치 + 방문 기록 + 재발동 방지", TeleportAndUndo);
             Check("도돌이표 반대 순서와 연속 쌍", ReverseAndMultiplePairs);
             Check("쉼표/정확 도착/별점 회귀", RestAndScore);
             Check("Stage01 실제 경로 17박/모든 아이템/3성", StageSolution);
-            Check("음높이 +1/+12 변환 주파수 및 길이 보존", AudioPitch);
+            Check("원곡 -0.5/-1/-6반음의 실제 주파수 및 길이 보존", AudioPitch);
             var report = new Report { utc = DateTime.UtcNow.ToString("o"), passed = results.FindAll(s => s.StartsWith("PASS")).Count, results = results.ToArray() };
             File.WriteAllText("Library/DaCapoItemChecks.json", JsonUtility.ToJson(report, true));
             if (report.passed == results.Count) Debug.Log("DACAPO_ITEM_CHECKS: " + report.passed + "/" + results.Count + " PASS\n" + string.Join("\n", results));
@@ -48,13 +48,13 @@ namespace Dacapo.EditorTools
             try
             {
                 var s = new PuzzleState(stage);
-                Walk(s, Direction.Right); Require(s.PitchSemitones == 1 && s.Beats[0].PitchSemitones == 1, "첫 반음");
-                Walk(s, Direction.Right); Require(s.PitchSemitones == 2 && s.ItemsUsed == 0 && s.ItemsTotal == 0, "음높이 누적/점수 제외");
-                s.Undo(); Require(s.PitchSemitones == 1 && s.ItemsUsed == 0, "되돌리기/점수 제외");
-                Walk(s, Direction.Right, Direction.Right); Require(s.Beats[2].PitchSemitones == 2, "일반 칸에서도 유지");
+                Walk(s, Direction.Right); Require(s.PitchSemitones == 0 && s.Beats[0].PitchSemitones == 0&&stage.GetKind(1,0)==TileKind.Floor, "삭제 아이템 바닥 처리");
+                Walk(s, Direction.Right); Require(s.PitchSemitones == 0 && s.ItemsUsed == 0 && s.ItemsTotal == 0, "삭제 아이템 수집/효과 없음");
+                s.Undo(); Require(s.PitchSemitones == 0 && s.ItemsUsed == 0, "되돌리기/점수 제외");
+                Walk(s, Direction.Right, Direction.Right); Require(s.Beats[2].PitchSemitones == 0, "일반 칸에서도 유지");
                 s.Reset(); Require(s.PitchSemitones == 0 && s.ItemsUsed == 0 && s.BeatsUsed == 0, "초기화");
                 stage.pitchUpSemitones = 12; Walk(s, Direction.Right, Direction.Right);
-                Require(s.PitchSemitones == 12, "최대 음높이");
+                Require(s.PitchSemitones == 0, "기존 설정으로 상승 아이템이 재활성화됨");
             }
             finally { UnityEngine.Object.DestroyImmediate(stage); }
         }
@@ -77,7 +77,7 @@ namespace Dacapo.EditorTools
                     Require(actual.Stars == stars[i] && actual.Stars == plain.Stars, "별점 불변: 사례 " + i);
                     Require(actual.ItemsUsed == plain.ItemsUsed && actual.ItemsTotal == plain.ItemsTotal, "분자/분모에서 모두 제외");
                     Require(actual.BeatsUsed == plain.BeatsUsed, "이동 비용 불변");
-                    Require(actual.PitchSemitones == (i == 4 ? 0 : 1), "획득/미획득 음높이 효과 유지");
+                    Require(actual.PitchSemitones == 0, "삭제된 상승 아이템 효과 잔류");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(stage); UnityEngine.Object.DestroyImmediate(baseline); }
             }
@@ -93,7 +93,7 @@ namespace Dacapo.EditorTools
                 Require(s.Current == new Vector2Int(1, 0) && s.BeatsUsed == 3 && !s.HasRepeatMarker, "두 번째 획득 즉시 0박 복귀");
                 Require(s.Beats[2].IsTeleport && s.Beats[2].EntryCell == new Vector2Int(3, 0), "입구/출구 기록");
                 Require(s.Beats[2].Slice == s.Beats[0].Slice, "음악 시작점 복귀");
-                Require(s.TryMove(Direction.Right) == MoveResult.AlreadyVisited, "방문 기록 유지");
+                Require(!s.IsVisited(new Vector2Int(2,0)) && s.IsVisited(new Vector2Int(3,0)), "중간 길 해제/끝점 유지");
                 Require(s.ItemsUsed == 2, "한 쌍 점수");
                 s.Undo(); Require(s.Current == new Vector2Int(2, 0) && s.HasRepeatMarker && s.ItemsUsed == 1, "발동 전 복원");
                 Walk(s, Direction.Right); Require(s.Current == new Vector2Int(1, 0), "재시도");
@@ -137,7 +137,7 @@ namespace Dacapo.EditorTools
             var s = new PuzzleState(stage);
             Walk(s, Direction.Right, Direction.Right, Direction.Up, Direction.Right, Direction.Up, Direction.Right,
                 Direction.Up, Direction.Right, Direction.Right);
-            Require(s.Current == new Vector2Int(5, 2) && s.BeatsUsed == 9 && s.PitchSemitones == 1, "도돌이표 실제 위치");
+            Require(s.Current == new Vector2Int(5, 2) && s.BeatsUsed == 9 && s.PitchSemitones == 0, "도돌이표 실제 위치");
             Walk(s, Direction.Up, Direction.Right, Direction.Right, Direction.Right, Direction.Right, Direction.Right, Direction.Right);
             Require(s.Status == Outcome.Success && s.BeatsUsed == 17 && s.Stars == 3 && s.ItemsUsed == 3 && s.ItemsTotal == 3, "17박 3성 클리어/음높이 제외");
         }
@@ -149,7 +149,7 @@ namespace Dacapo.EditorTools
             var original = AudioClip.Create("ItemTest440Hz", pcm.Length, 1, rate, false); original.SetData(pcm, 0);
             try
             {
-                foreach (int semitones in new[] { 1, 12 })
+                foreach (float semitones in new[] { -.5f, -1f, -6f })
                 {
                     var shifted = PitchAudio.CreateVariant(original, semitones);
                     try

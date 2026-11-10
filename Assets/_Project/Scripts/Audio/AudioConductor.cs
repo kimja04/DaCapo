@@ -29,6 +29,7 @@ namespace Dacapo
         public bool IsPerforming { get { return performing; } }
         public bool ContinuousMusicEnabled { get { return movement != null; } }
         public MovementMusic Movement { get { return movement; } }
+        public float RoutePitch { get; private set; }
         /// <summary>박 시작 순간 1, 다음 박까지 0으로 줄어드는 값 (배경 이펙트용)</summary>
         public float Pulse { get; private set; }
         public float BeatLength { get { return movement != null && !performing ? musicBeatLength : beatLength; } }
@@ -38,7 +39,7 @@ namespace Dacapo
         AudioClip clip;
         MovementMusic movement;
         float musicBeatLength;
-        readonly Dictionary<int, AudioClip> pitchClips = new Dictionary<int, AudioClip>();
+        readonly Dictionary<float, AudioClip> pitchClips = new Dictionary<float, AudioClip>();
         float beatLength = 0.625f;
 
         // 조각 하나를 바로 들려주는 중 (볼륨을 살짝 올렸다 내려 "톡" 소리를 막는다)
@@ -71,14 +72,24 @@ namespace Dacapo
             musicBeatLength = 60f / Mathf.Max(1, stage.bpm);
             if (stage.continuousMusic)
             {
-                // 음높이 획득 순간에 변환 작업으로 멈추지 않도록 로딩 중에 준비합니다.
-                int count = stage.CountTiles(TileKind.ItemPitchUp);
                 GetPitchClip(0);
-                for (int i = 1; i <= Mathf.Min(12, count); i++)
-                    GetPitchClip(Mathf.Clamp(i * stage.pitchUpSemitones, 0, 12));
+                // 이동 중 변환 비용이 생기지 않도록 원곡의 하강 버전을 시작 시 준비한다.
+                if(stage.routeFeedback&&stage.routeMap!=null)
+                {
+                    float drop=Mathf.Max(.1f,stage.feedbackDropPerMove),max=Mathf.Max(0,stage.feedbackMaxDrop);
+                    for(int i=1;i<=Mathf.CeilToInt(max/drop);i++)GetPitchClip(-Mathf.Min(i*drop,max));
+                }
                 movement = gameObject.AddComponent<MovementMusic>();
-                movement.Init(stage, clip, GetPitchClip);
+                movement.Init(stage, clip, semitones=>GetPitchClip(semitones+RoutePitch));
             }
+        }
+
+        public void SetRoutePitch(float semitones)
+        {
+            semitones=Mathf.Round(Mathf.Clamp(semitones,-12f,0f)*10000f)/10000f;
+            if(Mathf.Approximately(RoutePitch,semitones))return;
+            RoutePitch=semitones;
+            if(movement!=null)movement.RefreshRoutePitch();
         }
 
         public void HandleMovement(PuzzleState state, int previousBeats)
@@ -97,6 +108,7 @@ namespace Dacapo
         public void ResetMovement()
         {
             StopAll();
+            RoutePitch=0f;
             if (movement != null) movement.ResetMusic();
         }
 
@@ -157,7 +169,7 @@ namespace Dacapo
         void StartSliceAt(int slice, float volume, int semitones)
         {
             source.Stop();
-            var pitched = GetPitchClip(semitones);
+            var pitched = GetPitchClip(semitones+RoutePitch);
             source.clip = pitched;
             source.pitch = 1f;
             source.timeSamples = Mathf.Clamp(Mathf.RoundToInt((slice - 1) * beatLength * pitched.frequency), 0, pitched.samples - 1);
@@ -165,8 +177,9 @@ namespace Dacapo
             source.Play();
         }
 
-        AudioClip GetPitchClip(int semitones)
+        AudioClip GetPitchClip(float semitones)
         {
+            semitones=Mathf.Round(semitones*10000f)/10000f;
             if (!pitchClips.TryGetValue(semitones, out var pitched))
             {
                 pitched = PitchAudio.CreateVariant(clip, semitones);

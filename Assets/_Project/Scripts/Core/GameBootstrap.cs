@@ -44,7 +44,7 @@ namespace Dacapo
             var canvas = UiFactory.CreateCanvas();
             var root = (RectTransform)canvas.transform;
 
-            var background = BackgroundView.Build(root, theme);
+            var background = BackgroundView.Build(root, theme, stage.art);
 
             // 맵이 들어갈 영역: 상단 바 아래부터 화면 아래쪽 여백 전까지
             var boardArea = UiFactory.Rect("BoardArea", root);

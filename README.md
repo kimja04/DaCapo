@@ -80,3 +80,7 @@ Git의 로컬 설정은 복제되지 않으므로 **팀원 각자가 설정 스�
 팀원 초대와 `main`의 Pull Request 검토 규칙은 저장소 소유자가 팀 구성에 맞춰 적용합니다. 현재 설정 작업에서는 팀원 초대와 원격 접근 규칙을 변경하지 않습니다.
 
 Smart Merge 참고: https://docs.unity.com/en-us/engine/6000.6/manual/get-started/project-configuration/version-control/smart-merge
+
+## 최종 스테이지 프로토타입 (2026-11-09)
+
+Unity 메뉴 Dacapo > Finale > Open Prototype으로 Finale 씬을 열고 Play합니다. 목표는 모든 별점 기호를 사용해 정확히 47박 도착입니다. 이미지 교체는 Dacapo > Finale > Select Art Slots에서 설정합니다. 자세한 규칙·청음 피드백·검증 방법은 Tools/Finale-Prototype-Guide.md에 있습니다.

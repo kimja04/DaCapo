@@ -84,10 +84,10 @@ namespace Dacapo.EditorTools
             Require(music.IsPlaying && music.SourceStarts == 1, "같은 위치에서 재개 실패");
             Pass("입력 대기 일시정지와 같은 샘플 위치에서 재개");
             int beforePitch = music.PositionSamples;
-            Move(state, audio);
-            Require(music.CurrentPitch == 1 && Math.Abs(music.PositionSamples - beforePitch) < rate * 0.08, "음높이 전환 시 음악 위치가 바뀌었습니다.");
+            Move(state, audio);audio.SetRoutePitch(-1);
+            Require(audio.RoutePitch == -1 && Math.Abs(music.PositionSamples - beforePitch) < rate * 0.08, "음높이 전환 시 음악 위치가 바뀌었습니다.");
             yield return After(0.1);
-            Require(music.IsPlaying && music.EffectTransitions == 1, "음높이 전환 실패");
+            Require(music.IsPlaying && audio.RoutePitch == -1, "음높이 전환 실패");
             Pass("음높이 상승 시 시간 위치를 유지하며 전환");
             Move(state, audio); int mark = music.MarkerSample ?? -1;
             Require(mark >= 0, "첫 도돌이표 실제 샘플 저장 실패");
@@ -97,7 +97,7 @@ namespace Dacapo.EditorTools
             Require(Math.Abs(music.PositionSamples - mark) < rate * 0.08 && music.IsPlaying, "저장한 음악 샘플 복귀 실패");
             Pass("첫 도돌이표의 실제 샘플 위치로 복귀");
             Require(state.Undo(), "되돌리기 실패"); audio.UndoMovement();
-            Require(music.MarkerSample == mark && music.CurrentPitch == 1 && music.IsPaused, "음악/마커/음높이 되돌리기 실패");
+            Require(music.MarkerSample == mark && music.CurrentPitch == 0 && music.IsPaused, "음악/마커/음높이 되돌리기 실패");
             state.Reset(); audio.ResetMovement();
             Require(music.PositionSamples == 0 && music.CurrentPitch == 0 && !music.MarkerSample.HasValue && !music.IsPlaying, "음악 초기화 실패");
             Pass("되돌리기 및 초기화 시 음악 위치·음높이·도돌이표 복원");

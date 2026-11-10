@@ -14,6 +14,8 @@ namespace Dacapo
     [CreateAssetMenu(menuName = "Dacapo/Stage Theme", fileName = "Theme")]
     public class StageTheme : ScriptableObject
     {
+        [Header("프로토타입 연습실 표현")]
+        public bool rehearsalRoom;
         // 0xRRGGBB 숫자를 Unity 색으로 바꿔 주는 도우미 (기본값을 읽기 쉽게 쓰려고 만든 것)
         static Color H(uint rgb, float a = 1f)
         {
@@ -72,6 +74,8 @@ namespace Dacapo
         public Color pathStart = H(0x8B6CF0);
         public Color pathMid = H(0xE85FA8);
         public Color pathEnd = H(0xFF8A5B);
+        [Tooltip("첫 도돌이표부터 다음 기호 전까지의 경로 색")]
+        public Color repeatPathColor = H(0x62D5BC);
         [Range(0f, 1f)] public float visitedBlend = 0.45f;
 
         [Header("현재 칸(캐릭터). 평소에는 밝은 표시 없이 캐릭터 점만 보임")]

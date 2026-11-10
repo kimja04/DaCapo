@@ -13,7 +13,7 @@ namespace Dacapo
         const int Size = 2048, Hop = 512;
         const double Tau = Math.PI * 2.0;
 
-        public static AudioClip CreateVariant(AudioClip original, int semitones)
+        public static AudioClip CreateVariant(AudioClip original, float semitones)
         {
             if (original == null || semitones == 0) return original;
             var input = new float[original.samples * original.channels];

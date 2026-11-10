@@ -41,6 +41,7 @@ namespace Dacapo
         float holdTimer;
         Outcome shownOutcome = Outcome.Playing;
         Coroutine autoPlay;
+        RouteFeedback routeFeedback;
 
         public void Init(PuzzleState puzzleState, BoardView boardView, HudView hudView,
             BackgroundView backgroundView, AudioConductor audioConductor, ResultPanel resultPanel)
@@ -66,6 +67,11 @@ namespace Dacapo
             conductor.BeatStarted += OnBeatStarted;
 
             Render();
+            if(state.Stage.routeFeedback)
+            {
+                routeFeedback=gameObject.AddComponent<RouteFeedback>();
+                routeFeedback.Init(state,hud,board);
+            }
         }
 
         // ---------------- 화면 갱신 ----------------
@@ -117,6 +123,7 @@ namespace Dacapo
         void OnRejected(MoveResult reason)
         {
             board.PlayReject(state.Current);
+            if(routeFeedback!=null)routeFeedback.Reject(reason);
             if (!logMoves) return;
             switch (reason)
             {
@@ -160,14 +167,15 @@ namespace Dacapo
             {
                 board.PlayEnter(state.Current);
                 conductor.HandleMovement(state, previousBeats);
+                if(routeFeedback!=null)routeFeedback.Analyze(true);
                 if (logMoves && state.AtGoal)
                     Debug.Log("도착! " + state.BeatsUsed + " / " + state.TotalBeats + " 박");
             }
             return moveResult;
         }
 
-        void UndoMove() { heldDir = null; if (state.Undo()) conductor.UndoMovement(); }
-        void ResetPuzzle() { conductor.ResetMovement(); heldDir = null; state.Reset(); }
+        void UndoMove() { heldDir = null; if (state.Undo()) { conductor.UndoMovement(); if(routeFeedback!=null)routeFeedback.ResetBaseline(); } }
+        void ResetPuzzle() { conductor.ResetMovement(); heldDir = null; state.Reset(); if(routeFeedback!=null)routeFeedback.ResetBaseline(); }
 
         void Update()
         {
@@ -180,6 +188,11 @@ namespace Dacapo
         {
             var kb = Keyboard.current;
             if (kb == null) return;
+            if(routeFeedback!=null)
+            {
+                if(kb.f2Key.wasPressedThisFrame)routeFeedback.ToggleDebug();
+                if(kb.f3Key.wasPressedThisFrame)routeFeedback.ToggleEnabled();
+            }
 
             if (kb.backspaceKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame) { UndoMove(); return; }
             if (kb.rKey.wasPressedThisFrame) { ResetPuzzle(); return; }

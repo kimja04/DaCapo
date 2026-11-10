@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace Dacapo
@@ -7,168 +8,156 @@ namespace Dacapo
     public enum Direction { Up, Down, Left, Right }
     public enum MoveResult { Moved, OutOfBounds, Wall, AlreadyVisited, NoBeatsLeft, Finished }
     public enum BeatKind { Move, Rest }
-    public enum Outcome { Playing, Success, EarlyArrival, OutOfBeats, Stuck }
-
-    /// <summary>한 번의 이동/쉼. 도돌이표 이동은 들어간 칸(EntryCell)과 돌아온 칸(Cell)을 함께 기록합니다.</summary>
+    public enum Outcome { Playing, Success, EarlyArrival, OutOfBeats, Stuck, MissingItems }
+    public enum ReturnKind { None, Repeat, DaCapo }
     public readonly struct BeatSlot
     {
         public readonly Vector2Int Cell, EntryCell;
         public readonly BeatKind Kind;
         public readonly int Slice, PitchSemitones;
+        public readonly ReturnKind Return;
         public bool IsTeleport { get { return EntryCell != Cell; } }
-        public BeatSlot(Vector2Int cell, BeatKind kind, int slice, int pitchSemitones = 0, Vector2Int? entryCell = null)
-        {
-            Cell = cell; EntryCell = entryCell ?? cell; Kind = kind;
-            Slice = slice; PitchSemitones = pitchSemitones;
-        }
+        public BeatSlot(Vector2Int cell, BeatKind kind, int slice, int pitchSemitones = 0, Vector2Int? entryCell = null, ReturnKind returnKind = ReturnKind.None)
+        { Cell=cell; EntryCell=entryCell??cell; Kind=kind; Slice=slice; PitchSemitones=pitchSemitones; Return=returnKind; }
     }
     public readonly struct PathStep
     {
-        public readonly Vector2Int Cell;
-        public readonly int Beat;
-        public PathStep(Vector2Int cell, int beat) { Cell = cell; Beat = beat; }
+        public readonly Vector2Int Cell; public readonly int Beat;
+        public PathStep(Vector2Int cell,int beat) { Cell=cell; Beat=beat; }
     }
-
-    /// <summary>
-    /// 이동 1회=1박. 쉼표는 추가 1박. ^는 이후 음높이를 올립니다.
-    /// 먼저 먹은 도돌이표의 칸/음악 위치를 저장하고, 다음 기호를 먹으면 그 칸으로 즉시 돌아옵니다.
-    /// 순간이동 자체는 추가 횟수를 쓰지 않으며 지나온 칸은 지우지 않습니다. 아이템은 1회용입니다.
-    /// </summary>
+    /// <summary>박 기록과 현재 막힌 길을 분리. 반복은 길만 열며 수집/박 수는 유지한다.</summary>
     public class PuzzleState
     {
-        static readonly Direction[] AllDirections = { Direction.Up, Direction.Down, Direction.Left, Direction.Right };
+        static readonly Direction[] AllDirections={Direction.Up,Direction.Down,Direction.Left,Direction.Right};
         readonly StageData stage;
-        readonly List<BeatSlot> slots = new List<BeatSlot>();
-        readonly List<PathStep> path = new List<PathStep>();
-        readonly HashSet<Vector2Int> collected = new HashSet<Vector2Int>();
-        readonly Stack<Snapshot> history = new Stack<Snapshot>();
-        int nextSlice = 1, repeatSlice;
+        readonly bool recordHistory;
+        readonly List<BeatSlot> slots=new List<BeatSlot>();
+        readonly List<PathStep> path=new List<PathStep>();
+        readonly HashSet<Vector2Int> collected=new HashSet<Vector2Int>();
+        readonly Stack<Snapshot> history=new Stack<Snapshot>();
+        int nextSlice=1,repeatSlice,repeatPathCount;
         Vector2Int repeatCell;
         public int PitchSemitones { get; private set; }
         public bool HasRepeatMarker { get; private set; }
-        public Vector2Int? RepeatMarker { get { return HasRepeatMarker ? repeatCell : (Vector2Int?)null; } }
+        public Vector2Int? RepeatMarker { get { return HasRepeatMarker?repeatCell:(Vector2Int?)null; } }
+        public StageData Stage { get { return stage; } }
         public event Action Changed;
         public event Action<MoveResult> MoveRejected;
-
-        public PuzzleState(StageData stage) { this.stage = stage; Rebuild(); }
+        public PuzzleState(StageData stage,bool recordHistory=true)
+        { this.stage=stage; this.recordHistory=recordHistory; path.Add(new PathStep(stage.Start,0)); Status=Evaluate(); }
         public IReadOnlyList<BeatSlot> Beats { get { return slots; } }
         public IReadOnlyList<PathStep> Path { get { return path; } }
-        public Vector2Int Current { get { return path[path.Count - 1].Cell; } }
+        public Vector2Int Current { get { return path[path.Count-1].Cell; } }
         public int BeatsUsed { get { return slots.Count; } }
         public int TotalBeats { get { return stage.totalBeats; } }
-        public bool AtGoal { get { return Current == stage.Goal; } }
+        public bool AtGoal { get { return Current==stage.Goal; } }
         public Outcome Status { get; private set; }
-        /// <summary>별점에는 이동 규칙 아이템만 포함합니다. 음높이 아이템의 획득 기록은 효과/복원용으로 유지합니다.</summary>
-        public int ItemsTotal { get { return stage.CountTiles(TileKind.ItemRest) + stage.CountTiles(TileKind.ItemRepeatStart) + stage.CountTiles(TileKind.ItemRepeatEnd); } }
-        public int ItemsUsed
+        public int ItemsTotal { get { return stage.CountTiles(TileKind.ItemRest)+stage.CountTiles(TileKind.ItemRepeatStart)+stage.CountTiles(TileKind.ItemRepeatEnd)+stage.CountTiles(TileKind.ItemDaCapo); } }
+        public int ItemsUsed { get { int n=0; foreach(var c in collected) if(stage.GetKind(c.x,c.y)!=TileKind.ItemPitchUp)n++; return n; } }
+        public int Stars { get { return Status!=Outcome.Success?0:ItemsTotal==0||ItemsUsed>=ItemsTotal?3:ItemsUsed>0?2:1; } }
+        public bool IsCollected(Vector2Int cell) { return collected.Contains(cell); }
+        public bool IsVisited(Vector2Int cell) { foreach(var s in path)if(s.Cell==cell)return true; return false; }
+        public bool IsRepeatSegment(Vector2Int cell)
         {
-            get
-            {
-                int count = 0;
-                foreach (var cell in collected)
-                    if (stage.GetKind(cell.x, cell.y) != TileKind.ItemPitchUp) count++;
-                return count;
-            }
+            if(!HasRepeatMarker)return false;
+            for(int i=Mathf.Max(0,repeatPathCount-1);i<path.Count;i++)if(path[i].Cell==cell)return true;
+            return false;
         }
-        public int Stars { get { return Status != Outcome.Success ? 0 : ItemsTotal == 0 || ItemsUsed >= ItemsTotal ? 3 : ItemsUsed > 0 ? 2 : 1; } }
-
+        public MoveResult CheckMove(Direction direction)
+        {return AtGoal?MoveResult.Finished:BeatsUsed>=TotalBeats?MoveResult.NoBeatsLeft:Probe(Current+ToVector(direction));}
         public static Vector2Int ToVector(Direction d)
-        {
-            switch (d)
-            {
-                case Direction.Up: return new Vector2Int(0, -1);
-                case Direction.Down: return new Vector2Int(0, 1);
-                case Direction.Left: return new Vector2Int(-1, 0);
-                default: return new Vector2Int(1, 0);
-            }
-        }
+        { switch(d){case Direction.Up:return new Vector2Int(0,-1);case Direction.Down:return new Vector2Int(0,1);case Direction.Left:return new Vector2Int(-1,0);default:return new Vector2Int(1,0);} }
         public MoveResult TryMove(Direction dir)
         {
-            var target = Current + ToVector(dir);
-            var result = AtGoal ? MoveResult.Finished : BeatsUsed >= TotalBeats ? MoveResult.NoBeatsLeft : Probe(target);
-            if (result != MoveResult.Moved) { MoveRejected?.Invoke(result); return result; }
-            history.Push(Capture());
-            var kind = stage.GetKind(target.x, target.y);
-            bool fresh = StageData.IsItem(kind) && collected.Add(target);
-            if (fresh && kind == TileKind.ItemPitchUp)
-                PitchSemitones = Mathf.Clamp(PitchSemitones + stage.pitchUpSemitones, 0, 12);
-            var destination = target;
-            int slice = nextSlice;
-            if (fresh && (kind == TileKind.ItemRepeatStart || kind == TileKind.ItemRepeatEnd))
+            var target=Current+ToVector(dir);
+            var result=CheckMove(dir);
+            if(result!=MoveResult.Moved){MoveRejected?.Invoke(result);return result;}
+            if(recordHistory)history.Push(Capture());
+            var kind=stage.GetKind(target.x,target.y);
+            bool fresh=StageData.IsItem(kind)&&collected.Add(target);
+            var destination=target;int slice=nextSlice;var jump=ReturnKind.None;bool firstMarker=false;
+            if(fresh&&(kind==TileKind.ItemRepeatStart||kind==TileKind.ItemRepeatEnd))
             {
-                if (!HasRepeatMarker)
-                {
-                    repeatCell = target; repeatSlice = slice; HasRepeatMarker = true;
-                }
+                if(!HasRepeatMarker){repeatCell=target;repeatSlice=slice;HasRepeatMarker=true;firstMarker=true;}
                 else
                 {
-                    destination = repeatCell; slice = repeatSlice; HasRepeatMarker = false;
+                    destination=repeatCell;slice=repeatSlice;HasRepeatMarker=false;jump=ReturnKind.Repeat;
+                    // 첫 기호까지와 두 번째 기호는 방문 상태 유지, 그 사이 경로만 해제.
+                    path.RemoveRange(repeatPathCount,path.Count-repeatPathCount);
                 }
             }
-            slots.Add(new BeatSlot(destination, BeatKind.Move, slice, PitchSemitones, target));
-            nextSlice = NextSlice(slice);
-            if (fresh && kind == TileKind.ItemRest && BeatsUsed < TotalBeats)
-            {
-                slots.Add(new BeatSlot(destination, BeatKind.Rest, 0, PitchSemitones));
-                nextSlice = NextSlice(nextSlice);
-            }
-            Rebuild(); Changed?.Invoke(); return MoveResult.Moved;
+            if(fresh&&kind==TileKind.ItemDaCapo)
+            {destination=stage.Start;slice=1;jump=ReturnKind.DaCapo;path.Clear();HasRepeatMarker=false;repeatPathCount=0;}
+            slots.Add(new BeatSlot(destination,BeatKind.Move,slice,PitchSemitones,target,jump));
+            int beat=slots.Count;
+            if(jump==ReturnKind.DaCapo)path.Add(new PathStep(destination,beat));
+            else {path.Add(new PathStep(target,beat));if(jump==ReturnKind.Repeat)path.Add(new PathStep(destination,beat));}
+            if(firstMarker)repeatPathCount=path.Count;
+            nextSlice=NextSlice(slice);
+            if(fresh&&kind==TileKind.ItemRest&&BeatsUsed<TotalBeats)
+            {slots.Add(new BeatSlot(destination,BeatKind.Rest,0,PitchSemitones));nextSlice=NextSlice(nextSlice);}
+            Status=Evaluate();Changed?.Invoke();return MoveResult.Moved;
         }
-        int NextSlice(int slice) { return slice % Mathf.Max(1, TotalBeats) + 1; }
-        public bool Undo()
-        {
-            if (history.Count == 0) return false;
-            var s = history.Pop();
-            slots.Clear(); slots.AddRange(s.Slots); collected.Clear(); collected.UnionWith(s.Collected);
-            repeatCell = s.RepeatCell; repeatSlice = s.RepeatSlice; HasRepeatMarker = s.HasMarker;
-            nextSlice = s.NextSlice; PitchSemitones = s.Pitch;
-            Rebuild(); Changed?.Invoke(); return true;
-        }
+        int NextSlice(int slice){return slice%Mathf.Max(1,TotalBeats)+1;}
+        public bool Undo(){if(history.Count==0)return false;Restore(history.Pop());Changed?.Invoke();return true;}
         public void Reset()
         {
-            slots.Clear(); collected.Clear(); history.Clear();
-            nextSlice = 1; repeatSlice = PitchSemitones = 0; HasRepeatMarker = false;
-            Rebuild(); Changed?.Invoke();
-        }
-        void Rebuild()
-        {
-            path.Clear(); path.Add(new PathStep(stage.Start, 0));
-            for (int i = 0; i < slots.Count; i++)
-            {
-                var slot = slots[i];
-                if (slot.Kind != BeatKind.Move) continue;
-                if (slot.IsTeleport) path.Add(new PathStep(slot.EntryCell, i + 1));
-                path.Add(new PathStep(slot.Cell, i + 1));
-            }
-            Status = Evaluate();
+            slots.Clear();collected.Clear();history.Clear();path.Clear();path.Add(new PathStep(stage.Start,0));
+            nextSlice=1;repeatSlice=repeatPathCount=PitchSemitones=0;HasRepeatMarker=false;Status=Evaluate();Changed?.Invoke();
         }
         Outcome Evaluate()
         {
-            if (AtGoal) return BeatsUsed == TotalBeats ? Outcome.Success : Outcome.EarlyArrival;
-            if (BeatsUsed >= TotalBeats) return Outcome.OutOfBeats;
-            foreach (var d in AllDirections) if (Probe(Current + ToVector(d)) == MoveResult.Moved) return Outcome.Playing;
+            if(AtGoal)
+            {
+                if(BeatsUsed!=TotalBeats)return Outcome.EarlyArrival;
+                if(stage.requireAllItems&&ItemsUsed<ItemsTotal)return Outcome.MissingItems;
+                return Outcome.Success;
+            }
+            if(BeatsUsed>=TotalBeats)return Outcome.OutOfBeats;
+            foreach(var d in AllDirections)if(Probe(Current+ToVector(d))==MoveResult.Moved)return Outcome.Playing;
             return Outcome.Stuck;
         }
         MoveResult Probe(Vector2Int target)
         {
-            if (target.x < 0 || target.y < 0 || target.x >= stage.Width || target.y >= stage.Height) return MoveResult.OutOfBounds;
-            if (stage.GetKind(target.x, target.y) == TileKind.Wall) return MoveResult.Wall;
-            foreach (var step in path) if (step.Cell == target) return MoveResult.AlreadyVisited;
-            return MoveResult.Moved;
+            if(target.x<0||target.y<0||target.x>=stage.Width||target.y>=stage.Height)return MoveResult.OutOfBounds;
+            if(stage.GetKind(target.x,target.y)==TileKind.Wall)return MoveResult.Wall;
+            return IsVisited(target)?MoveResult.AlreadyVisited:MoveResult.Moved;
         }
         sealed class Snapshot
         {
-            public List<BeatSlot> Slots;
-            public HashSet<Vector2Int> Collected;
-            public Vector2Int RepeatCell;
-            public int RepeatSlice, NextSlice, Pitch;
-            public bool HasMarker;
+            public List<BeatSlot> Slots;public List<PathStep> Path;public HashSet<Vector2Int> Collected;
+            public Vector2Int RepeatCell;public int RepeatSlice,NextSlice,Pitch,RepeatPathCount;public bool HasMarker;
         }
-        Snapshot Capture()
+        Snapshot Capture(){return new Snapshot{Slots=new List<BeatSlot>(slots),Path=new List<PathStep>(path),Collected=new HashSet<Vector2Int>(collected),RepeatCell=repeatCell,RepeatSlice=repeatSlice,NextSlice=nextSlice,Pitch=PitchSemitones,RepeatPathCount=repeatPathCount,HasMarker=HasRepeatMarker};}
+        void Restore(Snapshot s)
         {
-            return new Snapshot { Slots = new List<BeatSlot>(slots), Collected = new HashSet<Vector2Int>(collected),
-                RepeatCell = repeatCell, RepeatSlice = repeatSlice, HasMarker = HasRepeatMarker,
-                NextSlice = nextSlice, Pitch = PitchSemitones };
+            slots.Clear();slots.AddRange(s.Slots);path.Clear();path.AddRange(s.Path);collected.Clear();collected.UnionWith(s.Collected);
+            repeatCell=s.RepeatCell;repeatSlice=s.RepeatSlice;nextSlice=s.NextSlice;PitchSemitones=s.Pitch;repeatPathCount=s.RepeatPathCount;HasRepeatMarker=s.HasMarker;Status=Evaluate();
+        }
+        public PuzzleState CopyForSearch(){var copy=new PuzzleState(stage,false);copy.Restore(Capture());return copy;}
+        public string SearchKey()
+        {
+            var key=new StringBuilder();key.Append(BeatsUsed).Append(':').Append(Current.x).Append(',').Append(Current.y).Append(':').Append(HasRepeatMarker?repeatPathCount:-1).Append(':');
+            foreach(var p in path)key.Append(p.Cell.y*stage.Width+p.Cell.x).Append(',');
+            key.Append('|');var ids=new List<int>();foreach(var c in collected)ids.Add(c.y*stage.Width+c.x);ids.Sort();foreach(var id in ids)key.Append(id).Append(',');return key.ToString();
+        }
+        /// <summary>진행에 영향을 주는 방문 집합과 첫 마커 이전 집합을 저장. 음악 조각/음높이는 판정과 독립.</summary>
+        public string RouteKey()
+        {
+            var key=new StringBuilder();
+            key.Append(BeatsUsed).Append(':').Append(Current.y*stage.Width+Current.x).Append(':')
+                .Append(HasRepeatMarker?repeatCell.y*stage.Width+repeatCell.x:-1).Append('|');
+            var visited=new SortedSet<int>();var prefix=new SortedSet<int>();
+            for(int i=0;i<path.Count;i++)
+            {
+                int id=path[i].Cell.y*stage.Width+path[i].Cell.x;visited.Add(id);
+                if(HasRepeatMarker&&i<repeatPathCount)prefix.Add(id);
+            }
+            foreach(int id in visited)key.Append(id).Append(',');key.Append('|');
+            foreach(int id in prefix)key.Append(id).Append(',');key.Append('|');
+            var items=new SortedSet<int>();foreach(var c in collected)items.Add(c.y*stage.Width+c.x);
+            foreach(int id in items)key.Append(id).Append(',');
+            return key.ToString();
         }
     }
 }
