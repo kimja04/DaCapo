@@ -45,6 +45,8 @@ namespace Dacapo
         [Range(0.02f, 0.3f)] public float musicRestFadeSeconds = 0.12f;
         [Tooltip("입력 대기 시간이 지나면 다음 음악 박 경계에서 부드럽게 멈춥니다.")]
         public bool pauseMusicOnBeat = true;
+        [Tooltip("켜면 입력이 멈췄을 때 음악이 '한 박 길이'에 걸쳐 서서히 사라지고, 다음 이동은 항상 박의 머리부터 다시 시작합니다. (끄면 기존 짧은 페이드)")]
+        public bool smoothMusicPause = false;
 
         // 기존 저장 데이터 호환용. 음높이 상승 아이템은 더 이상 사용하지 않는다.
         [HideInInspector] public int pitchUpSemitones = 1;

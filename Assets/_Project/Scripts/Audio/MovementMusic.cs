@@ -31,7 +31,7 @@ namespace Dacapo
         bool preparingPitch;
         int pitchStartSample;
         double pitchDuration;
-        bool pauseOnBeat;
+        bool pauseOnBeat, smoothPause;
 
         public int SourceStarts { get; private set; }
         public int EffectTransitions { get; private set; }
@@ -62,7 +62,7 @@ namespace Dacapo
             pitchFadeSeconds = Mathf.Clamp(stage.musicPitchFadeSeconds > 0 ? stage.musicPitchFadeSeconds : 0.22f, 0.08f, 0.4f);
             restFadeSeconds = Mathf.Clamp(stage.musicRestFadeSeconds > 0 ? stage.musicRestFadeSeconds : 0.12f, 0.02f, 0.3f);
             beatSeconds = 60f / Mathf.Max(1, stage.bpm);
-            pauseOnBeat = stage.pauseMusicOnBeat;
+            pauseOnBeat = stage.pauseMusicOnBeat; smoothPause = stage.smoothMusicPause;
             AddVoice(); AddVoice();
         }
 
@@ -127,7 +127,13 @@ namespace Dacapo
             else if (paused) source.UnPause();
             started = true; paused = false;
             if (!preparingPitch && (!volumeFade || fadeTo != 1f || pauseAfterFade))
-                FadeTo(1f, resumeFade > 0f ? resumeFade : fadeSeconds, false, false, AudioSettings.dspTime);
+            {
+                // 부드러운 멈춤을 쓰면 다시 시작이 항상 박의 머리라서, 첫 음의 어택이 죽지 않게 짧게만 올린다.
+                // 사라지는 도중에 다시 움직이면 곧바로 키우지 않고 부드럽게 되살린다(음량이 갑자기 튀면 어색하다).
+                bool fadingOut = volumeFade && fadeTo == 0f;
+                float fadeIn = resumeFade > 0f ? resumeFade : (smoothPause ? (fadingOut ? 0.3f : Mathf.Min(fadeSeconds, 0.03f)) : fadeSeconds);
+                FadeTo(1f, fadeIn, false, false, AudioSettings.dspTime);
+            }
         }
 
         void Transition(int sample, int semitones, bool play, float duration, double now, bool pitchOnly)
@@ -247,7 +253,15 @@ namespace Dacapo
         {
             if (!ready || paused) return;
             savedSample = voices[active].timeSamples;
+            if (smoothPause && original != null)
+            {
+                // 가장 가까운 박의 머리로 맞춘다: 다음 이동에서 곡이 박 시작부터 흘러나온다.
+                int beatSamples = Mathf.Max(1, Mathf.RoundToInt(beatSeconds * original.frequency));
+                savedSample = Mathf.RoundToInt(savedSample / (float)beatSamples) * beatSamples;
+                if (savedSample >= original.samples) savedSample = 0;
+            }
             voices[active].volume = 0f; voices[active].Pause(); paused = true; PauseCount++;
+            if (smoothPause) voices[active].timeSamples = ClampSample(savedSample);
         }
 
         void UpdateFades(double now)
@@ -307,8 +321,10 @@ namespace Dacapo
             }
             if (now >= boundaryDeadline)
             {
-                FadeTo(0f, fadeSeconds, true, false, now);
-                FadeTailsToZero(now, fadeSeconds);
+                // 부드러운 멈춤: 박의 머리에서 한 박 길이에 걸쳐 줄어들어, 울림이 자연스럽게 사라진다.
+                float releaseSeconds = smoothPause ? beatSeconds : fadeSeconds;
+                FadeTo(0f, releaseSeconds, true, false, now);
+                FadeTailsToZero(now, releaseSeconds);
             }
         }
 

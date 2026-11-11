@@ -36,8 +36,9 @@ MonoBehaviour:
   musicPitchFadeSeconds: 0.22
   musicRestFadeSeconds: 0.12
   pauseMusicOnBeat: 1
+  smoothMusicPause: 1
   pitchUpSemitones: 1
-  song: {fileID: 0}
+  song: {fileID: 8300000, guid: c70469f4a1f8741b2b9e51286600be7e, type: 3}
   theme: {fileID: 11400000, guid: cb889d7d39d42dc4bbc1b08bbd10f0ef, type: 2}
   art: {fileID: 11400000, guid: 9c69188f211a45a42a652217d362e61e, type: 2}
   requireAllItems: 1

@@ -21,7 +21,7 @@ namespace Dacapo.EditorTools
             results.Clear();int nodes=0;
             Check("반복 중간 경로 해제·끝점 유지·Undo 복원",()=>WithStage("S[.]..G\n.......",s=>
             {
-                Walk(s,"RRR");Require(!s.IsVisited(new Vector2Int(2,0)),"중간 길 미해제");Require(s.IsVisited(new Vector2Int(3,0)),"두 번째 끝점 유지");
+                Walk(s,"RRR");Require(!s.IsVisited(new Vector2Int(2,0)),"중간 길 미해제");Require(!s.IsVisited(new Vector2Int(3,0)),"두 번째 기호 칸도 해제");Require(s.IsVisited(new Vector2Int(1,0)),"첫 기호 칸은 유지");
                 Require(s.ItemsUsed==2&&s.BeatsUsed==3,"비용/수집 보존");s.Undo();Require(s.Current==new Vector2Int(2,0)&&s.HasRepeatMarker&&s.ItemsUsed==1,"Undo 실패");
                 Walk(s,"RR");Require(s.Current==new Vector2Int(2,0),"해제 칸 재진입 실패");
             }));
@@ -65,7 +65,7 @@ namespace Dacapo.EditorTools
             });
             Check("아트 연결 슬롯과 기존 Stage01 유지",()=>
             {
-                var final=FinalePrototype.Prepare();Require(final.art!=null&&final.theme.rehearsalRoom&&final.requireAllItems,"아트 연결/최종 목표");
+                var final=FinalePrototype.Prepare();Require(final.art!=null&&final.theme!=null&&final.requireAllItems,"아트 연결/최종 목표");
                 var old=AssetDatabase.LoadAssetAtPath<StageData>("Assets/_Project/Data/Stages/Stage01.asset");Require(old!=null&&old.totalBeats==17,"기존 스테이지 변경");
             });
             var report=new Report{passed=results.FindAll(x=>x.StartsWith("PASS")).Count,total=results.Count,results=results.ToArray(),solution=FinalePrototype.Solution,searchNodes=nodes};

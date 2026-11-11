@@ -33,6 +33,9 @@ namespace Dacapo
         // 칸 하나를 이루는 그림들 (아래에 있는 것부터 위로 겹쳐 그려짐)
         Image glow, fill, outline, wallMark, goalRing, goalDot, itemIcon;
         Image startRing, startDot, charDot, charShine, carriedRepeat;
+        Image hintBox, hintArrow, goalBeam;
+        bool dream, hintOn;
+        Vector2Int hintDir;
         bool carryingRepeat;
 
         public static TileView Create(Transform parent, string name, TileKind kind, StageTheme theme, StageArt art=null)
@@ -61,6 +64,15 @@ namespace Dacapo
             UiFactory.Stretch(fill.rectTransform);
             outline = UiFactory.Img("Outline", rt, null, Color.white, Image.Type.Sliced);
             UiFactory.Stretch(outline.rectTransform);
+            dream = art != null && art.Dream;
+            if (dream)
+            {
+                hintBox = UiFactory.Img("HintBox", rt, art.hintBox, Color.white);
+                hintBox.raycastTarget = false; hintBox.enabled = false;
+                goalBeam = UiFactory.Img("GoalBeam", rt, art.goalBeam, Color.white);
+                goalBeam.raycastTarget = false; goalBeam.enabled = false;
+                goalBeam.rectTransform.pivot = new Vector2(0.5f, 0f);
+            }
 
             wallMark = UiFactory.Img("WallMark", rt, SpriteFactory.Ring(0.11f, 8), Color.white);
             goalRing = UiFactory.Img("GoalRing", rt, SpriteFactory.Ring(0.07f), Color.white);
@@ -70,6 +82,11 @@ namespace Dacapo
             itemIcon = UiFactory.Img("ItemIcon", rt, SpriteFactory.Icon(item), Color.white);
             startRing = UiFactory.Img("StartRing", rt, SpriteFactory.Ring(0.09f), Color.white);
             startDot = UiFactory.Img("StartDot", rt, SpriteFactory.Circle(), Color.white);
+            if (dream)
+            {
+                hintArrow = UiFactory.Img("HintArrow", rt, art.hintArrow, Color.white);
+                hintArrow.raycastTarget = false; hintArrow.enabled = false;
+            }
             charDot = UiFactory.Img("Character", rt, SpriteFactory.Circle(), Color.white);
             charShine = UiFactory.Img("CharacterShine", rt, SpriteFactory.Circle(), Color.white);
             carriedRepeat = UiFactory.Img("CarriedRepeat", rt, SpriteFactory.Icon(IconKind.RepeatStart), theme.accent);
@@ -86,7 +103,7 @@ namespace Dacapo
             UiFactory.Stretch(routeLabel.rectTransform);
             feedbackTint=UiFactory.Img("RouteFeedbackFlash",rt,SpriteFactory.RoundedOutline(10,4),Color.clear,Image.Type.Sliced);
             UiFactory.Stretch(feedbackTint.rectTransform);feedbackTint.enabled=false;
-            if(theme.rehearsalRoom && (art==null||(kind==TileKind.Wall?art.wall==null:art.floor==null)))
+            if(theme.rehearsalRoom && !dream && (art==null||(kind==TileKind.Wall?art.wall==null:art.floor==null)))
                 RoomDecor.DecorateTile(rt,kind);
 
             Refresh(); // 크기가 정해지기 전에도 이상한 모양이 보이지 않도록 한 번 정리
@@ -121,12 +138,25 @@ namespace Dacapo
 
         public void SetCarryingRepeat(bool carrying) { carryingRepeat = carrying; Refresh(); }
         public void SetCollected(bool value){collected=value;}
+
+        /// <summary>갈 수 있는 이웃 칸 표시. direction은 캐릭터가 이 칸으로 들어오는 방향(격자 좌표, 아래쪽이 +y)</summary>
+        public void SetHint(bool on, Vector2Int direction)
+        {
+            hintOn = on && dream && hintBox != null; hintDir = direction;
+            if (dream) Refresh();
+        }
         public void SetRouteLabel(string text,Color color){routeLabel.text=text??"";routeLabel.color=color;}
         public void PlayFeedback(Color color){feedbackColor=color;feedbackTime=0;feedbackTint.enabled=true;feedbackTint.color=color;}
 
         // Update는 매 프레임 Unity가 불러 줍니다. 효과가 재생 중일 때만 움직임을 계산합니다.
         void Update()
         {
+            if (hintOn)
+            {
+                float pulse = 0.82f + 0.18f * Mathf.Sin(Time.time * 5f);
+                var hc = new Color(1f, 1f, 1f, pulse);
+                hintBox.color = hc; hintArrow.color = hc;
+            }
             if(feedbackTime>=0)
             {
                 feedbackTime+=Time.deltaTime;
@@ -209,7 +239,7 @@ namespace Dacapo
         {
             if (theme == null) return;
 
-            int radius = theme.rehearsalRoom?4:Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
+            int radius = dream?3:theme.rehearsalRoom?4:Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
             var tileSprite=art==null?null:Kind==TileKind.Wall?art.wall:art.floor;
             fill.sprite = tileSprite!=null?tileSprite:SpriteFactory.RoundedRect(radius);
             fill.type=tileSprite!=null?art.tileType:Image.Type.Sliced;
@@ -262,32 +292,63 @@ namespace Dacapo
                 showChar = true;
             }
 
+            if (dream)
+            {
+                // 통짜 맵 그림이 바닥을 이미 그리고 있으므로, 칸은 "지나온 길" 표시만 얇게 얹는다.
+                fillColor = Color.clear;
+                float border = 0.036f;
+                if (state == TileState.Visited || state == TileState.Current)
+                {
+                    bool cur = state == TileState.Current;
+                    fillColor = new Color(pathColor.r, pathColor.g, pathColor.b, cur ? 0.30f : 0.16f);
+                    borderColor = Color.Lerp(pathColor, Color.white, 0.35f);
+                    stroke = cur ? 0.046f : border;
+                }
+                else stroke = 0f;
+            }
             baseFill = fillColor;
             glowColor = Color.Lerp(pathColor, Color.white, theme.lightColorWhiten);
             flashColor = Color.Lerp(pathColor, Color.white, 0.5f);
+            if (dream) flashColor.a = 0.55f;
             if (lightTime < 0f) fill.color = fillColor; // 빛 효과 재생 중에는 효과가 색을 직접 조절한다
             outline.enabled = stroke > 0f;
             if (stroke > 0f)
             {
-                outline.sprite = SpriteFactory.RoundedOutline(radius, Mathf.Max(2, Mathf.RoundToInt(size * stroke)));
+                int thick = Mathf.Max(2, Mathf.RoundToInt(size * stroke));
+                // 꿈속 연습실은 모서리가 거의 각져서, 두께보다 반지름이 작으면 속이 꽉 차 버린다. 속을 비워 둔다.
+                outline.sprite = SpriteFactory.RoundedOutline(dream ? Mathf.Max(radius, thick + 3) : radius, thick);
                 outline.color = borderColor;
             }
 
-            Mark(wallMark, showWall&&!theme.rehearsalRoom&&tileSprite==null, size * 0.39f, theme.wallMark);
+            Mark(wallMark, showWall&&!dream&&!theme.rehearsalRoom&&tileSprite==null, size * 0.39f, theme.wallMark);
             bool ownGoal=art!=null&&art.goal!=null,ownStart=art!=null&&art.start!=null,ownPlayer=art!=null&&art.player!=null;
             bool ownItem=art!=null&&art.Item(Kind)!=null;
-            Mark(goalRing, showGoal, size * (ownGoal?0.85f:0.61f), ownGoal?Color.white:theme.accent);
+            Mark(goalRing, showGoal, size * (ownGoal?art.goalScale:0.61f), ownGoal?Color.white:theme.accent);
             Mark(goalDot, showGoal&&!ownGoal, size * 0.30f, theme.accent);
             Mark(itemIcon, showItem&&(Kind!=TileKind.ItemDaCapo||ownItem), size * (ownItem?art.itemScale:0.80f), ownItem?Color.white:theme.accent);
             symbol.enabled=showItem&&Kind==TileKind.ItemDaCapo&&!ownItem;
             symbol.fontSize=Mathf.Max(14,Mathf.RoundToInt(size*0.25f));
             Mark(carriedRepeat, carryingRepeat && showChar, size * 0.36f, theme.accent);
             carriedRepeat.rectTransform.anchoredPosition = new Vector2(size * 0.27f, size * 0.27f);
-            Mark(startRing, showStart, size * (ownStart?0.85f:0.48f), ownStart?Color.white:theme.pathStart);
+            Mark(startRing, showStart, size * (ownStart?art.startScale:0.48f), ownStart?(dream&&state==TileState.Normal?theme.pathStart:Color.white):theme.pathStart);
             Mark(startDot, showStart&&!ownStart, size * 0.17f, theme.pathStart);
             Mark(charDot, showChar, size * (ownPlayer?art.playerScale:0.43f), ownPlayer?Color.white:theme.playerBody);
             Mark(charShine, showChar&&!ownPlayer, size * 0.13f, theme.playerShine);
             charShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
+            if (dream)
+            {
+                bool beam = Kind == TileKind.Goal && goalBeam.sprite != null;
+                goalBeam.enabled = beam;
+                if (beam) { goalBeam.rectTransform.sizeDelta = new Vector2(size, size * 5f); goalBeam.rectTransform.anchoredPosition = Vector2.zero; }
+                hintBox.enabled = hintArrow.enabled = hintOn;
+                if (hintOn)
+                {
+                    hintBox.rectTransform.sizeDelta = new Vector2(size, size);
+                    hintArrow.rectTransform.sizeDelta = new Vector2(size * 0.476f, size * 0.476f);
+                    hintArrow.rectTransform.anchoredPosition = new Vector2(-hintDir.x * size * 0.3333f, hintDir.y * size * 0.3333f);
+                    hintArrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(hintDir.y, hintDir.x) * Mathf.Rad2Deg);
+                }
+            }
             if (lightTime < 0f) glow.enabled = false; // 빛 번짐은 새 칸에 들어간 순간에만 보인다
         }
 

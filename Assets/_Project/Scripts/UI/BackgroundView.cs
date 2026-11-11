@@ -35,6 +35,7 @@ namespace Dacapo
                 view.tinted.Clear();view.baseColors.Clear();view.stars.Clear();
                 view.solid=UiFactory.Img("BackgroundArt",layer,art.background,Color.white);
                 UiFactory.Stretch(view.solid.rectTransform);view.customBackground=true;
+                if(art.noteGlyphs!=null&&art.noteGlyphs.Length>0)view.BuildNotes(layer,art.noteGlyphs);
             }
             return view;
         }
@@ -43,6 +44,52 @@ namespace Dacapo
         public void SetProgress(float progress)
         {
             target = Mathf.Clamp01(progress);
+        }
+
+        // ---- 꿈속에 떠다니는 음표: 기억이 돌아올수록(진행도) 개수와 선명도가 늘어난다 ----
+        class FloatNote{public Image img;public Vector2 anchor;public float phase,baseAlpha;public int order;}
+        readonly List<FloatNote> notes=new List<FloatNote>();
+        const int NoteMax=36,NoteMin=12;
+        static float Hash(float a,float b){float t=Mathf.Sin(a*127.1f+b*311.7f)*43758.5453f;return t-Mathf.Floor(t);}
+
+        void BuildNotes(RectTransform layer,Sprite[] glyphs)
+        {
+            var root=UiFactory.Rect("FloatingNotes",layer);UiFactory.Stretch(root);
+            Color[] palette={new Color(1f,.85f,.63f),new Color(1f,.61f,.81f),new Color(.62f,.9f,1f),new Color(.8f,.74f,1f)};
+            int made=0;
+            for(int i=0;i<500&&made<NoteMax;i++)
+            {
+                float x=40+Hash(i,21)*1840f,y=150+Hash(i,22)*880f; // 1920x1080 기준 좌표(위에서 아래로)
+                if(x>320&&x<1600&&y>150&&y<960)continue;            // 맵 자리는 비워 둔다
+                if(y<190&&((x>40&&x<620)||x>1030))continue;         // 상단 HUD 자리
+                if(y>940&&x>480&&x<1440)continue;                   // 하단 안내 글자 자리
+                float sz=7+Hash(i,23)*15,rot=(Hash(i,27)-.5f)*40f;
+                var img=UiFactory.Img("Note",root,glyphs[Mathf.Min(glyphs.Length-1,Mathf.FloorToInt(Hash(i,26)*3))],palette[Mathf.FloorToInt(Hash(i,24)*palette.Length)]);
+                var rt=img.rectTransform;
+                var a=new Vector2(x/1920f,1f-y/1080f);
+                rt.anchorMin=rt.anchorMax=a;rt.pivot=new Vector2(20f/110f,0.375f);
+                rt.sizeDelta=new Vector2(110f,80f)*(sz/14f)*1.0f;
+                rt.localRotation=Quaternion.Euler(0,0,-rot);
+                img.raycastTarget=false;
+                notes.Add(new FloatNote{img=img,anchor=a,phase=Hash(i,28)*6.28f,baseAlpha=.5f+Hash(i,25)*.5f,order=made});
+                made++;
+            }
+        }
+
+        void UpdateNotes()
+        {
+            if(notes.Count==0)return;
+            int show=Mathf.Min(notes.Count,NoteMin+Mathf.FloorToInt(current*24f));
+            float alphaBase=.20f+.62f*current;
+            foreach(var n in notes)
+            {
+                bool on=n.order<show;
+                n.img.enabled=on;
+                if(!on)continue;
+                var c=n.img.color;c.a=Mathf.Clamp01(alphaBase*n.baseAlpha);n.img.color=c;
+                var rt=n.img.rectTransform;
+                rt.anchoredPosition=new Vector2(Mathf.Sin(Time.time*.45f+n.phase)*7f,Mathf.Sin(Time.time*.6f+n.phase*1.7f)*10f);
+            }
         }
 
         void Create(RectTransform layer, StageTheme t)
@@ -116,6 +163,7 @@ namespace Dacapo
                 current = Mathf.Lerp(current, target, 1f - Mathf.Exp(-Time.deltaTime * rate));
             }
             Apply();
+            UpdateNotes();
         }
 
         // 현재 진행 색을 각 요소의 원래 색에 섞어서 칠하고, 박자 신호(Pulse)만큼 크기와 밝기를 키운다.

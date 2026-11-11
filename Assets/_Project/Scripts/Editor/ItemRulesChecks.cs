@@ -93,10 +93,15 @@ namespace Dacapo.EditorTools
                 Require(s.Current == new Vector2Int(1, 0) && s.BeatsUsed == 3 && !s.HasRepeatMarker, "두 번째 획득 즉시 0박 복귀");
                 Require(s.Beats[2].IsTeleport && s.Beats[2].EntryCell == new Vector2Int(3, 0), "입구/출구 기록");
                 Require(s.Beats[2].Slice == s.Beats[0].Slice, "음악 시작점 복귀");
-                Require(!s.IsVisited(new Vector2Int(2,0)) && s.IsVisited(new Vector2Int(3,0)), "중간 길 해제/끝점 유지");
+                Require(!s.IsVisited(new Vector2Int(2,0)) && !s.IsVisited(new Vector2Int(3,0)), "중간 길과 두 번째 기호 칸 해제");
                 Require(s.ItemsUsed == 2, "한 쌍 점수");
                 s.Undo(); Require(s.Current == new Vector2Int(2, 0) && s.HasRepeatMarker && s.ItemsUsed == 1, "발동 전 복원");
                 Walk(s, Direction.Right); Require(s.Current == new Vector2Int(1, 0), "재시도");
+                Require(s.CheckMove(Direction.Right) == MoveResult.Moved, "두 번째 기호 칸 방향이 막힘");
+                Walk(s, Direction.Right, Direction.Right);
+                Require(s.Current == new Vector2Int(3, 0) && s.ItemsUsed == 2 && !s.HasRepeatMarker, "두 번째 기호 칸을 다시 지나갈 수 없음/재발동");
+                s.Undo(); s.Undo();
+                Require(s.Current == new Vector2Int(1, 0), "되돌리기 후 위치");
                 Require(s.TryMove(Direction.Left) == MoveResult.AlreadyVisited, "출발 칸도 방문 금지 유지");
                 Walk(s, Direction.Down); Require(!s.HasRepeatMarker && s.ItemsUsed == 2, "반복 재발동 없음");
                 s.Reset(); Require(!s.HasRepeatMarker && s.Current == stage.Start && s.ItemsUsed == 0, "마커 초기화");

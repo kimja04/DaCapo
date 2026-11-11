@@ -43,6 +43,7 @@ namespace Dacapo.EditorTools
             }
             // 프로토타입의 목표를 명시적으로 고정한다. 기존 Stage01에는 적용하지 않는다.
             if(!stage.requireAllItems){stage.requireAllItems=true;EditorUtility.SetDirty(stage);}
+            DreamArtSetup.Apply();
             AssetDatabase.SaveAssets();return stage;
         }
         [MenuItem("Dacapo/Finale/Open Prototype %#F9")]

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Dacapo
 {
@@ -18,6 +19,15 @@ namespace Dacapo
         Vector2 lastAreaSize = new Vector2(-1f, -1f);
         float cellSize;       // 칸 하나가 차지하는 크기 (틈 포함)
 
+        // ---- 꿈속 연습실: 통짜 맵 그림(회색 + 컬러) ----
+        // 회색 그림 위에 컬러 그림을 겹치고, 컬러의 투명도 = 사용한 박 / 전체 박.
+        // 투명도가 곧 "맵 전체의 채도"가 되므로 1박 움직일 때마다 맵 전체가 같은 만큼 색을 되찾는다.
+        bool dream;
+        RectTransform boardLayer;
+        Image boardGrayImg, boardColorImg;
+        float colorTarget, colorCurrent;
+        public float ColorAmount { get { return colorCurrent; } }
+
         public static BoardView Create(RectTransform area, StageData stage)
         {
             var view = area.gameObject.AddComponent<BoardView>();
@@ -33,6 +43,19 @@ namespace Dacapo
 
             grid = UiFactory.Rect("Grid", area);
             grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
+
+            dream = stage.art != null && stage.art.Dream;
+            if (dream)
+            {
+                boardLayer = UiFactory.Rect("DreamBoard", grid);
+                boardLayer.anchorMin = boardLayer.anchorMax = new Vector2(0f, 1f);
+                boardLayer.pivot = new Vector2(0f, 1f);
+                boardGrayImg = UiFactory.Img("Gray", boardLayer, stage.art.boardGray, Color.white);
+                UiFactory.Stretch(boardGrayImg.rectTransform);
+                boardColorImg = UiFactory.Img("Color", boardLayer, stage.art.boardColor, new Color(1f, 1f, 1f, 0f));
+                UiFactory.Stretch(boardColorImg.rectTransform);
+                boardGrayImg.raycastTarget = boardColorImg.raycastTarget = false;
+            }
 
             tiles = new TileView[stage.Width, stage.Height];
             for (int y = 0; y < stage.Height; y++)
@@ -57,7 +80,13 @@ namespace Dacapo
 
             int w = stage.Width, h = stage.Height;
             float cell = Mathf.Floor(Mathf.Min(areaSize.x / w, areaSize.y / h));
-            float gap = cell * 0.08f;
+            float gap = dream ? 0f : cell * 0.08f;
+            if (dream)
+            {
+                float pad = stage.art.boardPad * cell;
+                boardLayer.sizeDelta = new Vector2(cell * w + 2f * pad, cell * (h + stage.art.boardSlab) + 2f * pad);
+                boardLayer.anchoredPosition = new Vector2(-pad, pad);
+            }
 
             grid.sizeDelta = new Vector2(cell * w, cell * h);
             grid.anchoredPosition = Vector2.zero;
@@ -92,6 +121,18 @@ namespace Dacapo
             return true;
         }
 
+        void Update()
+        {
+            if (!dream) return;
+            colorCurrent = Mathf.Abs(colorTarget - colorCurrent) < 0.0005f
+                ? colorTarget
+                : Mathf.Lerp(colorCurrent, colorTarget, 1f - Mathf.Exp(-Time.deltaTime * 7f));
+            boardColorImg.color = new Color(1f, 1f, 1f, colorCurrent);
+        }
+
+        /// <summary>색 복원 정도를 즉시 맞춥니다(시작할 때나 검사용). 평소에는 부드럽게 따라갑니다.</summary>
+        public void SnapColor() { colorCurrent = colorTarget; if (dream) boardColorImg.color = new Color(1f, 1f, 1f, colorCurrent); }
+
         public void PlayEnter(Vector2Int cell) { tiles[cell.x, cell.y].PlayEnter(); }
         public void PlayReject(Vector2Int cell) { tiles[cell.x, cell.y].Shake(); }
 
@@ -100,8 +141,25 @@ namespace Dacapo
             for(int y=0;y<stage.Height;y++)for(int x=0;x<stage.Width;x++)
                 tiles[x,y].SetCollected(state.IsCollected(new Vector2Int(x,y)));
             ShowPath(state.Path, state.BeatsUsed,state);
+            colorTarget = Mathf.Clamp01(state.BeatsUsed / (float)Mathf.Max(1, stage.totalBeats));
+            ShowHints(state);
             foreach (var tile in tiles) tile.SetCarryingRepeat(false);
             tiles[state.Current.x, state.Current.y].SetCarryingRepeat(state.HasRepeatMarker);
+        }
+
+        /// <summary>지금 위치에서 갈 수 있는 이웃 칸에 점선 상자와 화살표를 보여 줍니다.</summary>
+        void ShowHints(PuzzleState state)
+        {
+            foreach (var tile in tiles) tile.SetHint(false, Vector2Int.zero);
+            if (!dream || stage.art.hintBox == null) return;
+            for (int i = 0; i < 4; i++)
+            {
+                var dir = (Direction)i;
+                if (state.CheckMove(dir) != MoveResult.Moved) continue;
+                var v = PuzzleState.ToVector(dir);
+                var c = state.Current + v;
+                tiles[c.x, c.y].SetHint(true, v);
+            }
         }
 
         public void PlayRouteWarning(Vector2Int cell,Color color){tiles[cell.x,cell.y].PlayFeedback(color);}

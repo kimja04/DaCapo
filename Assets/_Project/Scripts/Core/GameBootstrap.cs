@@ -52,6 +52,12 @@ namespace Dacapo
             boardArea.anchorMax = Vector2.one;
             boardArea.offsetMin = new Vector2(64f, 144f);   // 하단 아이템 안내 영역
             boardArea.offsetMax = new Vector2(-64f, -184f); // 오른쪽 64, 위 184 (상단 바 자리)
+            if (stage.art != null && stage.art.Dream)
+            {
+                // 꿈속 연습실: 섬 두께와 아래 안내 글자까지 여유를 두고 맵을 조금 작게 둔다.
+                boardArea.offsetMin = new Vector2(64f, 190f);
+                boardArea.offsetMax = new Vector2(-64f, -196f);
+            }
             var board = BoardView.Create(boardArea, stage);
 
             var hud = HudView.Build(root, stage);
