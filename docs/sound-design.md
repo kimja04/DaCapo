@@ -1,0 +1,43 @@
+# DaCapo 사운드 설계 (방식 A)
+
+## 구조
+- 반주(드럼+베이스)와 멜로디(기타+피아노) 스템 2개를 같은 dspTime에 동시 재생
+- 두 스템은 항상 같은 재생 위치를 유지해야 함 (AudioSource.pitch 변경 금지)
+- 반주는 항상 들림. 멜로디는 볼륨 0으로 시작
+- 음원은 통으로 추출한 파일이며, 지정한 루프 구간(마디 단위)만 반복.
+  루프 끝 마디에 도달하면 두 스템이 함께 루프 시작 마디로 끊김 없이 이어짐
+
+## 멜로디 재생 시간
+- 이동 1번마다 barsPerMove 마디만큼 재생 시간 추가, 누적 상한 maxQueuedMoves
+- 열릴 때 attackSeconds로 페이드인
+- 재생 시간이 끝나면 가장 가까운 마디 경계에서 releaseSeconds로 페이드아웃
+
+## 아이템
+- 쉼표: restBars 마디 동안 멜로디 닫힘
+- 도돌이표: 첫 기호 획득 시 현재 곡 위치를 마디 시작점으로 맞춰 저장,
+  발동 시 다음 마디 경계에서 두 스템을 함께 저장 위치로 이동
+- ^ 음높이: 이번 작업에서는 소리 변화 없음 (팀 결정 대기)
+
+## 피드백
+- 이동 불가(MoveRejected): 약한 불협화음 효과음
+- 실패 확정(Stuck, OutOfBeats, EarlyArrival): 강한 불협화음 효과음
+- 효과음은 음악과 별도의 AudioSource로 재생
+- (나중) 클리어 가능성이 낮아질수록 멜로디에 로우패스 필터. 피치 변경은 쓰지 않음
+
+## 클리어
+- 멜로디를 열고 곡을 끝까지 재생
+
+## 유지할 것
+- GameController와 배경 연출이 쓰는 AudioConductor 공개 함수 이름 유지
+- PuzzleState, BoardView, TileView 수정 금지
+- Resources/PlaceholderSong은 새 구조 완성 전까지 삭제 금지
+
+## Stage01 음원 값
+- 파일: Assets/_Project/Audio/Stage01/stage01_backing.wav, stage01_melody.wav
+  (통으로 추출, 약 200초, 두 파일 길이 동일)
+- BPM: 110 / 박자: 4/4 / 1마디 = 240/110초 (약 2.18초)
+- 첫 박 위치: 0초
+- 루프 구간: 9마디 시작 ~ 71마디 시작 (62마디, 약 135.3초)
+- 재생 시작: 곡 처음부터
+- barsPerMove: 1 / maxQueuedMoves: 2
+- attackSeconds: 0.05 / releaseSeconds: 0.8 / restBars: 1
