@@ -36,6 +36,8 @@ namespace Dacapo
         readonly StemGain[] gains = new StemGain[4];
         int current;
         int rate;
+        // 오디오 스레드는 몇 버퍼 앞서 소리를 계산한다. 볼륨 변화는 적어도 이만큼 뒤에 시작해야 실제로 적용된다.
+        double audioLead = MinLead;
 
         bool ready, started, wantStart;
         // 지금 재생 중인 구간: segDsp 시각에 segSample 위치에서 시작
@@ -53,7 +55,7 @@ namespace Dacapo
         GainEnvelope envelope = new GainEnvelope(0f);
         GainEnvelope master = new GainEnvelope(1f);
         bool melodyOpen;
-        double creditEnd, releaseAt;
+        double attackAt, creditEnd, releaseAt;
         // 쉼: restStart 마디 경계에서 닫고 restEnd 마디 경계까지 유지
         bool resting, queuedAfterRest;
         double restStart, restEnd;
@@ -90,6 +92,10 @@ namespace Dacapo
                 return false;
             }
             rate = song.Frequency;
+            int bufferLength, bufferCount;
+            AudioSettings.GetDSPBufferSize(out bufferLength, out bufferCount);
+            int outputRate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : rate;
+            audioLead = System.Math.Max(MinLead, bufferLength * (double)System.Math.Max(1, bufferCount) / outputRate);
             for (int i = 0; i < 2; i++)
             {
                 backing[i] = CreateSource("Backing" + (i == 0 ? "A" : "B"), song.backing);
@@ -149,6 +155,16 @@ namespace Dacapo
             hasPending = false;
             started = true;
             TransitionCount = 0;
+
+            // 곡이 1마디부터 새로 시작될 때: 첫 이동 없이 startOpenBars 마디 동안 멜로디를 열어 둔다.
+            if (song.startOpenBars > 0)
+            {
+                attackAt = segDsp;
+                creditEnd = segDsp + song.startOpenBars * song.BarSeconds;
+                releaseAt = NearestBarBoundary(creditEnd, segDsp + MinLead);
+                melodyOpen = true;
+                SetMelody(new GainEnvelope(0f).WithRamp(attackAt, song.attackSeconds, 1f).WithRamp(releaseAt, song.releaseSeconds, 0f));
+            }
         }
 
         /// <summary>모든 소리를 멈추고 상태를 처음으로 돌립니다.</summary>
@@ -296,11 +312,30 @@ namespace Dacapo
 
         double Now { get { return System.Math.Max(AudioSettings.dspTime, started ? segDsp : 0.0); } }
 
+        /// <summary>
+        /// 볼륨 변화를 시작할 수 있는 가장 이른 시각. 오디오 스레드가 이미 계산 중인 구간보다 뒤여야 한다.
+        /// (그보다 이른 시각에 어택을 걸면 구간 전체가 이미 지나가 볼륨이 한 번에 뛴다 → '팝')
+        /// </summary>
+        double Soon { get { return Now + audioLead; } }
+
+        /// <summary>멜로디를 여는 시각: Soon 이후, openOnBeat이면 그 이후 첫 박 경계</summary>
+        double OpenTime()
+        {
+            double t = Soon;
+            if (!song.openOnBeat) return t;
+            double sample = segSample + (System.Math.Max(t, segDsp) - segDsp) * rate;
+            int beat = song.BeatAtSample(sample);
+            double boundary = segDsp + (song.BeatStartSample(beat) - segSample) / (double)rate;
+            if (boundary < t - 1e-9) boundary = segDsp + (song.BeatStartSample(beat + 1) - segSample) / (double)rate;
+            return boundary;
+        }
+
         /// <summary>이동 1번: 멜로디 재생 시간을 barsPerMove 마디만큼 늘립니다 (상한 maxQueuedMoves).</summary>
         public void AddMove()
         {
             if (!started || cleared) return; // 음원을 불러오는 중이거나 클리어 후면 무시
             double now = Now;
+            double soon = Soon;
             double perMove = song.barsPerMove * song.BarSeconds;
             double cap = song.maxQueuedMoves * perMove;
 
@@ -313,20 +348,29 @@ namespace Dacapo
                 return;
             }
 
-            bool releasing = melodyOpen && now >= releaseAt;
-            var env = envelope;
+            // 릴리즈가 이미 시작됐거나 곧 시작돼 취소할 수 없으면 '닫히는 중'으로 보고 다시 연다.
+            bool releasing = melodyOpen && soon >= releaseAt;
+            GainEnvelope env;
+            double from;
             if (!melodyOpen || releasing)
             {
-                // 닫혀 있거나 닫히는 중이면 지금부터 다시 연다.
-                env = env.WithRamp(now, song.attackSeconds, 1f);
+                attackAt = OpenTime();
+                env = envelope.WithoutRampsAfter(soon).WithRamp(attackAt, song.attackSeconds, 1f);
                 melodyOpen = true;
-                creditEnd = now + perMove;
+                creditEnd = attackAt + perMove;
+                from = attackAt;
             }
-            else creditEnd = System.Math.Min(creditEnd + perMove, now + cap);
+            else
+            {
+                // 열려 있거나 열릴 예정: 예약된 어택은 두고, 이전 릴리즈만 지운다.
+                from = System.Math.Max(soon, attackAt);
+                env = envelope.WithoutRampsAfter(from);
+                creditEnd = System.Math.Min(creditEnd + perMove, from + cap);
+            }
 
-            // 이전에 예약해 둔 릴리즈를 지우고, 재생 시간이 끝나는 곳에서 가장 가까운 마디 경계에 다시 예약한다.
-            releaseAt = NearestBarBoundary(creditEnd, now + MinLead);
-            SetMelody(env.WithoutRampsAfter(now).WithRamp(releaseAt, song.releaseSeconds, 0f));
+            // 재생 시간이 끝나는 곳에서 가장 가까운 마디 경계에 릴리즈를 다시 예약한다.
+            releaseAt = NearestBarBoundary(creditEnd, from + MinLead);
+            SetMelody(env.WithRamp(releaseAt, song.releaseSeconds, 0f));
         }
 
         /// <summary>쉼표: 다음 마디 경계에서 멜로디를 짧게 닫고 restBars 마디 동안 유지합니다.</summary>
@@ -341,12 +385,13 @@ namespace Dacapo
                 if (queuedAfterRest) { creditEnd += length; PlanAfterRest(now); }
                 return;
             }
+            double soon = Soon;
             resting = true; queuedAfterRest = false;
-            restStart = NextBarBoundary(now + MinLead);
+            restStart = NextBarBoundary(soon);
             restEnd = restStart + length;
-            // 쉼 시작 전까지는 지금 열림이 이어지고, 쉼 시작 경계에서 닫는다. 남은 열림 시간은 쉼이 가져간다.
+            // 쉼 시작 전까지는 지금 열림(예약된 어택 포함)이 이어지고, 쉼 시작 경계에서 닫는다. 남은 열림 시간은 쉼이 가져간다.
             releaseAt = System.Math.Min(melodyOpen ? releaseAt : restStart, restStart);
-            var env = envelope.WithoutRampsAfter(now);
+            var env = envelope.WithoutRampsAfter(System.Math.Max(soon, melodyOpen ? attackAt : soon));
             if (releaseAt >= restStart) env = env.WithRamp(restStart, song.restFadeSeconds, 0f);
             else env = env.WithRamp(releaseAt, song.releaseSeconds, 0f); // 쉼 전에 이미 닫히기로 했으면 그대로
             SetMelody(env);
@@ -356,7 +401,8 @@ namespace Dacapo
         {
             // 쉼 시작의 닫힘(이미 예약됨)은 두고, 쉼 끝에서 다시 열고 재생 시간 끝 근처 경계에서 닫는다.
             var env = envelope.WithoutRampsAfter(System.Math.Max(now, restStart));
-            env = env.WithRamp(restEnd, song.attackSeconds, 1f);
+            attackAt = restEnd; // 쉼 끝은 마디 경계라 박 경계이기도 하다
+            env = env.WithRamp(attackAt, song.attackSeconds, 1f);
             melodyOpen = true;
             releaseAt = NearestBarBoundary(creditEnd, restEnd + MinLead);
             SetMelody(env.WithRamp(releaseAt, song.releaseSeconds, 0f));
@@ -365,11 +411,11 @@ namespace Dacapo
         /// <summary>멜로디를 지금부터 releaseSeconds 동안 닫습니다 (되돌리기, 처음부터, 실패). 쉼도 끝냅니다.</summary>
         public void CloseMelody()
         {
-            double now = AudioSettings.dspTime;
             resting = queuedAfterRest = false;
-            if (cleared) return; // 클리어 중에는 CancelClear가 먼저 처리
-            SetMelody(envelope.WithoutRampsAfter(now).WithRamp(now, song.releaseSeconds, 0f));
-            releaseAt = now;
+            if (cleared || !started) return; // 클리어 중에는 CancelClear가 먼저 처리
+            double soon = Soon;
+            SetMelody(envelope.WithoutRampsAfter(soon).WithRamp(soon, song.releaseSeconds, 0f));
+            releaseAt = soon;
         }
 
         // ---------------- 클리어 ----------------
@@ -378,13 +424,14 @@ namespace Dacapo
         public void Clear()
         {
             if (!started) return;
-            double now = Now;
+            double soon = Soon;
             cleared = true; loopEnabled = false;
             resting = queuedAfterRest = false;
             melodyOpen = true; releaseAt = double.PositiveInfinity;
-            SetMelody(envelope.WithoutRampsAfter(now).WithRamp(now, song.attackSeconds, 1f));
-            fadeAt = NextBarBoundary(now + MinLead) + (song.clearTailBars - 1) * song.BarSeconds;
-            master = master.WithoutRampsAfter(now).WithRamp(fadeAt, song.clearFadeSeconds, 0f);
+            attackAt = OpenTime();
+            SetMelody(envelope.WithoutRampsAfter(soon).WithRamp(attackAt, song.attackSeconds, 1f));
+            fadeAt = NextBarBoundary(soon) + (song.clearTailBars - 1) * song.BarSeconds;
+            master = master.WithoutRampsAfter(soon).WithRamp(fadeAt, song.clearFadeSeconds, 0f);
             ApplyEnvelopes();
         }
 
@@ -398,9 +445,9 @@ namespace Dacapo
                 Play();
                 return;
             }
-            double now = AudioSettings.dspTime;
+            double soon = Soon;
             loopEnabled = true;
-            master = master.WithoutRampsAfter(now).WithRamp(now, RestoreSeconds, 1f);
+            master = master.WithoutRampsAfter(soon).WithRamp(soon, RestoreSeconds, 1f);
             ApplyEnvelopes();
             CloseMelody();
         }

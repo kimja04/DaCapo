@@ -8,8 +8,11 @@
   루프 끝 마디에 도달하면 두 스템이 함께 루프 시작 마디로 끊김 없이 이어짐
 
 ## 멜로디 재생 시간
+- 곡이 1마디부터 새로 시작될 때(게임 시작, 클리어 후 멈춘 곡의 재시작)는 첫 이동 없이도
+  startOpenBars 마디 동안 멜로디를 열어 둠. 처음부터(R)는 곡을 되감지 않으므로 적용하지 않음
 - 이동 1번마다 barsPerMove 마디만큼 재생 시간 추가, 누적 상한 maxQueuedMoves
-- 열릴 때 attackSeconds로 페이드인
+- 열릴 때 attackSeconds로 페이드인. openOnBeat이면 이동 즉시가 아니라 다음 박 경계에서 열림
+- 볼륨 변화는 오디오 버퍼 지연 뒤에 시작 (오디오 스레드가 이미 계산 중인 구간에 걸리면 어택이 사라져 '팝'이 남)
 - 재생 시간이 끝나면 가장 가까운 마디 경계에서 releaseSeconds로 페이드아웃
 
 ## 아이템
@@ -43,6 +46,7 @@
 - 첫 박 위치: 0초
 - 루프 구간: 9마디 시작 ~ 71마디 시작 (62마디, 약 135.3초)
 - 재생 시작: 곡 처음부터
+- startOpenBars: 1 / openOnBeat: 켬
 - barsPerMove: 1 / maxQueuedMoves: 2
 - attackSeconds: 0.05 / releaseSeconds: 0.8 / restBars: 1
 - clearTailBars: 4 / clearFadeSeconds: 2

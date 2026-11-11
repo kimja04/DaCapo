@@ -30,6 +30,10 @@ namespace Dacapo
         [Min(1)] public int startBar = 1;
 
         [Header("멜로디 재생 시간")]
+        [Tooltip("곡이 1마디부터 새로 시작될 때 첫 이동 없이 멜로디를 열어 두는 마디 수 (0이면 끔)")]
+        [Min(0)] public int startOpenBars = 1;
+        [Tooltip("켜면 멜로디를 이동 즉시가 아니라 다음 박 경계에서 엽니다")]
+        public bool openOnBeat = true;
         [Min(1)] public int barsPerMove = 1;
         [Min(1)] public int maxQueuedMoves = 2;
         [Min(0.001f)] public float attackSeconds = 0.05f;
@@ -62,6 +66,18 @@ namespace Dacapo
         public int BarStartSample(int bar)
         {
             return (int)System.Math.Round(firstBeatSeconds * (double)Frequency + (bar - 1) * SamplesPerBar);
+        }
+
+        /// <summary>beat번째 박(1부터, 1마디 첫 박이 1)이 시작하는 샘플 위치</summary>
+        public int BeatStartSample(int beat)
+        {
+            return (int)System.Math.Round(firstBeatSeconds * (double)Frequency + (beat - 1) * BeatSeconds * Frequency);
+        }
+
+        /// <summary>sample 위치가 속한 박 번호. 첫 박 이전이면 0 이하</summary>
+        public int BeatAtSample(double sample)
+        {
+            return (int)System.Math.Floor((sample - firstBeatSeconds * (double)Frequency) / (BeatSeconds * Frequency)) + 1;
         }
 
         /// <summary>sample 위치가 속한 마디 번호. 첫 박 이전이면 0</summary>

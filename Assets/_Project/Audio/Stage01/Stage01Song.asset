@@ -20,6 +20,8 @@ MonoBehaviour:
   loopStartBar: 9
   loopEndBar: 71
   startBar: 1
+  startOpenBars: 1
+  openOnBeat: 1
   barsPerMove: 1
   maxQueuedMoves: 2
   attackSeconds: 0.05

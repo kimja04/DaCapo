@@ -38,6 +38,7 @@ MonoBehaviour:
   pauseMusicOnBeat: 1
   pitchUpSemitones: 1
   song: {fileID: 0}
+  stemSong: {fileID: 0}
   theme: {fileID: 11400000, guid: cb889d7d39d42dc4bbc1b08bbd10f0ef, type: 2}
   art: {fileID: 11400000, guid: 9c69188f211a45a42a652217d362e61e, type: 2}
   requireAllItems: 1
