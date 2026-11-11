@@ -37,6 +37,20 @@ namespace Dacapo
 
         [Header("아이템")]
         [Min(1)] public int restBars = 1;
+        [Tooltip("쉼표로 멜로디를 닫을 때 페이드아웃 시간(초)")]
+        [Min(0.001f)] public float restFadeSeconds = 0.1f;
+
+        [Header("클리어")]
+        [Tooltip("클리어 후 몇 번째 마디 경계까지 재생할지")]
+        [Min(1)] public int clearTailBars = 4;
+        [Tooltip("그 마디 경계부터 두 스템을 페이드아웃하는 시간(초). 끝나면 멈춤")]
+        [Min(0.001f)] public float clearFadeSeconds = 2f;
+
+        [Header("피드백 효과음 (비어 있으면 소리 없이 넘어감)")]
+        [Tooltip("이동 불가, 아이템 미수집 도착")]
+        public AudioClip sfxSoft;
+        [Tooltip("실패 확정 (막힘, 박 소진, 일찍 도착)")]
+        public AudioClip sfxHard;
 
         public int Frequency { get { return backing != null ? backing.frequency : 44100; } }
         public double BeatSeconds { get { return 60.0 / bpm; } }

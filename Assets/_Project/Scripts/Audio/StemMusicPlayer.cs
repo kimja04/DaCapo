@@ -6,54 +6,78 @@ namespace Dacapo
     /// 스템 방식 음악 재생 (docs/sound-design.md "방식 A").
     ///
     /// - 반주·멜로디 두 스템을 같은 dspTime에 동시에 시작하고, 항상 같은 위치를 재생합니다.
-    ///   AudioSource.pitch는 쓰지 않습니다. 멜로디는 MelodyGain 엔벨로프로 볼륨만 바꿉니다.
-    /// - 스템마다 AudioSource 2개를 번갈아 씁니다. 위치를 옮길 때(루프 끝 → 루프 시작)는
+    ///   AudioSource.pitch는 쓰지 않습니다. 볼륨은 StemGain 엔벨로프로만 바꿉니다.
+    /// - 스템마다 AudioSource 2개를 번갈아 씁니다. 위치를 옮길 때(루프 끝, 도돌이표, 다카포)는
     ///   지금 소스를 그 시각에 멈추고(SetScheduledEndTime), 다른 소스를 새 위치에서 같은 시각에 시작해(PlayScheduled)
     ///   끊김 없이 이어 붙입니다. 두 스템 모두 같은 시각을 씁니다.
-    /// - 전환은 실제 시각보다 Lookahead만큼 앞서 예약합니다. 그 전까지는 계획만 하므로 취소할 수 있습니다.
+    /// - 전환은 실제 시각보다 Lookahead만큼 앞서 확정합니다. 그 전까지는 계획(요청)만 하므로 취소할 수 있습니다.
     /// - 곡 위치는 "마지막 전환의 dspTime과 그때의 샘플 위치"에서 흐른 시간으로 계산합니다.
+    /// - 위치 이동은 마디 경계에서 마디 시작으로만 일어나므로, 마디 경계의 간격은 이동을 지나도 그대로 이어집니다.
     /// </summary>
     public sealed class StemMusicPlayer : MonoBehaviour
     {
         const double StartDelay = 0.15;   // 처음 시작할 때 두 스템을 함께 예약하는 여유
-        const double Lookahead = 1.0;     // 전환을 실제로 예약하는 시점 (전환 시각 기준 몇 초 전)
-        const double MinLead = 0.02;      // 이보다 촉박하면 예약하지 않고 다음 마디 경계로 미룸
+        const double Lookahead = 1.0;     // 전환을 실제로 확정하는 시점 (전환 시각 기준 몇 초 전)
+        const double MinLead = 0.02;      // 이보다 촉박하면 다음 마디 경계로 미룸
+        const double RestoreSeconds = 0.05; // 클리어 페이드를 되돌릴 때 볼륨을 되살리는 시간
+
+        /// <summary>아직 확정되지 않은 위치 이동 요청 (되돌리기 때 저장·복원)</summary>
+        public struct JumpRequest
+        {
+            public bool active;
+            public int id;
+            public double dsp;
+            public int sample;
+        }
 
         StemSong song;
         readonly AudioSource[] backing = new AudioSource[2];
         readonly AudioSource[] melody = new AudioSource[2];
-        readonly MelodyGain[] gains = new MelodyGain[2];
+        readonly StemGain[] gains = new StemGain[4];
         int current;
         int rate;
 
-        bool ready, started;
+        bool ready, started, wantStart;
         // 지금 재생 중인 구간: segDsp 시각에 segSample 위치에서 시작
         double segDsp;
         int segSample;
-        // 예약이 끝난(취소할 수 없는) 전환
+        // 확정된(취소할 수 없는) 전환
         bool hasPending;
         double pendingDsp;
         int pendingSample;
         bool loopEnabled = true;
+        JumpRequest request;
+        int nextRequestId = 1, lastCommittedId;
 
         // 멜로디 열림
         GainEnvelope envelope = new GainEnvelope(0f);
+        GainEnvelope master = new GainEnvelope(1f);
         bool melodyOpen;
         double creditEnd, releaseAt;
+        // 쉼: restStart 마디 경계에서 닫고 restEnd 마디 경계까지 유지
+        bool resting, queuedAfterRest;
+        double restStart, restEnd;
+        // 클리어: 멜로디를 계속 열고, fadeAt 마디 경계부터 페이드아웃 후 멈춤
+        bool cleared;
+        double fadeAt;
 
         public StemSong Song { get { return song; } }
         public bool IsReady { get { return ready; } }
         public bool IsPlaying { get { return started && (backing[0].isPlaying || backing[1].isPlaying); } }
-        public bool LoopEnabled { get { return loopEnabled; } set { loopEnabled = value; } }
-        public int LoopCount { get; private set; }
+        public bool LoopEnabled { get { return loopEnabled; } }
+        public int TransitionCount { get; private set; }
         public bool MelodyOpen { get { return melodyOpen; } }
+        public bool IsResting { get { return resting; } }
+        public bool IsCleared { get { return cleared; } }
+        public bool HasJumpRequest { get { return request.active; } }
         /// <summary>멜로디가 닫히기 시작하는(릴리즈가 시작되는) 마디 경계의 dspTime. 닫혀 있으면 음수</summary>
         public double ReleaseAt { get { return melodyOpen ? releaseAt : -1.0; } }
         public float MelodyGainNow { get { return envelope.Evaluate(AudioSettings.dspTime); } }
+        public float MasterGainNow { get { return master.Evaluate(AudioSettings.dspTime); } }
 
         public int PositionSamples { get { return PositionAt(AudioSettings.dspTime); } }
         public double PositionSeconds { get { return PositionSamples / (double)rate; } }
-        public int CurrentBar { get { return song.BarAtSample(PositionSamples); } }
+        public int CurrentBar { get { return Mathf.Max(1, song.BarAtSample(PositionSamples)); } }
 
         public bool Init(StemSong stemSong)
         {
@@ -70,9 +94,10 @@ namespace Dacapo
             {
                 backing[i] = CreateSource("Backing" + (i == 0 ? "A" : "B"), song.backing);
                 melody[i] = CreateSource("Melody" + (i == 0 ? "A" : "B"), song.melody);
-                gains[i] = melody[i].gameObject.AddComponent<MelodyGain>();
-                gains[i].Envelope = envelope;
+                gains[i] = backing[i].gameObject.AddComponent<StemGain>();       // 반주: Envelope 1, Master만 사용
+                gains[2 + i] = melody[i].gameObject.AddComponent<StemGain>();
             }
+            ApplyEnvelopes();
             // Preload Audio Data를 켜 두었더라도 확실히 불러온 뒤 시작한다.
             song.backing.LoadAudioData();
             song.melody.LoadAudioData();
@@ -101,6 +126,8 @@ namespace Dacapo
             get { return song.backing.loadState == AudioDataLoadState.Loaded && song.melody.loadState == AudioDataLoadState.Loaded; }
         }
 
+        // ---------------- 시작 / 정지 ----------------
+
         /// <summary>곡을 startBar부터 두 스템 동시에 시작합니다. 불러오기가 끝나지 않았으면 끝난 뒤 시작합니다.</summary>
         public void Play()
         {
@@ -109,7 +136,6 @@ namespace Dacapo
             wantStart = true;
             TryStart();
         }
-        bool wantStart;
 
         void TryStart()
         {
@@ -122,21 +148,33 @@ namespace Dacapo
             backing[0].PlayScheduled(segDsp); melody[0].PlayScheduled(segDsp);
             hasPending = false;
             started = true;
-            LoopCount = 0;
+            TransitionCount = 0;
         }
 
+        /// <summary>모든 소리를 멈추고 상태를 처음으로 돌립니다.</summary>
         public void StopAll()
         {
             wantStart = false;
             started = hasPending = false;
+            StopSources();
+            loopEnabled = true;
+            request = default;
+            melodyOpen = resting = queuedAfterRest = cleared = false;
+            envelope = new GainEnvelope(0f);
+            master = new GainEnvelope(1f);
+            ApplyEnvelopes();
+        }
+
+        void StopSources()
+        {
             for (int i = 0; i < 2; i++)
             {
                 if (backing[i] != null) backing[i].Stop();
                 if (melody[i] != null) melody[i].Stop();
             }
-            melodyOpen = false;
-            SetEnvelope(new GainEnvelope(0f));
         }
+
+        // ---------------- 위치 / 마디 경계 ----------------
 
         int PositionAt(double dsp)
         {
@@ -155,19 +193,61 @@ namespace Dacapo
             return segDsp + (song.BarStartSample(bar) - segSample) / (double)rate;
         }
 
-        // ---------------- 전환 (루프) ----------------
+        /// <summary>target에서 가장 가까운 마디 경계. notBefore보다 이르면 그 이후 첫 경계</summary>
+        double NearestBarBoundary(double target, double notBefore)
+        {
+            double bar = song.BarSeconds;
+            double reference = NextBarBoundary(notBefore);
+            double k = System.Math.Round((target - reference) / bar);
+            return reference + System.Math.Max(0.0, k) * bar;
+        }
+
+        // ---------------- 전환 (루프, 도돌이표, 다카포) ----------------
+
+        /// <summary>
+        /// 다음 마디 경계에서 두 스템을 bar번째 마디 시작으로 옮기도록 요청합니다.
+        /// 확정(전환 1초 전) 전까지는 CancelJump/RestoreJump로 취소할 수 있습니다. 새 요청은 이전 요청을 대신합니다.
+        /// </summary>
+        public void RequestJumpToBar(int bar)
+        {
+            if (!started) return;
+            double now = AudioSettings.dspTime;
+            request.active = true;
+            request.id = nextRequestId++;
+            request.dsp = NextBarBoundary(System.Math.Max(now, segDsp) + MinLead);
+            request.sample = Mathf.Clamp(song.BarStartSample(Mathf.Max(1, bar)), 0, song.TotalSamples - 1);
+        }
+
+        public JumpRequest SaveJump() { return request; }
+
+        /// <summary>요청을 저장해 둔 상태로 되돌립니다. 이미 확정됐거나 시각이 지난 요청은 되살리지 않습니다.</summary>
+        public void RestoreJump(JumpRequest saved)
+        {
+            request = saved;
+            if (!request.active) return;
+            if (request.id <= lastCommittedId || request.dsp - AudioSettings.dspTime < MinLead) request = default;
+        }
+
+        public void CancelJump() { request = default; }
 
         bool NextTransition(out double dsp, out int target)
         {
-            dsp = 0; target = 0;
+            dsp = double.PositiveInfinity; target = 0;
+            bool found = false;
             int loopEnd = song.LoopEndSample;
             if (loopEnabled && segSample < loopEnd)
             {
                 dsp = segDsp + (loopEnd - segSample) / (double)rate;
                 target = song.LoopStartSample;
-                return true;
+                found = true;
             }
-            return false;
+            // 같은 경계라면 아이템 이동이 루프를 대신한다. (반올림 차이를 감안해 반 샘플 여유)
+            if (request.active && request.dsp <= dsp + 0.5 / rate)
+            {
+                dsp = request.dsp; target = request.sample;
+                found = true;
+            }
+            return found;
         }
 
         void PlanTransitions(double now)
@@ -175,12 +255,14 @@ namespace Dacapo
             if (hasPending) return;
             double dsp; int target;
             if (!NextTransition(out dsp, out target) || dsp - now > Lookahead) return;
+            bool fromRequest = request.active && dsp == request.dsp;
             if (dsp - now < MinLead)
             {
-                // 프레임이 크게 밀려 루프 끝을 놓쳤다. 곡은 조금 더 진행되고 다음 마디 경계에서 이어진다.
+                // 프레임이 크게 밀려 전환 시각을 놓쳤다. 곡은 조금 더 진행되고 다음 마디 경계에서 이어진다.
                 dsp = NextBarBoundary(now + MinLead);
                 Debug.LogWarning("StemMusicPlayer: 전환 예약이 늦어 다음 마디 경계로 미뤘습니다.");
             }
+            if (fromRequest) { lastCommittedId = request.id; request = default; }
             Commit(dsp, target);
         }
 
@@ -207,60 +289,138 @@ namespace Dacapo
             current = 1 - current;
             segDsp = pendingDsp; segSample = pendingSample;
             hasPending = false;
-            LoopCount++;
+            TransitionCount++;
         }
 
         // ---------------- 멜로디 열림 ----------------
 
+        double Now { get { return System.Math.Max(AudioSettings.dspTime, started ? segDsp : 0.0); } }
+
         /// <summary>이동 1번: 멜로디 재생 시간을 barsPerMove 마디만큼 늘립니다 (상한 maxQueuedMoves).</summary>
         public void AddMove()
         {
-            if (!started) return; // 음원을 불러오는 중이면 무시
-            double now = AudioSettings.dspTime;
-            double startFrom = System.Math.Max(now, segDsp);
+            if (!started || cleared) return; // 음원을 불러오는 중이거나 클리어 후면 무시
+            double now = Now;
             double perMove = song.barsPerMove * song.BarSeconds;
-            bool releasing = melodyOpen && startFrom >= releaseAt;
+            double cap = song.maxQueuedMoves * perMove;
+
+            if (resting && now < restEnd)
+            {
+                // 쉬는 동안 한 이동: 열림 시간은 쉼이 끝난 뒤부터 쓴다.
+                creditEnd = queuedAfterRest ? System.Math.Min(creditEnd + perMove, restEnd + cap) : restEnd + perMove;
+                queuedAfterRest = true;
+                PlanAfterRest(now);
+                return;
+            }
+
+            bool releasing = melodyOpen && now >= releaseAt;
+            var env = envelope;
             if (!melodyOpen || releasing)
             {
                 // 닫혀 있거나 닫히는 중이면 지금부터 다시 연다.
-                SetEnvelope(envelope.WithRamp(startFrom, song.attackSeconds, 1f));
+                env = env.WithRamp(now, song.attackSeconds, 1f);
                 melodyOpen = true;
-                creditEnd = startFrom + perMove;
+                creditEnd = now + perMove;
             }
-            else
-            {
-                creditEnd = System.Math.Min(creditEnd + perMove, startFrom + song.maxQueuedMoves * perMove);
-            }
-            ScheduleRelease(startFrom);
+            else creditEnd = System.Math.Min(creditEnd + perMove, now + cap);
+
+            // 이전에 예약해 둔 릴리즈를 지우고, 재생 시간이 끝나는 곳에서 가장 가까운 마디 경계에 다시 예약한다.
+            releaseAt = NearestBarBoundary(creditEnd, now + MinLead);
+            SetMelody(env.WithoutRampsAfter(now).WithRamp(releaseAt, song.releaseSeconds, 0f));
         }
 
-        /// <summary>멜로디를 지금부터 releaseSeconds 동안 닫습니다 (되돌리기·처음부터).</summary>
+        /// <summary>쉼표: 다음 마디 경계에서 멜로디를 짧게 닫고 restBars 마디 동안 유지합니다.</summary>
+        public void BeginRest()
+        {
+            if (!started || cleared) return;
+            double now = Now;
+            double length = song.restBars * song.BarSeconds;
+            if (resting && now < restEnd)
+            {
+                restEnd += length; // 쉼이 이어지면 길이만 늘린다
+                if (queuedAfterRest) { creditEnd += length; PlanAfterRest(now); }
+                return;
+            }
+            resting = true; queuedAfterRest = false;
+            restStart = NextBarBoundary(now + MinLead);
+            restEnd = restStart + length;
+            // 쉼 시작 전까지는 지금 열림이 이어지고, 쉼 시작 경계에서 닫는다. 남은 열림 시간은 쉼이 가져간다.
+            releaseAt = System.Math.Min(melodyOpen ? releaseAt : restStart, restStart);
+            var env = envelope.WithoutRampsAfter(now);
+            if (releaseAt >= restStart) env = env.WithRamp(restStart, song.restFadeSeconds, 0f);
+            else env = env.WithRamp(releaseAt, song.releaseSeconds, 0f); // 쉼 전에 이미 닫히기로 했으면 그대로
+            SetMelody(env);
+        }
+
+        void PlanAfterRest(double now)
+        {
+            // 쉼 시작의 닫힘(이미 예약됨)은 두고, 쉼 끝에서 다시 열고 재생 시간 끝 근처 경계에서 닫는다.
+            var env = envelope.WithoutRampsAfter(System.Math.Max(now, restStart));
+            env = env.WithRamp(restEnd, song.attackSeconds, 1f);
+            melodyOpen = true;
+            releaseAt = NearestBarBoundary(creditEnd, restEnd + MinLead);
+            SetMelody(env.WithRamp(releaseAt, song.releaseSeconds, 0f));
+        }
+
+        /// <summary>멜로디를 지금부터 releaseSeconds 동안 닫습니다 (되돌리기, 처음부터, 실패). 쉼도 끝냅니다.</summary>
         public void CloseMelody()
         {
-            if (!melodyOpen) return;
             double now = AudioSettings.dspTime;
-            if (releaseAt > now) SetEnvelope(envelope.WithRamp(now, song.releaseSeconds, 0f));
+            resting = queuedAfterRest = false;
+            if (cleared) return; // 클리어 중에는 CancelClear가 먼저 처리
+            SetMelody(envelope.WithoutRampsAfter(now).WithRamp(now, song.releaseSeconds, 0f));
             releaseAt = now;
         }
 
-        void ScheduleRelease(double now)
+        // ---------------- 클리어 ----------------
+
+        /// <summary>클리어: 멜로디를 열고 루프를 끈 채, clearTailBars번째 마디 경계부터 페이드아웃 후 멈춥니다.</summary>
+        public void Clear()
         {
-            // 재생 시간이 끝나는 시각에서 가장 가까운 마디 경계. 이미 지났거나 너무 촉박하면 다음 경계.
-            // 위치 이동은 마디 경계에서 마디 시작으로만 일어나므로 마디 간격은 루프를 지나도 그대로 이어진다.
-            double bar = song.BarSeconds;
-            double reference = NextBarBoundary(now);
-            double k = System.Math.Round((creditEnd - reference) / bar);
-            double at = reference + System.Math.Max(0.0, k) * bar;
-            if (at < now + MinLead) at += bar;
-            releaseAt = at;
-            // 이전에 예약해 둔 릴리즈를 지우고 새 시각에 다시 예약한다. (now에 시작한 어택은 유지)
-            SetEnvelope(envelope.WithoutRampsAfter(now).WithRamp(releaseAt, song.releaseSeconds, 0f));
+            if (!started) return;
+            double now = Now;
+            cleared = true; loopEnabled = false;
+            resting = queuedAfterRest = false;
+            melodyOpen = true; releaseAt = double.PositiveInfinity;
+            SetMelody(envelope.WithoutRampsAfter(now).WithRamp(now, song.attackSeconds, 1f));
+            fadeAt = NextBarBoundary(now + MinLead) + (song.clearTailBars - 1) * song.BarSeconds;
+            master = master.WithoutRampsAfter(now).WithRamp(fadeAt, song.clearFadeSeconds, 0f);
+            ApplyEnvelopes();
         }
 
-        void SetEnvelope(GainEnvelope next)
+        /// <summary>클리어를 취소합니다 (되돌리기, 처음부터). 루프를 다시 켜고 멜로디를 닫습니다. 이미 멈췄으면 처음부터 다시 재생합니다.</summary>
+        public void CancelClear()
+        {
+            if (!cleared) return;
+            cleared = false;
+            if (!started || !IsPlaying && !hasPending && !wantStart)
+            {
+                Play();
+                return;
+            }
+            double now = AudioSettings.dspTime;
+            loopEnabled = true;
+            master = master.WithoutRampsAfter(now).WithRamp(now, RestoreSeconds, 1f);
+            ApplyEnvelopes();
+            CloseMelody();
+        }
+
+        // ---------------- 엔벨로프 ----------------
+
+        void SetMelody(GainEnvelope next)
         {
             envelope = next;
-            for (int i = 0; i < 2; i++) if (gains[i] != null) gains[i].Envelope = next;
+            ApplyEnvelopes();
+        }
+
+        void ApplyEnvelopes()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (gains[i] == null) continue;
+                if (i >= 2) gains[i].Envelope = envelope;
+                gains[i].Master = master;
+            }
         }
 
         void Update()
@@ -271,10 +431,24 @@ namespace Dacapo
             double now = AudioSettings.dspTime;
             AdvanceSegment(now);
             PlanTransitions(now);
-            if (melodyOpen && now >= releaseAt + song.releaseSeconds) melodyOpen = false;
+
+            if (resting && now >= restEnd) { resting = false; queuedAfterRest = false; }
+            if (melodyOpen && !resting && now >= releaseAt + song.releaseSeconds) melodyOpen = false;
+            if (cleared && now >= fadeAt + song.clearFadeSeconds && IsPlaying)
+            {
+                // 클리어 페이드가 끝났다. 소리만 멈추고 클리어 상태는 유지한다 (되돌리면 다시 재생).
+                hasPending = false; request = default;
+                StopSources();
+            }
+
             // 오디오 스레드가 아직 읽고 있을 수 있는 구간은 남기고 정리한다.
-            var pruned = envelope.Pruned(now - 0.5);
-            if (pruned != envelope) SetEnvelope(pruned);
+            var prunedMelody = envelope.Pruned(now - 0.5);
+            var prunedMaster = master.Pruned(now - 0.5);
+            if (prunedMelody != envelope || prunedMaster != master)
+            {
+                envelope = prunedMelody; master = prunedMaster;
+                ApplyEnvelopes();
+            }
         }
 
         void OnDisable() { StopAll(); }

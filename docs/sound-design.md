@@ -28,7 +28,8 @@
 - (나중) 클리어 가능성이 낮아질수록 멜로디에 로우패스 필터. 피치 변경은 쓰지 않음
 
 ## 클리어
-- 멜로디를 열고 곡을 끝까지 재생
+- 멜로디를 열고 루프를 끔
+- 클리어 후 clearTailBars번째 마디 경계까지 재생한 뒤, 두 스템을 clearFadeSeconds 동안 페이드아웃하고 멈춤
 
 ## 유지할 것
 - GameController와 배경 연출이 쓰는 AudioConductor 공개 함수 이름 유지
@@ -44,3 +45,4 @@
 - 재생 시작: 곡 처음부터
 - barsPerMove: 1 / maxQueuedMoves: 2
 - attackSeconds: 0.05 / releaseSeconds: 0.8 / restBars: 1
+- clearTailBars: 4 / clearFadeSeconds: 2

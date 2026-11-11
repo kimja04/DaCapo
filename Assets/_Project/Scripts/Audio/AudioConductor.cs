@@ -41,7 +41,19 @@ namespace Dacapo
         AudioClip clip;
         MovementMusic movement;
         StemMusicPlayer stems;
+        FeedbackSfx sfx;
         float musicBeatLength;
+
+        // 스템 방식의 아이템 상태. 이동마다 이동 전 상태를 쌓아 두고 되돌리기 때 꺼낸다.
+        struct StemFrame
+        {
+            public int savedBar;
+            public bool markerHeld;
+            public StemMusicPlayer.JumpRequest jump;
+        }
+        readonly Stack<StemFrame> stemHistory = new Stack<StemFrame>();
+        int savedBar;        // 도돌이표 첫 기호에서 저장한 마디 (0이면 없음)
+        bool markerHeld;     // 이동 전 PuzzleState.HasRepeatMarker
         readonly Dictionary<float, AudioClip> pitchClips = new Dictionary<float, AudioClip>();
         float beatLength = 0.625f;
 
@@ -64,7 +76,13 @@ namespace Dacapo
             if (stage.stemSong != null)
             {
                 stems = gameObject.AddComponent<StemMusicPlayer>();
-                if (stems.Init(stage.stemSong)) { stems.Play(); return; }
+                if (stems.Init(stage.stemSong))
+                {
+                    sfx = gameObject.AddComponent<FeedbackSfx>();
+                    sfx.Init(stage.stemSong.sfxSoft, stage.stemSong.sfxHard);
+                    stems.Play();
+                    return;
+                }
                 Destroy(stems); stems = null;
                 Debug.LogWarning("AudioConductor: StemSong을 쓸 수 없어 기존 방식으로 재생합니다.");
             }
@@ -114,22 +132,85 @@ namespace Dacapo
         public void HandleMovement(PuzzleState state, int previousBeats)
         {
             StopPerformance(false);
-            if (stems != null) { stems.AddMove(); return; }
+            if (stems != null) { HandleStemMovement(state, previousBeats); return; }
             if (movement == null) { PlayBeat(state.Beats[previousBeats]); return; }
             movement.OnMove(state, previousBeats);
             if (state.Status != Outcome.Playing) movement.Finish(state.Status == Outcome.Success);
         }
+
+        // 스템 방식 이동 처리: 기록 저장 → 아이템 → 멜로디 재생 시간 → 결과 판정
+        void HandleStemMovement(PuzzleState state, int previousBeats)
+        {
+            if (state.BeatsUsed <= previousBeats) return;
+            stemHistory.Push(new StemFrame { savedBar = savedBar, markerHeld = markerHeld, jump = stems.SaveJump() });
+
+            bool rest = false, repeat = false, daCapo = false;
+            for (int i = previousBeats; i < state.BeatsUsed; i++)
+            {
+                var slot = state.Beats[i];
+                if (slot.Kind == BeatKind.Rest) rest = true;
+                if (slot.Return == ReturnKind.Repeat) repeat = true;
+                if (slot.Return == ReturnKind.DaCapo) daCapo = true;
+            }
+
+            // 도돌이표 첫 기호: 지금 곡 위치를 마디 시작으로 맞춰 저장
+            if (!markerHeld && state.HasRepeatMarker) savedBar = stems.CurrentBar;
+            // 도돌이표 발동: 다음 마디 경계에서 저장 위치로 / 다카포: 곡 1마디로
+            if (repeat && savedBar > 0) stems.RequestJumpToBar(savedBar);
+            if (daCapo) stems.RequestJumpToBar(1);
+            if (repeat || daCapo) savedBar = 0;
+            markerHeld = state.HasRepeatMarker;
+
+            stems.AddMove();
+            if (rest) stems.BeginRest();
+
+            switch (state.Status)
+            {
+                case Outcome.Success: stems.Clear(); break;
+                case Outcome.MissingItems: sfx.PlaySoft(); stems.CloseMelody(); break;
+                case Outcome.Stuck:
+                case Outcome.OutOfBeats:
+                case Outcome.EarlyArrival: sfx.PlayHard(); stems.CloseMelody(); break;
+            }
+        }
+
+        /// <summary>이동이 거부됐을 때 약한 효과음 (스템 방식에서만)</summary>
+        public void PlayMoveRejected()
+        {
+            if (sfx != null) sfx.PlaySoft();
+        }
+
         public void UndoMovement()
         {
             StopPerformance(false);
             // 스템 방식: 곡 위치는 되감지 않는다. 반주는 계속, 멜로디만 닫는다.
-            if (stems != null) { stems.CloseMelody(); return; }
+            // 도돌이표 저장 위치를 이동 전으로 되돌리고, 그 이동이 만든 아직 확정 전인 위치 이동은 취소한다.
+            if (stems != null)
+            {
+                if (stemHistory.Count > 0)
+                {
+                    var before = stemHistory.Pop();
+                    savedBar = before.savedBar; markerHeld = before.markerHeld;
+                    stems.RestoreJump(before.jump);
+                }
+                if (stems.IsCleared) stems.CancelClear();
+                else stems.CloseMelody();
+                return;
+            }
             if (movement != null) movement.UndoMove();
             else StopAll();
         }
         public void ResetMovement()
         {
-            if (stems != null) { RoutePitch = 0f; stems.CloseMelody(); return; }
+            if (stems != null)
+            {
+                RoutePitch = 0f;
+                stemHistory.Clear(); savedBar = 0; markerHeld = false;
+                stems.CancelJump();
+                if (stems.IsCleared) stems.CancelClear();
+                else stems.CloseMelody();
+                return;
+            }
             StopAll();
             RoutePitch=0f;
             if (movement != null) movement.ResetMusic();

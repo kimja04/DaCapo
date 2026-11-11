@@ -89,38 +89,44 @@ namespace Dacapo
     }
 
     /// <summary>
-    /// 멜로디 AudioSource와 같은 오브젝트에 붙어, 엔벨로프 볼륨을 샘플마다 곱합니다.
+    /// 스템 AudioSource와 같은 오브젝트에 붙어, 엔벨로프 볼륨을 샘플마다 곱합니다.
+    ///  - Envelope: 스템별 볼륨 (멜로디 열림/닫힘. 반주는 항상 1)
+    ///  - Master  : 두 스템 공통 볼륨 (클리어 후 페이드아웃)
     /// AudioSource.volume을 프레임마다 바꾸면 짧은 어택이 계단처럼 끊겨 딸깍 소리가 날 수 있어서 이 방식을 씁니다.
     /// 소스마다 오브젝트를 따로 두어 필터가 해당 소스에만 걸리게 합니다.
     /// </summary>
     [RequireComponent(typeof(AudioSource))]
-    public sealed class MelodyGain : MonoBehaviour
+    public sealed class StemGain : MonoBehaviour
     {
-        volatile GainEnvelope envelope = new GainEnvelope(0f);
+        volatile GainEnvelope envelope = new GainEnvelope(1f);
+        volatile GainEnvelope master = new GainEnvelope(1f);
         int outputRate;
 
-        public GainEnvelope Envelope { get { return envelope; } set { envelope = value ?? new GainEnvelope(0f); } }
+        public GainEnvelope Envelope { get { return envelope; } set { envelope = value ?? new GainEnvelope(1f); } }
+        public GainEnvelope Master { get { return master; } set { master = value ?? new GainEnvelope(1f); } }
 
         void Awake() { outputRate = AudioSettings.outputSampleRate; }
 
         void OnAudioFilterRead(float[] data, int channels)
         {
             var env = envelope;
+            var mst = master;
             double t0 = AudioSettings.dspTime;
             int frames = data.Length / channels;
             double frameSeconds = 1.0 / (outputRate > 0 ? outputRate : 48000);
 
             // 버퍼 시작부터 볼륨이 더 바뀌지 않으면 한 번에 곱한다.
-            if (env.IsSettledAt(t0))
+            if (env.IsSettledAt(t0) && mst.IsSettledAt(t0))
             {
-                float g = env.Evaluate(t0);
+                float g = env.Evaluate(t0) * mst.Evaluate(t0);
                 if (g >= 0.99999f) return;
                 for (int i = 0; i < data.Length; i++) data[i] *= g;
                 return;
             }
             for (int frame = 0, i = 0; frame < frames; frame++)
             {
-                float g = env.Evaluate(t0 + frame * frameSeconds);
+                double t = t0 + frame * frameSeconds;
+                float g = env.Evaluate(t) * mst.Evaluate(t);
                 for (int c = 0; c < channels; c++, i++) data[i] *= g;
             }
         }

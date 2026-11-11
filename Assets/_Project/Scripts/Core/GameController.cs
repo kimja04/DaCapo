@@ -123,6 +123,7 @@ namespace Dacapo
         void OnRejected(MoveResult reason)
         {
             board.PlayReject(state.Current);
+            conductor.PlayMoveRejected();
             if(routeFeedback!=null)routeFeedback.Reject(reason);
             if (!logMoves) return;
             switch (reason)

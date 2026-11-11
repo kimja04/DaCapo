@@ -25,3 +25,8 @@ MonoBehaviour:
   attackSeconds: 0.05
   releaseSeconds: 0.8
   restBars: 1
+  restFadeSeconds: 0.1
+  clearTailBars: 4
+  clearFadeSeconds: 2
+  sfxSoft: {fileID: 8300000, guid: 9a4171209a280154d98472dc6dd16f03, type: 3}
+  sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
