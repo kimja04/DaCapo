@@ -51,6 +51,8 @@ namespace Dacapo
 
         [Header("소리 (M5에서 사용)")]
         public AudioClip song;
+        [Tooltip("스템 방식 곡 (docs/sound-design.md). 넣으면 song·bpm·이동 중 음악 설정 대신 이 곡 설정을 씁니다.")]
+        public StemSong stemSong;
 
         [Header("이 스테이지의 테마(색, 글꼴)")]
         public StageTheme theme;

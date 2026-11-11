@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a3391fc6c43e2b378ae48b0c7a8cd63, type: 3}
+  m_Name: Stage01Song
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StemSong
+  backing: {fileID: 8300000, guid: 84ea580b6bf07824f866175dbda4a69a, type: 3}
+  melody: {fileID: 8300000, guid: 8043b5089373f6a4b84a9a5bd523ef64, type: 3}
+  bpm: 110
+  beatsPerBar: 4
+  firstBeatSeconds: 0
+  loopStartBar: 9
+  loopEndBar: 71
+  startBar: 1
+  barsPerMove: 1
+  maxQueuedMoves: 2
+  attackSeconds: 0.05
+  releaseSeconds: 0.8
+  restBars: 1

@@ -27,17 +27,20 @@ namespace Dacapo
         public event Action PerformanceFinished;
 
         public bool IsPerforming { get { return performing; } }
-        public bool ContinuousMusicEnabled { get { return movement != null; } }
+        public bool ContinuousMusicEnabled { get { return movement != null || stems != null; } }
         public MovementMusic Movement { get { return movement; } }
+        /// <summary>스템 방식(StageData.stemSong)일 때의 재생기. 기존 방식이면 null</summary>
+        public StemMusicPlayer Stems { get { return stems; } }
         public float RoutePitch { get; private set; }
         /// <summary>박 시작 순간 1, 다음 박까지 0으로 줄어드는 값 (배경 이펙트용)</summary>
         public float Pulse { get; private set; }
-        public float BeatLength { get { return movement != null && !performing ? musicBeatLength : beatLength; } }
+        public float BeatLength { get { return stems != null ? (float)stems.Song.BeatSeconds : movement != null && !performing ? musicBeatLength : beatLength; } }
 
         StageTheme theme;
         AudioSource source;
         AudioClip clip;
         MovementMusic movement;
+        StemMusicPlayer stems;
         float musicBeatLength;
         readonly Dictionary<float, AudioClip> pitchClips = new Dictionary<float, AudioClip>();
         float beatLength = 0.625f;
@@ -55,6 +58,17 @@ namespace Dacapo
         public void Init(StageData stage)
         {
             theme = stage.theme;
+
+            // 스템 방식: 두 스템을 바로 재생하고(반주는 항상 들림), 기존 곡·음높이 버전은 만들지 않는다.
+            // 이 방식에서는 StageData.bpm 대신 StemSong.bpm을 쓴다.
+            if (stage.stemSong != null)
+            {
+                stems = gameObject.AddComponent<StemMusicPlayer>();
+                if (stems.Init(stage.stemSong)) { stems.Play(); return; }
+                Destroy(stems); stems = null;
+                Debug.LogWarning("AudioConductor: StemSong을 쓸 수 없어 기존 방식으로 재생합니다.");
+            }
+
             clip = stage.song != null ? stage.song : Resources.Load<AudioClip>("PlaceholderSong");
 
             if (clip != null) beatLength = clip.length / Mathf.Max(1, stage.totalBeats);
@@ -92,12 +106,15 @@ namespace Dacapo
             semitones=Mathf.Round(Mathf.Clamp(semitones,-12f,0f)*10000f)/10000f;
             if(Mathf.Approximately(RoutePitch,semitones))return;
             RoutePitch=semitones;
+            // 스템 방식에서는 값만 기록하고 소리에는 반영하지 않는다 (피치 변경 금지).
+            if(stems!=null)return;
             if(movement!=null)movement.RefreshRoutePitch();
         }
 
         public void HandleMovement(PuzzleState state, int previousBeats)
         {
             StopPerformance(false);
+            if (stems != null) { stems.AddMove(); return; }
             if (movement == null) { PlayBeat(state.Beats[previousBeats]); return; }
             movement.OnMove(state, previousBeats);
             if (state.Status != Outcome.Playing) movement.Finish(state.Status == Outcome.Success);
@@ -105,11 +122,14 @@ namespace Dacapo
         public void UndoMovement()
         {
             StopPerformance(false);
+            // 스템 방식: 곡 위치는 되감지 않는다. 반주는 계속, 멜로디만 닫는다.
+            if (stems != null) { stems.CloseMelody(); return; }
             if (movement != null) movement.UndoMove();
             else StopAll();
         }
         public void ResetMovement()
         {
+            if (stems != null) { RoutePitch = 0f; stems.CloseMelody(); return; }
             StopAll();
             RoutePitch=0f;
             if (movement != null) movement.ResetMusic();
@@ -123,6 +143,7 @@ namespace Dacapo
 
         public void PlayBeat(BeatSlot slot)
         {
+            if (stems != null) return;
             StopAll();
             if (clip == null || slot.Kind == BeatKind.Rest || slot.Slice <= 0) return;
             StartSliceAt(slot.Slice, 0f, slot.PitchSemitones);
@@ -136,6 +157,8 @@ namespace Dacapo
         /// <summary>지금까지의 박(악보)을 처음부터 박자에 맞춰 연주합니다.</summary>
         public void StartPerformance(IReadOnlyList<BeatSlot> beats)
         {
+            // 스템 방식에서는 ▶ 연주를 눌러도 아무 동작도 하지 않는다 (버튼 표시는 UI에서 결정).
+            if (stems != null) return;
             if (clip == null || beats == null || beats.Count == 0) return;
             if (movement != null) movement.Suspend();
             source.Stop();
@@ -167,6 +190,7 @@ namespace Dacapo
             StopPerformance(false);
             if (source != null) source.Stop();
             if (movement != null) movement.Suspend();
+            if (stems != null) stems.StopAll();
         }
 
         void StartSliceAt(int slice, float volume, int semitones)
@@ -201,6 +225,14 @@ namespace Dacapo
 
         void UpdatePulse()
         {
+            if (stems != null)
+            {
+                bool playing = stems.IsPlaying;
+                double beats = (stems.PositionSeconds - stems.Song.firstBeatSeconds) / stems.Song.BeatSeconds;
+                float beatPhase = playing ? (float)(beats - Math.Floor(beats)) : Mathf.Repeat(Time.time / BeatLength, 1f);
+                Pulse = Mathf.Pow(1f - beatPhase, 3f) * (playing ? 1f : theme.idlePulse);
+                return;
+            }
             double t = performing ? Math.Max(0.0, AudioSettings.dspTime - perfStart) : Time.timeAsDouble;
             bool live = movement != null && movement.IsPlaying;
             if (live) t = movement.PositionSeconds;
