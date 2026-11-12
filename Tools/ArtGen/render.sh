@@ -7,8 +7,10 @@ render(){ name=$1; w=$2; h=$3; sc=$4
  "$CH" --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 --force-device-scale-factor=$sc --window-size=$w,$h --allow-file-access-from-files --virtual-time-budget=3000 --screenshot="$OUT/$name.png" "file://$PWD/parts.html?part=$name" >/dev/null 2>&1
  echo "$name: $(file "$OUT/$name.png" | sed 's/.*: //')"; }
 render bg 1920 1080 1
-render board_color 1040 644 2
-render board_gray 1040 644 2
+render board_color 1040 700 2
+render board_gray 1040 700 2
+render furn_color 1040 700 2
+render furn_gray 1040 700 2
 for n in r open close dc; do render item_$n 126 126 3; done
 render goal 168 168 3
 render beam 84 420 2

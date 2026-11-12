@@ -32,6 +32,10 @@ MonoBehaviour:
   boardGray: {fileID: 21300000, guid: a28cf5c6b975441d39a3eb4b7ea36f65, type: 3}
   boardPad: 0.1904762
   boardSlab: 0.2857143
+  furnColor: {fileID: 21300000, guid: 52264c46c6e2c455ebf3dee1395186a0, type: 3}
+  furnGray: {fileID: 21300000, guid: cca5d1d7908d14a938e37d877c9d6b9c, type: 3}
+  boardPadTop: 0.85714287
+  furnExtend: 0.71428573
   goalBeam: {fileID: 21300000, guid: 2269ab385f2c3440c9f087cd3ba79402, type: 3}
   hintBox: {fileID: 21300000, guid: cc8012c133f6d43b990dfe673a1b6e0f, type: 3}
   hintArrow: {fileID: 21300000, guid: b68946b5d4a7940ef9a4e414122722b6, type: 3}

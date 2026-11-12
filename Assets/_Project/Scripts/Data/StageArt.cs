@@ -30,6 +30,9 @@ namespace Dacapo
         [Tooltip("색이 없는 회색 맵 그림. 진행도만큼 boardColor 가 위로 겹쳐 보입니다")] public Sprite boardGray;
         [Tooltip("그림 둘레 여백 (칸 크기 대비)")] public float boardPad=0.190476f;
         [Tooltip("섬 두께 (칸 크기 대비)")] public float boardSlab=0.285714f;
+        [Tooltip("키 큰 가구만 따로 그린 그림(색/회색). 위 칸을 침범하며, 캐릭터가 가까이 가면 흐려집니다")] public Sprite furnColor, furnGray;
+        [Tooltip("그림 위쪽 여백 (칸 크기 대비). 키 큰 가구가 위 칸을 침범하는 공간")] public float boardPadTop=0.857143f;
+        [Tooltip("가구 조각이 윗칸 쪽으로 더 가져가는 높이 (칸 크기 대비)")] public float furnExtend=0.714286f;
         public Sprite goalBeam;
         public Sprite hintBox;
         public Sprite hintArrow;

@@ -65,6 +65,8 @@ namespace Dacapo
             result.RetryClicked += ResetPuzzle;
 
             conductor.BeatStarted += OnBeatStarted;
+            // 꿈속 연습실: 도착하면 색이 꽉 차오르고 음표가 떠오르는 장면을 먼저 보여 준 뒤 결과 카드를 띄운다.
+            if (state.Stage.art != null && state.Stage.art.Dream) resultDelay = Mathf.Max(resultDelay, 2.6f);
 
             Render();
             if(state.Stage.routeFeedback)
@@ -180,6 +182,7 @@ namespace Dacapo
         void Update()
         {
             if (state == null) return;
+            if (board != null && conductor != null) board.SetPulse(conductor.Pulse);
             UpdateKeyboard();
             UpdateMouse();
         }

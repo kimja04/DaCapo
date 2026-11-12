@@ -55,7 +55,7 @@ namespace Dacapo
         void BuildNotes(RectTransform layer,Sprite[] glyphs)
         {
             var root=UiFactory.Rect("FloatingNotes",layer);UiFactory.Stretch(root);
-            Color[] palette={new Color(1f,.85f,.63f),new Color(1f,.61f,.81f),new Color(.62f,.9f,1f),new Color(.8f,.74f,1f)};
+            Color[] palette={Color.white}; // 배경 음표는 모두 흰색
             int made=0;
             for(int i=0;i<500&&made<NoteMax;i++)
             {
@@ -81,6 +81,9 @@ namespace Dacapo
             if(notes.Count==0)return;
             int show=Mathf.Min(notes.Count,NoteMin+Mathf.FloorToInt(current*24f));
             float alphaBase=.20f+.62f*current;
+            float pulse=Conductor!=null?Conductor.Pulse:0f;      // 박마다 1→0
+            alphaBase*=1f+pulse*.6f;
+            var pulseScale=Vector3.one*(1f+pulse*.3f);
             foreach(var n in notes)
             {
                 bool on=n.order<show;
@@ -88,6 +91,7 @@ namespace Dacapo
                 if(!on)continue;
                 var c=n.img.color;c.a=Mathf.Clamp01(alphaBase*n.baseAlpha);n.img.color=c;
                 var rt=n.img.rectTransform;
+                rt.localScale=pulseScale;
                 rt.anchoredPosition=new Vector2(Mathf.Sin(Time.time*.45f+n.phase)*7f,Mathf.Sin(Time.time*.6f+n.phase*1.7f)*10f);
             }
         }

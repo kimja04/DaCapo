@@ -33,14 +33,15 @@ namespace Dacapo.EditorTools
         public static void Apply()
         {
             if(!Directory.Exists(Folder.TrimEnd('/')))return;
-            string[] names={"bg","board_color","board_gray","item_r","item_open","item_close","item_dc","goal","beam","start","player","hint_box","hint_arrow","note_0","note_1","note_2"};
+            string[] names={"bg","board_color","board_gray","furn_color","furn_gray","item_r","item_open","item_close","item_dc","goal","beam","start","player","hint_box","hint_arrow","note_0","note_1","note_2"};
             foreach(var n in names)Configure(n);
             var art=AssetDatabase.LoadAssetAtPath<StageArt>(FinalePrototype.ArtPath);
             var theme=AssetDatabase.LoadAssetAtPath<StageTheme>(FinalePrototype.ThemePath);
             if(art==null||Load("board_color")==null||Load("board_gray")==null)return;
 
             art.background=Load("bg");art.boardColor=Load("board_color");art.boardGray=Load("board_gray");
-            art.boardPad=16f/84f;art.boardSlab=24f/84f;
+            art.boardPad=16f/84f;art.boardSlab=24f/84f;art.boardPadTop=72f/84f;art.furnExtend=60f/84f;
+            art.furnColor=Load("furn_color");art.furnGray=Load("furn_gray");
             art.floor=null;art.wall=null;
             art.rest=Load("item_r");art.repeatStart=Load("item_open");art.repeatEnd=Load("item_close");art.daCapo=Load("item_dc");
             art.goal=Load("goal");art.goalBeam=Load("beam");art.start=Load("start");art.player=Load("player");
@@ -52,7 +53,7 @@ namespace Dacapo.EditorTools
             if(theme!=null)
             {
                 theme.rehearsalRoom=false;
-                theme.background=C("#0A0E33");
+                theme.background=C("#02030B");
                 theme.pathStart=C("#8A81C4");theme.pathMid=C("#B58B9B");theme.pathEnd=C("#E9AE73");theme.repeatPathColor=C("#62D5BC");
                 theme.textPrimary=C("#F4EEFF");theme.textMuted=C("#CFC8FF");
                 theme.resultDim=new Color(0.02f,0.015f,0.08f,0.38f);

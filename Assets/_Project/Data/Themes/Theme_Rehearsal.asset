@@ -19,7 +19,7 @@ MonoBehaviour:
   - Malgun Gothic
   - Noto Sans CJK KR
   - Arial
-  background: {r: 0.039215688, g: 0.05490196, b: 0.2, a: 1}
+  background: {r: 0.007843138, g: 0.011764706, b: 0.043137256, a: 1}
   nebulaViolet: {r: 0.35686275, g: 0.24705882, b: 0.8156863, a: 0.5}
   nebulaPink: {r: 0.7529412, g: 0.2509804, b: 0.56078434, a: 0.4}
   nebulaOrange: {r: 1, g: 0.41568628, b: 0.3019608, a: 0.22}

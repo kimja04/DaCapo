@@ -22,6 +22,7 @@ namespace Dacapo.EditorTools
         static int[] Targets{get{return gameScene?new[]{0}:new[]{0,12,24,36,47};}}
         static GameController controller;static BoardView board;static Camera cam;static RenderTexture rt;
         static int step,targetIndex;static double next;static bool started;
+        static readonly List<KeyValuePair<double,string>> shots=new List<KeyValuePair<double,string>>();static bool repeatShot,clearShot;
         static readonly List<string> log=new List<string>();
         static PuzzleState State{get{return (PuzzleState)typeof(GameController).GetField("state",Flags).GetValue(controller);}}
 
@@ -59,15 +60,25 @@ namespace Dacapo.EditorTools
                     started=true;SetupCamera();step=0;targetIndex=0;next=EditorApplication.timeSinceStartup+1.5;
                     return;
                 }
+                if(shots.Count>0)
+                {
+                    if(EditorApplication.timeSinceStartup>=shots[0].Key){var nm=shots[0].Value;shots.RemoveAt(0);Capture(-1,nm);}
+                    next=EditorApplication.timeSinceStartup+.02;return;
+                }
+                if(clearShot){Finish(null);return;}
                 if(targetIndex<Targets.Length&&State.BeatsUsed>=Targets[targetIndex])
                 {
                     Capture(Targets[targetIndex]);targetIndex++;next=EditorApplication.timeSinceStartup+.1;return;
                 }
-                if(step>=FinalePrototype.Solution.Length||targetIndex>=Targets.Length){Finish(null);return;}
+                if(!gameScene&&clearShot==false&&step>=FinalePrototype.Solution.Length){Finish(null);return;}
+                if(gameScene&&targetIndex>=Targets.Length){Finish(null);return;}
                 char c=FinalePrototype.Solution[step++];
                 var d=c=='U'?Direction.Up:c=='D'?Direction.Down:c=='L'?Direction.Left:Direction.Right;
                 var r=(MoveResult)typeof(GameController).GetMethod("TryMove",Flags).Invoke(controller,new object[]{d});
                 if(r!=MoveResult.Moved)throw new Exception("이동 실패 step "+step+" "+r);
+                double nowT=EditorApplication.timeSinceStartup;
+                if(!repeatShot&&State.Beats[State.BeatsUsed-1].Return==ReturnKind.Repeat){repeatShot=true;shots.Add(new KeyValuePair<double,string>(nowT+0.25,"fx_repeat_a"));shots.Add(new KeyValuePair<double,string>(nowT+0.55,"fx_repeat_b"));}
+                if(!clearShot&&State.Status==Outcome.Success){clearShot=true;shots.Add(new KeyValuePair<double,string>(nowT+0.5,"fx_clear_a"));shots.Add(new KeyValuePair<double,string>(nowT+1.4,"fx_clear_b"));shots.Add(new KeyValuePair<double,string>(nowT+3.4,"fx_clear_card"));}
                 next=EditorApplication.timeSinceStartup+.05;
             }
             catch(Exception e){Finish(e.ToString());}
@@ -83,7 +94,7 @@ namespace Dacapo.EditorTools
             canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=cam;canvas.planeDistance=1;
         }
 
-        static void Capture(int beat)
+        static void Capture(int beat,string name=null)
         {
             var s=State;
             float want=Mathf.Clamp01(s.BeatsUsed/(float)s.TotalBeats);
@@ -92,7 +103,7 @@ namespace Dacapo.EditorTools
             cam.Render();
             RenderTexture.active=rt;var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
             tex.ReadPixels(new Rect(0,0,1920,1080),0,0);tex.Apply();RenderTexture.active=null;
-            File.WriteAllBytes("Library/DreamCapture/"+(gameScene?"game_":"shot_")+s.BeatsUsed.ToString("00")+".png",tex.EncodeToPNG());
+            File.WriteAllBytes("Library/DreamCapture/"+(name!=null?name:(gameScene?"game_":"shot_")+s.BeatsUsed.ToString("00"))+".png",tex.EncodeToPNG());
             UnityEngine.Object.Destroy(tex);
             int hints=0;foreach(var h in UnityEngine.Object.FindObjectsByType<Image>(FindObjectsInactive.Exclude))if(h.name=="HintBox"&&h.enabled)hints++;
             var complete=GameObject.Find("Complete");

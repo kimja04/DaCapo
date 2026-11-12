@@ -38,11 +38,19 @@ namespace Dacapo
         Vector2Int hintDir;
         bool carryingRepeat;
 
-        public static TileView Create(Transform parent, string name, TileKind kind, StageTheme theme, StageArt art=null)
+        RectTransform top; // 꿈속 연습실: 아이템·힌트·캐릭터는 가구보다 위 층에 그린다
+
+        public static TileView Create(Transform parent, string name, TileKind kind, StageTheme theme, StageArt art=null, RectTransform overlay=null)
         {
             var rt = UiFactory.Rect(name, parent);
             var view = rt.gameObject.AddComponent<TileView>();
             view.art=art;
+            if(overlay!=null&&art!=null&&art.Dream)
+            {
+                view.top=UiFactory.Rect(name+"_Top",overlay);
+                view.top.anchorMin=view.top.anchorMax=new Vector2(0f,1f);
+                view.top.pivot=new Vector2(0.5f,0.5f);
+            }
             view.Init(rt, kind, theme);
             return view;
         }
@@ -51,6 +59,7 @@ namespace Dacapo
         {
             Rect = rt;
             Kind = kind;
+            Transform TP = top != null ? (Transform)top : rt;
             this.theme = theme;
 
             // 칸의 위치는 부모(격자)의 왼쪽 위 모서리에서 칸 "중심"까지의 거리로 정합니다.
@@ -67,29 +76,29 @@ namespace Dacapo
             dream = art != null && art.Dream;
             if (dream)
             {
-                hintBox = UiFactory.Img("HintBox", rt, art.hintBox, Color.white);
+                hintBox = UiFactory.Img("HintBox", TP, art.hintBox, Color.white);
                 hintBox.raycastTarget = false; hintBox.enabled = false;
-                goalBeam = UiFactory.Img("GoalBeam", rt, art.goalBeam, Color.white);
+                goalBeam = UiFactory.Img("GoalBeam", TP, art.goalBeam, Color.white);
                 goalBeam.raycastTarget = false; goalBeam.enabled = false;
                 goalBeam.rectTransform.pivot = new Vector2(0.5f, 0f);
             }
 
             wallMark = UiFactory.Img("WallMark", rt, SpriteFactory.Ring(0.11f, 8), Color.white);
-            goalRing = UiFactory.Img("GoalRing", rt, SpriteFactory.Ring(0.07f), Color.white);
-            goalDot = UiFactory.Img("GoalDot", rt, SpriteFactory.Circle(), Color.white);
+            goalRing = UiFactory.Img("GoalRing", TP, SpriteFactory.Ring(0.07f), Color.white);
+            goalDot = UiFactory.Img("GoalDot", TP, SpriteFactory.Circle(), Color.white);
             IconKind item = kind == TileKind.ItemRepeatStart ? IconKind.RepeatStart :
                 kind == TileKind.ItemRepeatEnd ? IconKind.RepeatEnd : kind == TileKind.ItemPitchUp ? IconKind.PitchUp : IconKind.Rest;
-            itemIcon = UiFactory.Img("ItemIcon", rt, SpriteFactory.Icon(item), Color.white);
+            itemIcon = UiFactory.Img("ItemIcon", TP, SpriteFactory.Icon(item), Color.white);
             startRing = UiFactory.Img("StartRing", rt, SpriteFactory.Ring(0.09f), Color.white);
             startDot = UiFactory.Img("StartDot", rt, SpriteFactory.Circle(), Color.white);
             if (dream)
             {
-                hintArrow = UiFactory.Img("HintArrow", rt, art.hintArrow, Color.white);
+                hintArrow = UiFactory.Img("HintArrow", TP, art.hintArrow, Color.white);
                 hintArrow.raycastTarget = false; hintArrow.enabled = false;
             }
-            charDot = UiFactory.Img("Character", rt, SpriteFactory.Circle(), Color.white);
-            charShine = UiFactory.Img("CharacterShine", rt, SpriteFactory.Circle(), Color.white);
-            carriedRepeat = UiFactory.Img("CarriedRepeat", rt, SpriteFactory.Icon(IconKind.RepeatStart), theme.accent);
+            charDot = UiFactory.Img("Character", TP, SpriteFactory.Circle(), Color.white);
+            charShine = UiFactory.Img("CharacterShine", TP, SpriteFactory.Circle(), Color.white);
+            carriedRepeat = UiFactory.Img("CarriedRepeat", TP, SpriteFactory.Icon(IconKind.RepeatStart), theme.accent);
             if(art!=null)
             {
                 var itemSprite=art.Item(kind);if(itemSprite!=null){itemIcon.sprite=itemSprite;itemIcon.preserveAspect=true;}
@@ -97,9 +106,9 @@ namespace Dacapo
                 if(art.start!=null){startRing.sprite=art.start;startRing.preserveAspect=true;}
                 if(art.goal!=null){goalRing.sprite=art.goal;goalRing.preserveAspect=true;}
             }
-            symbol=UiFactory.Label("ItemSymbol",rt,"D.C.",25,theme.accent,TextAnchor.MiddleCenter,FontStyle.Bold);
+            symbol=UiFactory.Label("ItemSymbol",TP,"D.C.",25,theme.accent,TextAnchor.MiddleCenter,FontStyle.Bold);
             UiFactory.Stretch(symbol.rectTransform);
-            routeLabel=UiFactory.Label("RouteWeight",rt,"",19,Color.white,TextAnchor.UpperCenter,FontStyle.Bold);
+            routeLabel=UiFactory.Label("RouteWeight",TP,"",19,Color.white,TextAnchor.UpperCenter,FontStyle.Bold);
             UiFactory.Stretch(routeLabel.rectTransform);
             feedbackTint=UiFactory.Img("RouteFeedbackFlash",rt,SpriteFactory.RoundedOutline(10,4),Color.clear,Image.Type.Sliced);
             UiFactory.Stretch(feedbackTint.rectTransform);feedbackTint.enabled=false;
@@ -121,6 +130,7 @@ namespace Dacapo
         {
             basePos = position;
             Rect.anchoredPosition = position;
+            if (top != null) top.anchoredPosition = position;
         }
 
         /// <summary>
@@ -130,7 +140,7 @@ namespace Dacapo
         {
             popTime = 0f;
             lightTime = 0f;
-            transform.SetAsLastSibling(); // 빛 번짐이 이웃 칸 위로 보이게
+            if (top != null) top.SetAsLastSibling(); else transform.SetAsLastSibling(); // 빛 번짐이 이웃 칸 위로 보이게
         }
 
         /// <summary>막혔을 때 좌우로 흔들리는 효과</summary>
@@ -147,6 +157,13 @@ namespace Dacapo
         }
         public void SetRouteLabel(string text,Color color){routeLabel.text=text??"";routeLabel.color=color;}
         public void PlayFeedback(Color color){feedbackColor=color;feedbackTime=0;feedbackTint.enabled=true;feedbackTint.color=color;}
+
+        void LateUpdate()
+        {
+            if (top == null) return;
+            top.anchoredPosition = Rect.anchoredPosition; // 톡 튀기·흔들기 연출을 윗층에도 똑같이
+            top.localScale = Rect.localScale;
+        }
 
         // Update는 매 프레임 Unity가 불러 줍니다. 효과가 재생 중일 때만 움직임을 계산합니다.
         void Update()
@@ -215,6 +232,7 @@ namespace Dacapo
         {
             size = newSize;
             Rect.sizeDelta = new Vector2(newSize, newSize);
+            if (top != null) top.sizeDelta = new Vector2(newSize, newSize);
             Refresh();
         }
 
@@ -230,7 +248,7 @@ namespace Dacapo
                 feedbackTime=-1;feedbackTint.enabled=false;
                 Rect.localScale = Vector3.one;
             }
-            if (state == TileState.Current) transform.SetAsLastSibling(); // 현재 칸이 이웃 칸 위에 그려지게
+            if (state == TileState.Current) { if (top != null) top.SetAsLastSibling(); else transform.SetAsLastSibling(); } // 현재 칸이 이웃 칸 위에 그려지게
             Refresh();
         }
 
