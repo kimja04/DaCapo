@@ -50,3 +50,15 @@
 - barsPerMove: 1 / maxQueuedMoves: 2
 - attackSeconds: 0.05 / releaseSeconds: 0.8 / restBars: 1
 - clearTailBars: 4 / clearFadeSeconds: 2
+
+## 칸별 코드 테스트 (Chord Cells)
+- 목적: 칸마다 코드를 정해 두고, 이동하면 도착한 칸의 코드가 울리게 했을 때 음악적으로 괜찮은지 확인
+- 백킹: 기존 스템 재생을 그대로 사용. 멜로디 스템은 끔
+- 백킹 비교: home_backing.wav(드럼+베이스) / home_drums.wav(드럼만)를 설정으로 바꿔 가며 비교
+- 코드 파일: Assets/_Project/Audio/Chords/chord_<코드>_<패턴>.wav
+  - E♭장조 7th 코드 6개: Ebmaj7, Fm7, Gm7, Abmaj7, Bb7, Cm7 / 패턴 a
+  - 110BPM, 1마디 리듬 + 1박 울림 = 5박(약 2.73초), 첫 박 0초
+- 재생: 새 코드가 들어오면 이전 코드는 짧은 페이드로 정리하고 울림은 살짝 겹치게
+- 재생 타이밍 비교: 이동 즉시 / 다음 박 / 다음 마디 (설정으로 선택)
+- 칸 배치 비교: 무작위 배치 / 직접 설계한 배치 (설정으로 선택)
+- 기존 스템 방식(멜로디 열림, 아이템 소리)은 이 테스트 모드가 꺼져 있으면 그대로 동작해야 함
