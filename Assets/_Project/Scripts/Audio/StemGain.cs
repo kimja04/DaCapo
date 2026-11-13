@@ -119,7 +119,7 @@ namespace Dacapo
             if (env.IsSettledAt(t0) && mst.IsSettledAt(t0))
             {
                 float g = env.Evaluate(t0) * mst.Evaluate(t0);
-                if (Mathf.Abs(g - 1f) < 0.00001f) return; // 볼륨 1이면 그대로 (1보다 큰 값은 코드 음량에서 쓴다)
+                if (g >= 0.99999f) return;
                 for (int i = 0; i < data.Length; i++) data[i] *= g;
                 return;
             }

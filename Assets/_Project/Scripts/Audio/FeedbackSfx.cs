@@ -19,7 +19,7 @@ namespace Dacapo
         public int SoftCount { get; private set; }
         public int HardCount { get; private set; }
 
-        public void Init(AudioClip softClip, AudioClip hardClip)
+        public void Init(AudioClip softClip, AudioClip hardClip, UnityEngine.Audio.AudioMixerGroup group = null)
         {
             soft = softClip; hard = hardClip;
             source = gameObject.AddComponent<AudioSource>();
@@ -27,6 +27,7 @@ namespace Dacapo
             source.loop = false;
             source.spatialBlend = 0f;
             source.priority = 32;
+            source.outputAudioMixerGroup = group; // 비어 있으면 믹서 없이 바로 출력
             if (soft != null) soft.LoadAudioData();
             if (hard != null) hard.LoadAudioData();
         }

@@ -15,9 +15,9 @@ MonoBehaviour:
   enabled: 1
   chords: {fileID: 11400000, guid: 31b05b8cb268473d8cc9890e88a494e1, type: 2}
   pattern: a
-  chordVolume: 1
+  chordsGroup: {fileID: -5012824528245185323, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   backing: 0
-  timing: 1
+  timing: 0
   layoutMode: 0
   randomSeed: 1
   fadeSeconds: 0.08

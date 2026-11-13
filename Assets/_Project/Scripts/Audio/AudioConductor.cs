@@ -73,6 +73,7 @@ namespace Dacapo
         public void Init(StageData stage)
         {
             theme = stage.theme;
+            LogAudioSettings();
 
             // 스템 방식: 두 스템을 바로 재생하고(반주는 항상 들림), 기존 곡·음높이 버전은 만들지 않는다.
             // 이 방식에서는 StageData.bpm 대신 StemSong.bpm을 쓴다.
@@ -85,7 +86,7 @@ namespace Dacapo
                 if (stems.Init(stage.stemSong, chordMode))
                 {
                     sfx = gameObject.AddComponent<FeedbackSfx>();
-                    sfx.Init(stage.stemSong.sfxSoft, stage.stemSong.sfxHard);
+                    sfx.Init(stage.stemSong.sfxSoft, stage.stemSong.sfxHard, stage.stemSong.sfxGroup);
                     if (chordMode)
                     {
                         // 곡을 시작하기 전에 멜로디를 끄고 백킹 종류를 정한다.
@@ -129,6 +130,17 @@ namespace Dacapo
                 movement = gameObject.AddComponent<MovementMusic>();
                 movement.Init(stage, clip, semitones=>GetPitchClip(semitones+RoutePitch));
             }
+        }
+
+        // 입력 지연을 따질 때 필요한 실제 오디오 설정을 한 줄로 남긴다.
+        static void LogAudioSettings()
+        {
+            int bufferLength, bufferCount;
+            AudioSettings.GetDSPBufferSize(out bufferLength, out bufferCount);
+            int rate = AudioSettings.outputSampleRate;
+            if (rate <= 0) return;
+            Debug.Log("[오디오] DSP 버퍼 " + bufferLength + "샘플 × " + bufferCount + "개, 출력 " + rate + "Hz  →  블록 하나 "
+                + (bufferLength * 1000.0 / rate).ToString("F1") + "ms, 버퍼 전체 " + (bufferLength * bufferCount * 1000.0 / rate).ToString("F1") + "ms");
         }
 
         public void SetRoutePitch(float semitones)

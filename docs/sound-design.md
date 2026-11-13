@@ -77,6 +77,12 @@
   테스트 모드에서만 세 번째 스템으로 함께 재생하고 볼륨으로 전환
 - 멜로디: 테스트 모드에서는 볼륨만 0. 재생 위치와 열림 계산은 그대로
 - 이전 코드 정리: 새 코드가 시작하는 시각부터 Fade Seconds 동안 줄임 (그 시간만큼 겹침)
+- 코드는 파일 그대로 시작 (어택 없음). 음량·로우컷·리버브는 믹서의 Chords 그룹에서 조절
+- 입력 지연을 줄이기 위한 재생 방식
+  - 이동 즉시: 예약 없이 바로 재생 (다음 오디오 블록에서 시작). 이전 코드의 페이드도 같은 블록부터 시작
+  - 다음 박 / 다음 마디: 그 시각에 예약. 여유는 오디오 블록 2개만큼만 둠
+  - 남는 지연은 DSP 버퍼 크기에 비례. 시작할 때 Console의 "[오디오]" 줄에 실제 버퍼 크기와 출력 샘플레이트가 찍힘
+  - DSP Buffer Size는 Best performance(1024) 그대로. 줄이게 되면 Good latency(512)부터 시도 (팀 결정 대기)
 - 다음 박/다음 마디 전에 여러 번 이동하면 마지막 칸의 코드만 울림
 - 도돌이표·다카포: 밟은 칸의 코드를 평소 시점에 울리고, 스템이 이동하는 마디 경계에 도착 칸의 코드를 울림.
   두 시점이 겹치면 도착 칸의 코드만 울림
@@ -84,5 +90,20 @@
 - 실패·이동 불가 효과음과 클리어 처리는 기존과 같음
 
 ### 값
-- pattern: a / chordVolume: 1 / fadeSeconds: 0.08
-- backing: 드럼+베이스 / timing: 다음 박 / layoutMode: 무작위 / randomSeed: 1 / showLabels: 켬
+- pattern: a / fadeSeconds: 0.08
+- backing: 드럼+베이스 / timing: 이동 즉시 / layoutMode: 무작위 / randomSeed: 1 / showLabels: 켬
+
+## 오디오 믹서
+- 파일: Assets/_Project/Audio/DacapoMixer.mixer
+  (메뉴 Dacapo > Audio > Create Or Repair Mixer 로 생성. 파일이 없으면 에디터가 한 번 자동으로 만듦)
+- 그룹과 연결
+  - Master/Backing: 반주, 드럼 스템 (StemSong의 Backing Group)
+  - Master/Melody: 멜로디 스템 (StemSong의 Melody Group). 나중에 경로 이탈 로우패스를 여기에 걸 예정
+  - Master/Chords: 칸별 코드 (ChordCellTest의 Chords Group)
+  - Master/SFX: 피드백 효과음 (StemSong의 Sfx Group)
+  - 그룹 칸이 비어 있으면 그 소리는 믹서 없이 바로 출력
+- Chords 그룹 효과 (위에서 아래 순서): High Pass → SFX Reverb → Attenuation
+  - 확정 값 (2026-11-13, 들어 보고 시작 값 그대로 확정): 볼륨 -6dB / High Pass Cutoff 150Hz /
+    SFX Reverb는 Dry Level 0mB, Room -10000mB(꺼짐). 코드 음원에 이미 리버브가 있음
+- Play 중 조절: Audio Mixer 창에서 Edit in Play Mode를 켜고 조절. 바꾼 값은 Play를 끝내도 남음
+- 스템 볼륨 엔벨로프(StemGain)와 코드 페이드(ChordGain)는 믹서로 들어가기 전에 적용됨

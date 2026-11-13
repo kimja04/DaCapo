@@ -33,3 +33,6 @@ MonoBehaviour:
   clearFadeSeconds: 2
   sfxSoft: {fileID: 8300000, guid: 9a4171209a280154d98472dc6dd16f03, type: 3}
   sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
+  backingGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  melodyGroup: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}

@@ -8,9 +8,11 @@ namespace Dacapo
     /// 칸별 코드 재생 (docs/sound-design.md "칸별 코드 테스트").
     ///
     /// - 이동하면 도착한 칸의 코드를 울립니다. 울리는 시점은 이동 즉시 / 다음 박 / 다음 마디 중에서 고릅니다.
-    /// - 새 코드가 시작하는 시각에 이전 코드를 fadeSeconds 동안 줄입니다. 그 시간만큼 두 코드가 겹칩니다.
+    /// - 이동 즉시: 예약 없이 바로 재생합니다 (다음 오디오 블록에서 시작). 입력 지연을 줄이기 위해 여유 시간을 두지 않습니다.
+    /// - 다음 박 / 다음 마디: 그 시각에 맞춰 예약합니다. 예약 여유는 오디오 블록 2개만큼만 둡니다.
+    /// - 코드는 파일 그대로 시작하고(어택 없음), 새 코드가 들어올 때 이전 코드를 fadeSeconds 동안 줄입니다.
+    ///   그 시간만큼 두 코드가 겹칩니다. 페이드는 ChordGain이 샘플마다 처리합니다.
     /// - 아직 울리기 전인 예약 코드는, 같거나 더 이른 시각의 새 코드가 들어오면 취소됩니다 (마지막 칸이 우선).
-    /// - 볼륨은 StemGain 엔벨로프로 샘플마다 바꿉니다 (AudioSource.volume을 프레임마다 바꾸면 딸깍 소리가 남).
     /// - 설정 파일(ChordCellTest)의 값은 시작할 때 복사해 씁니다. 플레이 중 F5~F8로 바꿔도 파일은 바뀌지 않습니다.
     ///     F5 백킹 / F6 재생 타이밍 / F7 배치 방식 / F8 칸 위 코드 이름
     /// </summary>
@@ -19,12 +21,12 @@ namespace Dacapo
         const int VoiceCount = 6;
         const double MinSilenceFade = 0.15;   // 되돌리기·처음부터 때 울리던 코드를 정리하는 최소 시간
         const double PendingMargin = 1e-4;
+        const double MinScheduleLead = 0.01;
 
         sealed class Voice
         {
             public AudioSource source;
-            public StemGain gain;
-            public GainEnvelope envelope;
+            public ChordGain gain;
             public double start = double.NegativeInfinity;   // 울리기 시작하는 dspTime
             public double silentAt = double.NegativeInfinity; // 이 시각 이후로는 소리가 없음
             public int chord = -1;
@@ -36,8 +38,10 @@ namespace Dacapo
         readonly Voice[] voices = new Voice[VoiceCount];
         int[,] cells;
         int seed;
-        float fadeSeconds, volume;
+        float fadeSeconds;
         string pattern;
+        double blockSeconds = 0.02;   // 오디오 블록 하나의 길이
+        double scheduleLead = 0.04;   // 박·마디에 맞춰 예약할 때 필요한 최소 여유 (블록 2개)
 
         /// <summary>설정이나 배치가 바뀌었을 때 (화면 표시 갱신용)</summary>
         public event Action Changed;
@@ -57,8 +61,14 @@ namespace Dacapo
             stage = stageData; set = config.chords; stems = stemPlayer;
             Backing = config.backing; Timing = config.timing; LayoutMode = config.layoutMode;
             ShowLabels = config.showLabels;
-            seed = config.randomSeed; fadeSeconds = config.fadeSeconds; volume = config.chordVolume; pattern = config.pattern;
+            seed = config.randomSeed; fadeSeconds = config.fadeSeconds; pattern = config.pattern;
             LastChord = -1;
+
+            int bufferLength, bufferCount;
+            AudioSettings.GetDSPBufferSize(out bufferLength, out bufferCount);
+            int outputRate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
+            blockSeconds = bufferLength / (double)outputRate;
+            scheduleLead = Math.Max(MinScheduleLead, 2.0 * blockSeconds);
 
             for (int i = 0; i < VoiceCount; i++)
             {
@@ -72,7 +82,8 @@ namespace Dacapo
                 source.volume = 1f;
                 source.priority = 16;
                 source.dopplerLevel = 0f;
-                voices[i] = new Voice { source = source, gain = go.AddComponent<StemGain>() };
+                source.outputAudioMixerGroup = config.chordsGroup; // 비어 있으면 믹서 없이 바로 출력
+                voices[i] = new Voice { source = source, gain = go.AddComponent<ChordGain>() };
             }
             // 첫 코드가 늦게 나오지 않도록 미리 불러온다.
             for (int i = 0; i < set.Count; i++)
@@ -125,64 +136,101 @@ namespace Dacapo
         /// </summary>
         public void OnMove(Vector2Int entry, Vector2Int destination, double jumpTime)
         {
-            double at = TimeFor(Timing);
-            if (entry == destination) { Play(entry, at); return; }
-            double arrive = jumpTime > 0.0 ? Math.Max(jumpTime, stems.EarliestTime) : stems.NextBarTime();
-            if (arrive > at + 1e-3) Play(entry, at);
-            Play(destination, arrive);
-        }
-
-        double TimeFor(ChordTiming timing)
-        {
-            switch (timing)
+            bool teleport = entry != destination;
+            if (Timing == ChordTiming.Immediate)
             {
-                case ChordTiming.NextBeat: return stems.NextBeatTime();
-                case ChordTiming.NextBar: return stems.NextBarTime();
-                default: return stems.EarliestTime;
+                PlayNow(entry);
+                if (teleport) PlayAt(destination, ArrivalTime(jumpTime));
+                return;
             }
+            double at = Timing == ChordTiming.NextBeat ? stems.NextBeatTime(scheduleLead) : stems.NextBarTime(scheduleLead);
+            if (!teleport) { PlayAt(entry, at); return; }
+            double arrive = ArrivalTime(jumpTime);
+            if (arrive > at + 1e-3) PlayAt(entry, at);
+            PlayAt(destination, arrive);
         }
 
-        void Play(Vector2Int cell, double time)
+        // 순간 이동의 도착 칸 코드가 울릴 시각: 스템이 이동하는 마디 경계
+        double ArrivalTime(double jumpTime)
         {
-            int chord = ChordAt(cell);
-            var clip = chord >= 0 ? set.ClipOf(chord, pattern) : null;
-            if (clip == null) return; // 코드가 없는 칸: 울리던 코드는 그대로 둔다
-            time = Math.Max(time, stems.EarliestTime);
+            return jumpTime > 0.0 ? Math.Max(jumpTime, AudioSettings.dspTime + scheduleLead) : stems.NextBarTime(scheduleLead);
+        }
 
-            // 같은 시각이나 더 늦게 울릴 예정이던 코드는 취소하고, 나머지는 이 시각부터 줄인다.
+        AudioClip ClipFor(Vector2Int cell, out int chord)
+        {
+            chord = ChordAt(cell);
+            return chord >= 0 ? set.ClipOf(chord, pattern) : null;
+        }
+
+        /// <summary>예약 없이 바로 재생합니다 (다음 오디오 블록에서 시작).</summary>
+        void PlayNow(Vector2Int cell)
+        {
+            int chord;
+            var clip = ClipFor(cell, out chord);
+            if (clip == null) return; // 코드가 없는 칸: 울리던 코드는 그대로 둔다
             double now = AudioSettings.dspTime;
+
+            // 울리기 전인 예약 코드는 취소하고, 울리는 코드는 바로 줄이기 시작한다.
             foreach (var v in voices)
             {
                 if (v.silentAt <= now) continue;
-                if (v.start > now && v.start >= time - PendingMargin)
-                {
-                    v.source.Stop();
-                    v.silentAt = double.NegativeInfinity;
-                    continue;
-                }
-                FadeOut(v, time, fadeSeconds);
+                if (v.start > now) Cancel(v);
+                else FadeOut(v, double.NegativeInfinity, fadeSeconds, now);
             }
 
             var voice = FreeVoice(now);
+            Prepare(voice, clip, chord, now);
+            voice.source.Play();
+        }
+
+        /// <summary>time에 맞춰 예약합니다 (박·마디 경계).</summary>
+        void PlayAt(Vector2Int cell, double time)
+        {
+            int chord;
+            var clip = ClipFor(cell, out chord);
+            if (clip == null) return;
+            double now = AudioSettings.dspTime;
+            time = Math.Max(time, now + MinScheduleLead);
+
+            // 같은 시각이나 더 늦게 울릴 예정이던 코드는 취소하고, 나머지는 이 시각부터 줄인다.
+            foreach (var v in voices)
+            {
+                if (v.silentAt <= now) continue;
+                if (v.start > now && v.start >= time - PendingMargin) Cancel(v);
+                else FadeOut(v, time, fadeSeconds, now);
+            }
+
+            var voice = FreeVoice(now);
+            Prepare(voice, clip, chord, time);
+            voice.source.PlayScheduled(time);
+        }
+
+        void Prepare(Voice voice, AudioClip clip, int chord, double start)
+        {
             voice.source.Stop();
             voice.source.clip = clip;
             voice.source.timeSamples = 0;
-            voice.envelope = new GainEnvelope(volume);
-            voice.gain.Envelope = voice.envelope;
-            voice.start = time;
-            voice.silentAt = time + clip.length;
+            voice.gain.Clear();
+            voice.start = start;
+            voice.silentAt = start + clip.length + blockSeconds;
             voice.chord = chord;
-            voice.source.PlayScheduled(time);
             PlayCount++;
             LastChord = chord;
         }
 
-        static void FadeOut(Voice v, double time, double seconds)
+        static void Cancel(Voice v)
         {
-            if (time + seconds >= v.silentAt) return; // 이미 그 전에 끝난다
-            v.envelope = v.envelope.WithoutRampsAfter(time).WithRamp(time, seconds, 0f);
-            v.gain.Envelope = v.envelope;
-            v.silentAt = time + seconds;
+            v.source.Stop();
+            v.silentAt = double.NegativeInfinity;
+        }
+
+        // start가 음의 무한대면 가능한 한 빨리(다음 오디오 블록부터) 줄인다.
+        void FadeOut(Voice v, double start, double seconds, double now)
+        {
+            double begins = double.IsNegativeInfinity(start) ? now + 2.0 * blockSeconds : start;
+            if (begins + seconds >= v.silentAt) return; // 이미 그 전에 끝난다
+            v.gain.Fade(start, seconds);
+            v.silentAt = begins + seconds;
         }
 
         Voice FreeVoice(double now)
@@ -200,12 +248,11 @@ namespace Dacapo
         public void Silence()
         {
             double now = AudioSettings.dspTime;
-            double soon = stems.EarliestTime;
             foreach (var v in voices)
             {
                 if (v.silentAt <= now) continue;
-                if (v.start > soon) { v.source.Stop(); v.silentAt = double.NegativeInfinity; continue; }
-                FadeOut(v, soon, Math.Max(fadeSeconds, MinSilenceFade));
+                if (v.start > now) Cancel(v);
+                else FadeOut(v, double.NegativeInfinity, Math.Max(fadeSeconds, MinSilenceFade), now);
             }
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace Dacapo
 {
@@ -23,14 +24,14 @@ namespace Dacapo
         public ChordSet chords;
         [Tooltip("사용할 패턴 이름 (예: a). 그 패턴이 없는 코드는 첫 번째 패턴으로 재생합니다.")]
         public string pattern = "a";
-        [Tooltip("코드 음량 (1 = 파일 그대로)")]
-        [Range(0f, 2f)] public float chordVolume = 1f;
+        [Tooltip("코드가 나가는 믹서 그룹 (DacapoMixer의 Chords). 음량·로우컷·리버브는 Audio Mixer 창에서 조절합니다. 비우면 믹서 없이 재생합니다.")]
+        public AudioMixerGroup chordsGroup;
 
         [Header("비교할 설정 (플레이 중 F5 / F6 / F7로도 전환)")]
         [Tooltip("백킹 종류. 드럼만은 StemSong의 drums 칸에 음원이 있어야 합니다.")]
         public ChordBacking backing = ChordBacking.DrumsAndBass;
         [Tooltip("코드가 울리는 시점: 이동 즉시 / 다음 박 / 다음 마디")]
-        public ChordTiming timing = ChordTiming.NextBeat;
+        public ChordTiming timing = ChordTiming.Immediate;
         [Tooltip("칸 배치: 무작위 / 직접 설계(StageData의 Chord Layout)")]
         public ChordLayoutMode layoutMode = ChordLayoutMode.Random;
         [Tooltip("무작위 배치의 시드. 같은 값이면 항상 같은 배치입니다.")]

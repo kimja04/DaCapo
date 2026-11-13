@@ -115,13 +115,13 @@ namespace Dacapo
             }
             for (int i = 0; i < 2; i++)
             {
-                backing[i] = CreateSource("Backing" + (i == 0 ? "A" : "B"), song.backing);
-                melody[i] = CreateSource("Melody" + (i == 0 ? "A" : "B"), song.melody);
+                backing[i] = CreateSource("Backing" + (i == 0 ? "A" : "B"), song.backing, song.backingGroup);
+                melody[i] = CreateSource("Melody" + (i == 0 ? "A" : "B"), song.melody, song.melodyGroup);
                 gains[i] = backing[i].gameObject.AddComponent<StemGain>();       // 반주: Envelope 1, Master만 사용
                 gains[2 + i] = melody[i].gameObject.AddComponent<StemGain>();
                 if (hasDrums)
                 {
-                    drums[i] = CreateSource("Drums" + (i == 0 ? "A" : "B"), song.drums);
+                    drums[i] = CreateSource("Drums" + (i == 0 ? "A" : "B"), song.drums, song.backingGroup);
                     gains[4 + i] = drums[i].gameObject.AddComponent<StemGain>();
                 }
             }
@@ -134,7 +134,7 @@ namespace Dacapo
             return true;
         }
 
-        AudioSource CreateSource(string name, AudioClip clip)
+        AudioSource CreateSource(string name, AudioClip clip, UnityEngine.Audio.AudioMixerGroup group)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -147,6 +147,7 @@ namespace Dacapo
             source.priority = 0;
             source.dopplerLevel = 0f;
             source.clip = clip;
+            source.outputAudioMixerGroup = group; // 비어 있으면 믹서 없이 바로 출력
             return source;
         }
 
@@ -373,6 +374,10 @@ namespace Dacapo
         public double NextBeatTime() { return started ? NextBeatBoundary(Soon) : Soon; }
         /// <summary>지금 이후 첫 마디 경계의 dspTime. 곡이 시작 전이면 EarliestTime</summary>
         public double NextBarTime() { return started ? NextBarBoundary(Soon) : Soon; }
+        /// <summary>지금부터 lead초 이후 첫 박 경계. 볼륨 변화 없이 새 소리만 예약할 때는 EarliestTime보다 짧은 여유로 충분합니다.</summary>
+        public double NextBeatTime(double lead) { return started ? NextBeatBoundary(Now + lead) : Now + lead; }
+        /// <summary>지금부터 lead초 이후 첫 마디 경계</summary>
+        public double NextBarTime(double lead) { return started ? NextBarBoundary(Now + lead) : Now + lead; }
         /// <summary>아직 확정 전인 위치 이동(도돌이표, 다카포)이 일어날 dspTime. 없으면 음수</summary>
         public double JumpRequestTime { get { return request.active ? request.dsp : -1.0; } }
 

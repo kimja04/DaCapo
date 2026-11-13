@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace Dacapo
 {
@@ -57,6 +58,14 @@ namespace Dacapo
         public AudioClip sfxSoft;
         [Tooltip("실패 확정 (막힘, 박 소진, 일찍 도착)")]
         public AudioClip sfxHard;
+
+        [Header("믹서 그룹 (DacapoMixer. 비우면 믹서 없이 재생)")]
+        [Tooltip("반주와 드럼 스템")]
+        public AudioMixerGroup backingGroup;
+        [Tooltip("멜로디 스템")]
+        public AudioMixerGroup melodyGroup;
+        [Tooltip("피드백 효과음")]
+        public AudioMixerGroup sfxGroup;
 
         public int Frequency { get { return backing != null ? backing.frequency : 44100; } }
         public double BeatSeconds { get { return 60.0 / bpm; } }
