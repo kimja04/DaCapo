@@ -62,3 +62,27 @@
 - 재생 타이밍 비교: 이동 즉시 / 다음 박 / 다음 마디 (설정으로 선택)
 - 칸 배치 비교: 무작위 배치 / 직접 설계한 배치 (설정으로 선택)
 - 기존 스템 방식(멜로디 열림, 아이템 소리)은 이 테스트 모드가 꺼져 있으면 그대로 동작해야 함
+
+### 구현
+- 설정: Assets/_Project/Audio/Chords/ChordCellTest.asset (StageData의 Chord Test 칸에 연결, Stage01·StageFinale 공용)
+  - Enabled를 끄거나 Chord Test 칸을 비우면 기존 스템 방식 그대로
+  - 플레이 중 전환: F5 백킹 / F6 재생 타이밍 / F7 배치 방식 / F8 칸 위 코드 이름 (파일에는 저장되지 않음)
+- 코드 목록: Assets/_Project/Audio/Chords/ChordSet_Eb.asset
+  - 기호: 1=Ebmaj7, 2=Fm7, 3=Gm7, 4=Abmaj7, 5=Bb7, 6=Cm7
+  - 패턴 추가: 각 코드의 Patterns에 항목(패턴 이름 + 음원)을 더하고, 설정의 Pattern을 그 이름으로 바꿈
+- 설계 배치: StageData의 Chord Layout에 맵과 같은 크기의 문자 격자로 적음 (기호 1~6, 그 외 글자는 코드 없음)
+  - 비어 있거나 크기가 맵과 다르면 무작위 배치로 대신함
+- 무작위 배치: Random Seed로 고정. 되돌리기·처음부터를 해도 바뀌지 않음
+- 드럼만 백킹: StemSong의 Drums 칸 (home_drums.wav, home_backing.wav와 길이·시작점 동일).
+  테스트 모드에서만 세 번째 스템으로 함께 재생하고 볼륨으로 전환
+- 멜로디: 테스트 모드에서는 볼륨만 0. 재생 위치와 열림 계산은 그대로
+- 이전 코드 정리: 새 코드가 시작하는 시각부터 Fade Seconds 동안 줄임 (그 시간만큼 겹침)
+- 다음 박/다음 마디 전에 여러 번 이동하면 마지막 칸의 코드만 울림
+- 도돌이표·다카포: 밟은 칸의 코드를 평소 시점에 울리고, 스템이 이동하는 마디 경계에 도착 칸의 코드를 울림.
+  두 시점이 겹치면 도착 칸의 코드만 울림
+- 되돌리기·처음부터: 울리기 전인 코드는 취소, 울리는 코드는 짧게 줄임. 돌아간 칸의 코드는 다시 울리지 않음
+- 실패·이동 불가 효과음과 클리어 처리는 기존과 같음
+
+### 값
+- pattern: a / chordVolume: 1 / fadeSeconds: 0.08
+- backing: 드럼+베이스 / timing: 다음 박 / layoutMode: 무작위 / randomSeed: 1 / showLabels: 켬

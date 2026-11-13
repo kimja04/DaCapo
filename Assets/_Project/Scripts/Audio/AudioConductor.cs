@@ -31,6 +31,8 @@ namespace Dacapo
         public MovementMusic Movement { get { return movement; } }
         /// <summary>스템 방식(StageData.stemSong)일 때의 재생기. 기존 방식이면 null</summary>
         public StemMusicPlayer Stems { get { return stems; } }
+        /// <summary>칸별 코드 테스트(StageData.chordTest)가 켜져 있을 때의 코드 재생기. 꺼져 있으면 null</summary>
+        public ChordCellPlayer Chords { get { return chords; } }
         public float RoutePitch { get; private set; }
         /// <summary>박 시작 순간 1, 다음 박까지 0으로 줄어드는 값 (배경 이펙트용)</summary>
         public float Pulse { get; private set; }
@@ -41,6 +43,7 @@ namespace Dacapo
         AudioClip clip;
         MovementMusic movement;
         StemMusicPlayer stems;
+        ChordCellPlayer chords;
         FeedbackSfx sfx;
         float musicBeatLength;
 
@@ -75,11 +78,20 @@ namespace Dacapo
             // 이 방식에서는 StageData.bpm 대신 StemSong.bpm을 쓴다.
             if (stage.stemSong != null)
             {
+                // 칸별 코드 테스트: 켜져 있을 때만 드럼 스템과 코드 재생기를 만든다. 꺼져 있으면 아래는 기존과 똑같다.
+                var chordTest = stage.chordTest;
+                bool chordMode = chordTest != null && chordTest.enabled && chordTest.chords != null && chordTest.chords.Count > 0;
                 stems = gameObject.AddComponent<StemMusicPlayer>();
-                if (stems.Init(stage.stemSong))
+                if (stems.Init(stage.stemSong, chordMode))
                 {
                     sfx = gameObject.AddComponent<FeedbackSfx>();
                     sfx.Init(stage.stemSong.sfxSoft, stage.stemSong.sfxHard);
+                    if (chordMode)
+                    {
+                        // 곡을 시작하기 전에 멜로디를 끄고 백킹 종류를 정한다.
+                        chords = gameObject.AddComponent<ChordCellPlayer>();
+                        chords.Init(stage, chordTest, stems);
+                    }
                     stems.Play();
                     return;
                 }
@@ -156,10 +168,18 @@ namespace Dacapo
             // 도돌이표 첫 기호: 지금 곡 위치를 마디 시작으로 맞춰 저장
             if (!markerHeld && state.HasRepeatMarker) savedBar = stems.CurrentBar;
             // 도돌이표 발동: 다음 마디 경계에서 저장 위치로 / 다카포: 곡 1마디로
+            bool jumped = repeat && savedBar > 0 || daCapo;
             if (repeat && savedBar > 0) stems.RequestJumpToBar(savedBar);
             if (daCapo) stems.RequestJumpToBar(1);
             if (repeat || daCapo) savedBar = 0;
             markerHeld = state.HasRepeatMarker;
+
+            // 칸별 코드: 밟은 칸의 코드. 순간 이동이면 스템이 이동하는 마디 경계에 도착 칸의 코드도 울린다.
+            if (chords != null)
+            {
+                var moved = state.Beats[previousBeats];
+                chords.OnMove(moved.EntryCell, moved.Cell, jumped ? stems.JumpRequestTime : -1.0);
+            }
 
             stems.AddMove();
             if (rest) stems.BeginRest();
@@ -193,6 +213,7 @@ namespace Dacapo
                     savedBar = before.savedBar; markerHeld = before.markerHeld;
                     stems.RestoreJump(before.jump);
                 }
+                if (chords != null) chords.Silence();
                 if (stems.IsCleared) stems.CancelClear();
                 else stems.CloseMelody();
                 return;
@@ -207,6 +228,7 @@ namespace Dacapo
                 RoutePitch = 0f;
                 stemHistory.Clear(); savedBar = 0; markerHeld = false;
                 stems.CancelJump();
+                if (chords != null) chords.Silence();
                 if (stems.IsCleared) stems.CancelClear();
                 else stems.CloseMelody();
                 return;
@@ -272,6 +294,7 @@ namespace Dacapo
             if (source != null) source.Stop();
             if (movement != null) movement.Suspend();
             if (stems != null) stems.StopAll();
+            if (chords != null) chords.StopAll();
         }
 
         void StartSliceAt(int slice, float volume, int semitones)

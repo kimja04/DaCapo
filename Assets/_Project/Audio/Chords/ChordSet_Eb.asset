@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d07d897d8425430f82967e52062f862c, type: 3}
+  m_Name: ChordSet_Eb
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.ChordSet
+  entries:
+  - symbol: 1
+    chordName: Ebmaj7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: 880218c9a836369419b2a1c3958f146e, type: 3}
+  - symbol: 2
+    chordName: Fm7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: 4e2830fe5426e2a4a8e8130a0ed36bfc, type: 3}
+  - symbol: 3
+    chordName: Gm7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: d5c4a89d0fc61d74b9db87fcad25d02b, type: 3}
+  - symbol: 4
+    chordName: Abmaj7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: 24daa0441825a3f498cfdd84815974d7, type: 3}
+  - symbol: 5
+    chordName: Bb7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: 262bccbd87276af4992fffebb0ef0a72, type: 3}
+  - symbol: 6
+    chordName: Cm7
+    patterns:
+    - pattern: a
+      clip: {fileID: 8300000, guid: c27a460c90090cc4ab50e7c904e82c5d, type: 3}

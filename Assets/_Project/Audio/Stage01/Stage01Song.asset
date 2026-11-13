@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StemSong
   backing: {fileID: 8300000, guid: 84ea580b6bf07824f866175dbda4a69a, type: 3}
   melody: {fileID: 8300000, guid: 8043b5089373f6a4b84a9a5bd523ef64, type: 3}
+  drums: {fileID: 8300000, guid: f8a49e21c9dde9147bbdc16762f01b77, type: 3}
   bpm: 110
   beatsPerBar: 4
   firstBeatSeconds: 0

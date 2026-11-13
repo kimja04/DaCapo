@@ -37,6 +37,8 @@ MonoBehaviour:
   pitchUpSemitones: 1
   song: {fileID: 0}
   stemSong: {fileID: 11400000, guid: 4e15def42d697a7df189ba796fc48619, type: 2}
+  chordTest: {fileID: 11400000, guid: 89005edd578d4698bb80d873cee4af92, type: 2}
+  chordLayout: 
   theme: {fileID: 11400000, guid: b27efbdf32aaa47afb4923d5c7749b8c, type: 2}
   art: {fileID: 0}
   requireAllItems: 0

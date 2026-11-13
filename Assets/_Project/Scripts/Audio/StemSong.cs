@@ -14,6 +14,8 @@ namespace Dacapo
         [Header("음원 (길이·샘플레이트·채널 수가 같아야 함)")]
         public AudioClip backing;
         public AudioClip melody;
+        [Tooltip("드럼만 있는 반주 (칸별 코드 테스트의 백킹 비교용). 비워 두어도 됩니다. backing과 길이·시작점이 같아야 합니다.")]
+        public AudioClip drums;
 
         [Header("박자")]
         [Min(1f)] public float bpm = 110f;
@@ -98,6 +100,16 @@ namespace Dacapo
                 error = "반주와 멜로디의 길이·샘플레이트·채널 수가 다릅니다.";
             else if (loopEndBar <= loopStartBar) error = "loopEndBar는 loopStartBar보다 커야 합니다.";
             else if (LoopEndSample > TotalSamples) error = "루프 끝 마디가 파일 길이를 넘습니다.";
+            return error == null;
+        }
+
+        /// <summary>드럼 스템을 반주와 함께 재생할 수 있는지 확인합니다. (없어도 곡 재생에는 문제없음)</summary>
+        public bool DrumsUsable(out string error)
+        {
+            error = null;
+            if (drums == null) error = "StemSong의 drums 칸이 비어 있습니다.";
+            else if (backing == null || drums.samples != backing.samples || drums.frequency != backing.frequency || drums.channels != backing.channels)
+                error = "드럼과 반주의 길이·샘플레이트·채널 수가 다릅니다.";
             return error == null;
         }
     }

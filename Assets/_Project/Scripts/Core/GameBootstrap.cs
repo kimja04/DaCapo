@@ -65,6 +65,9 @@ namespace Dacapo
             audio.Init(stage);
             background.Conductor = audio;
 
+            // 칸별 코드 테스트가 켜져 있으면 칸 위에 코드 이름과 현재 설정을 표시한다.
+            if (audio.Chords != null) ChordCellOverlay.Create(root, board, stage, audio.Chords);
+
             // 결과 화면은 가장 위에 그려져야 하므로 마지막에 만든다.
             var result = ResultPanel.Build(root, theme);
 

@@ -20,6 +20,8 @@ namespace Dacapo
         const double Lookahead = 1.0;     // 전환을 실제로 확정하는 시점 (전환 시각 기준 몇 초 전)
         const double MinLead = 0.02;      // 이보다 촉박하면 다음 마디 경계로 미룸
         const double RestoreSeconds = 0.05; // 클리어 페이드를 되돌릴 때 볼륨을 되살리는 시간
+        const double MixFadeSeconds = 0.05; // 반주 종류(드럼+베이스 / 드럼만)를 바꿀 때 겹치는 시간
+        static readonly GainEnvelope Silent = new GainEnvelope(0f);
 
         /// <summary>아직 확정되지 않은 위치 이동 요청 (되돌리기 때 저장·복원)</summary>
         public struct JumpRequest
@@ -33,7 +35,11 @@ namespace Dacapo
         StemSong song;
         readonly AudioSource[] backing = new AudioSource[2];
         readonly AudioSource[] melody = new AudioSource[2];
-        readonly StemGain[] gains = new StemGain[4];
+        // 칸별 코드 테스트용 드럼 스템 (Init에서 요청했을 때만 만든다). 반주·멜로디와 항상 같은 위치를 재생한다.
+        readonly AudioSource[] drums = new AudioSource[2];
+        readonly StemGain[] gains = new StemGain[6]; // 0~1 반주, 2~3 멜로디, 4~5 드럼
+        bool hasDrums, drumsOnly, melodyMuted;
+        GainEnvelope backingMix = new GainEnvelope(1f), drumsMix = new GainEnvelope(0f);
         int current;
         int rate;
         // 오디오 스레드는 몇 버퍼 앞서 소리를 계산한다. 볼륨 변화는 적어도 이만큼 뒤에 시작해야 실제로 적용된다.
@@ -65,6 +71,10 @@ namespace Dacapo
 
         public StemSong Song { get { return song; } }
         public bool IsReady { get { return ready; } }
+        public bool IsStarted { get { return started; } }
+        public bool HasDrums { get { return hasDrums; } }
+        public bool DrumsOnly { get { return drumsOnly; } }
+        public bool MelodyMuted { get { return melodyMuted; } }
         public bool IsPlaying { get { return started && (backing[0].isPlaying || backing[1].isPlaying); } }
         public bool LoopEnabled { get { return loopEnabled; } }
         public int TransitionCount { get; private set; }
@@ -81,7 +91,8 @@ namespace Dacapo
         public double PositionSeconds { get { return PositionSamples / (double)rate; } }
         public int CurrentBar { get { return Mathf.Max(1, song.BarAtSample(PositionSamples)); } }
 
-        public bool Init(StemSong stemSong)
+        /// <param name="withDrums">켜면 StemSong.drums를 세 번째 스템으로 함께 재생합니다 (SetDrumsOnly로 전환). 끄면 기존과 똑같이 동작합니다.</param>
+        public bool Init(StemSong stemSong, bool withDrums = false)
         {
             song = stemSong;
             string error = null;
@@ -96,17 +107,29 @@ namespace Dacapo
             AudioSettings.GetDSPBufferSize(out bufferLength, out bufferCount);
             int outputRate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : rate;
             audioLead = System.Math.Max(MinLead, bufferLength * (double)System.Math.Max(1, bufferCount) / outputRate);
+            if (withDrums)
+            {
+                string drumsError;
+                hasDrums = song.DrumsUsable(out drumsError);
+                if (!hasDrums) Debug.LogWarning("StemMusicPlayer: 드럼 스템을 쓸 수 없습니다. " + drumsError, song);
+            }
             for (int i = 0; i < 2; i++)
             {
                 backing[i] = CreateSource("Backing" + (i == 0 ? "A" : "B"), song.backing);
                 melody[i] = CreateSource("Melody" + (i == 0 ? "A" : "B"), song.melody);
                 gains[i] = backing[i].gameObject.AddComponent<StemGain>();       // 반주: Envelope 1, Master만 사용
                 gains[2 + i] = melody[i].gameObject.AddComponent<StemGain>();
+                if (hasDrums)
+                {
+                    drums[i] = CreateSource("Drums" + (i == 0 ? "A" : "B"), song.drums);
+                    gains[4 + i] = drums[i].gameObject.AddComponent<StemGain>();
+                }
             }
             ApplyEnvelopes();
             // Preload Audio Data를 켜 두었더라도 확실히 불러온 뒤 시작한다.
             song.backing.LoadAudioData();
             song.melody.LoadAudioData();
+            if (hasDrums) song.drums.LoadAudioData();
             ready = true;
             return true;
         }
@@ -129,7 +152,11 @@ namespace Dacapo
 
         bool ClipsLoaded
         {
-            get { return song.backing.loadState == AudioDataLoadState.Loaded && song.melody.loadState == AudioDataLoadState.Loaded; }
+            get
+            {
+                return song.backing.loadState == AudioDataLoadState.Loaded && song.melody.loadState == AudioDataLoadState.Loaded
+                    && (!hasDrums || song.drums.loadState == AudioDataLoadState.Loaded);
+            }
         }
 
         // ---------------- 시작 / 정지 ----------------
@@ -152,6 +179,7 @@ namespace Dacapo
             segSample = Mathf.Clamp(song.BarStartSample(song.startBar), 0, song.TotalSamples - 1);
             backing[0].timeSamples = segSample; melody[0].timeSamples = segSample;
             backing[0].PlayScheduled(segDsp); melody[0].PlayScheduled(segDsp);
+            if (hasDrums) { drums[0].timeSamples = segSample; drums[0].PlayScheduled(segDsp); }
             hasPending = false;
             started = true;
             TransitionCount = 0;
@@ -187,6 +215,7 @@ namespace Dacapo
             {
                 if (backing[i] != null) backing[i].Stop();
                 if (melody[i] != null) melody[i].Stop();
+                if (drums[i] != null) drums[i].Stop();
             }
         }
 
@@ -288,6 +317,7 @@ namespace Dacapo
             target = Mathf.Clamp(target, 0, song.TotalSamples - 1);
             Schedule(backing[current], backing[next], dsp, target);
             Schedule(melody[current], melody[next], dsp, target);
+            if (hasDrums) Schedule(drums[current], drums[next], dsp, target);
             hasPending = true; pendingDsp = dsp; pendingSample = target;
         }
 
@@ -322,12 +352,58 @@ namespace Dacapo
         double OpenTime()
         {
             double t = Soon;
-            if (!song.openOnBeat) return t;
+            return song.openOnBeat ? NextBeatBoundary(t) : t;
+        }
+
+        /// <summary>t 이후 처음 오는 박 경계의 dspTime (t가 박 경계면 t)</summary>
+        double NextBeatBoundary(double t)
+        {
             double sample = segSample + (System.Math.Max(t, segDsp) - segDsp) * rate;
             int beat = song.BeatAtSample(sample);
             double boundary = segDsp + (song.BeatStartSample(beat) - segSample) / (double)rate;
             if (boundary < t - 1e-9) boundary = segDsp + (song.BeatStartSample(beat + 1) - segSample) / (double)rate;
             return boundary;
+        }
+
+        // ---------------- 다른 소리(칸별 코드)가 박자에 맞추기 위한 시각 ----------------
+
+        /// <summary>새 소리나 볼륨 변화를 깨끗하게 시작할 수 있는 가장 이른 dspTime</summary>
+        public double EarliestTime { get { return Soon; } }
+        /// <summary>지금 이후 첫 박 경계의 dspTime. 곡이 시작 전이면 EarliestTime</summary>
+        public double NextBeatTime() { return started ? NextBeatBoundary(Soon) : Soon; }
+        /// <summary>지금 이후 첫 마디 경계의 dspTime. 곡이 시작 전이면 EarliestTime</summary>
+        public double NextBarTime() { return started ? NextBarBoundary(Soon) : Soon; }
+        /// <summary>아직 확정 전인 위치 이동(도돌이표, 다카포)이 일어날 dspTime. 없으면 음수</summary>
+        public double JumpRequestTime { get { return request.active ? request.dsp : -1.0; } }
+
+        // ---------------- 칸별 코드 테스트: 반주 종류, 멜로디 끄기 ----------------
+
+        /// <summary>반주를 드럼만(true) / 드럼+베이스(false)로 바꿉니다. 드럼 스템이 없으면 항상 드럼+베이스입니다.</summary>
+        public void SetDrumsOnly(bool on)
+        {
+            if (!hasDrums) on = false;
+            if (on == drumsOnly) return;
+            drumsOnly = on;
+            if (!started)
+            {
+                backingMix = new GainEnvelope(on ? 0f : 1f);
+                drumsMix = new GainEnvelope(on ? 1f : 0f);
+            }
+            else
+            {
+                double soon = Soon;
+                backingMix = backingMix.WithoutRampsAfter(soon).WithRamp(soon, MixFadeSeconds, on ? 0f : 1f);
+                drumsMix = drumsMix.WithoutRampsAfter(soon).WithRamp(soon, MixFadeSeconds, on ? 1f : 0f);
+            }
+            ApplyEnvelopes();
+        }
+
+        /// <summary>멜로디 스템을 들리지 않게 합니다. 재생 위치와 열림 계산은 그대로 이어집니다.</summary>
+        public void SetMelodyMuted(bool muted)
+        {
+            if (muted == melodyMuted) return;
+            melodyMuted = muted;
+            ApplyEnvelopes();
         }
 
         /// <summary>이동 1번: 멜로디 재생 시간을 barsPerMove 마디만큼 늘립니다 (상한 maxQueuedMoves).</summary>
@@ -462,10 +538,12 @@ namespace Dacapo
 
         void ApplyEnvelopes()
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < gains.Length; i++)
             {
                 if (gains[i] == null) continue;
-                if (i >= 2) gains[i].Envelope = envelope;
+                if (i < 2) gains[i].Envelope = backingMix;
+                else if (i < 4) gains[i].Envelope = melodyMuted ? Silent : envelope;
+                else gains[i].Envelope = drumsMix;
                 gains[i].Master = master;
             }
         }
@@ -491,9 +569,11 @@ namespace Dacapo
             // 오디오 스레드가 아직 읽고 있을 수 있는 구간은 남기고 정리한다.
             var prunedMelody = envelope.Pruned(now - 0.5);
             var prunedMaster = master.Pruned(now - 0.5);
-            if (prunedMelody != envelope || prunedMaster != master)
+            var prunedBacking = backingMix.Pruned(now - 0.5);
+            var prunedDrums = drumsMix.Pruned(now - 0.5);
+            if (prunedMelody != envelope || prunedMaster != master || prunedBacking != backingMix || prunedDrums != drumsMix)
             {
-                envelope = prunedMelody; master = prunedMaster;
+                envelope = prunedMelody; master = prunedMaster; backingMix = prunedBacking; drumsMix = prunedDrums;
                 ApplyEnvelopes();
             }
         }

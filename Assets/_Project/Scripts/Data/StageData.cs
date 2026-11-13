@@ -54,6 +54,13 @@ namespace Dacapo
         [Tooltip("스템 방식 곡 (docs/sound-design.md). 넣으면 song·bpm·이동 중 음악 설정 대신 이 곡 설정을 씁니다.")]
         public StemSong stemSong;
 
+        [Header("칸별 코드 테스트 (docs/sound-design.md)")]
+        [Tooltip("연결하고 그 설정의 Enabled를 켜면, 이동할 때 도착한 칸의 코드가 울립니다 (stemSong 필요). 비우면 기존 방식 그대로입니다.")]
+        public ChordCellTest chordTest;
+        [Tooltip("직접 설계한 코드 배치. 위 맵과 같은 크기로, 칸마다 코드 기호(1~6)를 적습니다. 그 외 글자는 코드 없음. 비어 있으면 무작위 배치를 씁니다.")]
+        [TextArea(6, 14)]
+        public string chordLayout = "";
+
         [Header("이 스테이지의 테마(색, 글꼴)")]
         public StageTheme theme;
 
@@ -171,6 +178,11 @@ namespace Dacapo
                 if (t.Length == 0) continue;
                 if (firstLen < 0) firstLen = t.Length;
                 else if (t.Length != firstLen) { Debug.LogWarning($"[{name}] 맵의 줄 길이가 서로 다릅니다.", this); break; }
+            }
+            if (!string.IsNullOrWhiteSpace(chordLayout))
+            {
+                string problem = ChordCellTest.CheckDesigned(this, chordTest != null ? chordTest.chords : null);
+                if (problem != null) Debug.LogWarning($"[{name}] 코드 배치: {problem}", this);
             }
         }
 #endif
