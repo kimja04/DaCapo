@@ -58,6 +58,13 @@ namespace Dacapo
                 boardArea.offsetMin = new Vector2(64f, 190f);
                 boardArea.offsetMax = new Vector2(-64f, -196f);
             }
+            if (theme.modernUi)
+            {
+                // 모던 UI: 화면 가운데에 정방형 맵 (배치 약속은 ModernLayout)
+                boardArea.anchorMin = boardArea.anchorMax = boardArea.pivot = new Vector2(0.5f, 0.5f);
+                boardArea.sizeDelta = new Vector2(ModernLayout.MapSize, ModernLayout.MapSize);
+                boardArea.anchoredPosition = Vector2.zero;
+            }
             var board = BoardView.Create(boardArea, stage);
 
             var hud = HudView.Build(root, stage);

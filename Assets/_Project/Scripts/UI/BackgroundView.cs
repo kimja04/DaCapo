@@ -11,7 +11,7 @@ namespace Dacapo
     /// 서서히 물듭니다. 색이 한 번에 툭 바뀌지 않고 부드럽게 이어지도록 Update에서 조금씩 따라갑니다.
     /// 나중에 BPM에 맞춰 반응하는 이펙트(M6)도 이 배경 요소들을 움직이는 방식으로 붙일 예정입니다.
     /// </summary>
-    public class BackgroundView : MonoBehaviour
+    public partial class BackgroundView : MonoBehaviour
     {
         StageTheme theme;
         Image solid;
@@ -102,6 +102,7 @@ namespace Dacapo
 
             solid = UiFactory.Img("Solid", layer, null, t.background);
             UiFactory.Stretch(solid.rectTransform);
+            if(t.modernUi){BuildModern(layer);return;}   // 모던 UI: BackgroundView.Modern.cs
             if(t.rehearsalRoom){RoomDecor.Build(layer);return;}
 
             // 번진 빛 (앵커 좌표: 화면 왼쪽 아래가 (0,0), 오른쪽 위가 (1,1))
@@ -157,6 +158,7 @@ namespace Dacapo
         // 매 프레임 Unity가 불러 줍니다. 목표 진행 색을 향해 조금씩 다가가고, 박자에 맞춰 살짝 뛰게 합니다.
         void Update()
         {
+            if (theme != null && theme.modernUi) { UpdateModern(); return; }
             if (Mathf.Abs(target - current) < 0.0005f)
             {
                 current = target;

@@ -9,7 +9,7 @@ namespace Dacapo
     /// 주어진 영역(area)에 꽉 차도록 칸 크기를 자동으로 계산합니다.
     /// 그래서 맵이 12x6이든 10x7이든, 화면 비율이 바뀌든 코드를 고칠 필요가 없습니다.
     /// </summary>
-    public class BoardView : MonoBehaviour
+    public partial class BoardView : MonoBehaviour
     {
         StageData stage;
         StageTheme theme;
@@ -53,6 +53,7 @@ namespace Dacapo
             area = areaRect;
             stage = stageData;
             theme = stageData.theme;
+            if (theme.modernUi) { BuildModern(); return; }   // 모던 UI: BoardView.Modern.cs
 
             grid = UiFactory.Rect("Grid", area);
             grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
@@ -106,6 +107,11 @@ namespace Dacapo
         // 화면 크기가 바뀌었을 때만 칸 크기를 다시 계산합니다.
         void LateUpdate()
         {
+            if (modern)
+            {
+                if ((area.rect.size - lastAreaSize).sqrMagnitude > 0.01f) RelayoutModern();
+                return;
+            }
             if ((area.rect.size - lastAreaSize).sqrMagnitude > 0.01f) Relayout();
         }
 
@@ -232,6 +238,7 @@ namespace Dacapo
 
         void Update()
         {
+            if (modern) { UpdateModern(); return; }
             if (!dream) return;
             UpdateFx();
             UpdateFurniture();
@@ -244,11 +251,12 @@ namespace Dacapo
         /// <summary>색 복원 정도를 즉시 맞춥니다(시작할 때나 검사용). 평소에는 부드럽게 따라갑니다.</summary>
         public void SnapColor() { colorCurrent = colorTarget; if (dream) boardColorImg.color = new Color(1f, 1f, 1f, colorCurrent); }
 
-        public void PlayEnter(Vector2Int cell) { tiles[cell.x, cell.y].PlayEnter(); }
-        public void PlayReject(Vector2Int cell) { tiles[cell.x, cell.y].Shake(); }
+        public void PlayEnter(Vector2Int cell) { if (modern) { PlayEnterModern(cell); return; } tiles[cell.x, cell.y].PlayEnter(); }
+        public void PlayReject(Vector2Int cell) { if (modern) { PlayRejectModern(cell); return; } tiles[cell.x, cell.y].Shake(); }
 
         public void ShowState(PuzzleState state)
         {
+            if (modern) { ShowStateModern(state); return; }
             for(int y=0;y<stage.Height;y++)for(int x=0;x<stage.Width;x++)
                 tiles[x,y].SetCollected(state.IsCollected(new Vector2Int(x,y)));
             ShowPath(state.Path, state.BeatsUsed,state);
@@ -416,10 +424,11 @@ namespace Dacapo
 
         static float Hash(float a, float b) { float t = Mathf.Sin(a * 127.1f + b * 311.7f) * 43758.5453f; return t - Mathf.Floor(t); }
 
-        public void PlayRouteWarning(Vector2Int cell,Color color){tiles[cell.x,cell.y].PlayFeedback(color);}
+        public void PlayRouteWarning(Vector2Int cell,Color color){if(modern)return;tiles[cell.x,cell.y].PlayFeedback(color);}
 
         public void ShowRouteWeights(PuzzleState state, Reachability[] choices, bool visible)
         {
+            if(modern)return;
             foreach(var tile in tiles)tile.SetRouteLabel(null,Color.white);
             if(!visible)return;
             for(int i=0;i<4;i++)

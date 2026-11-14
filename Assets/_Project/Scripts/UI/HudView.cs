@@ -9,7 +9,7 @@ namespace Dacapo
     /// 버튼을 누르면 아래 이벤트(UndoClicked 등)가 발생합니다.
     /// 이 클래스는 "그리기"만 담당하고, 눌렀을 때 무슨 일이 일어날지는 다른 곳(GameController)이 정합니다.
     /// </summary>
-    public class HudView
+    public partial class HudView
     {
         public event Action UndoClicked;
         public event Action ResetClicked;
@@ -162,6 +162,7 @@ namespace Dacapo
 
         void Create(RectTransform root, StageData stage)
         {
+            if (stage.theme != null && stage.theme.modernUi) { CreateModern(root, stage); return; }   // 모던 UI: HudView.Modern.cs
             if (stage.art != null && stage.art.Dream) { CreateDream(root, stage); return; }
             // 맨 위 가로 막대 (화면 위쪽에 붙고, 좌우 여백 64)
             var bar = UiFactory.Rect("TopBar", root);
@@ -236,6 +237,7 @@ namespace Dacapo
 
         public void SetItems(PuzzleState state)
         {
+            if (modern != null) { modern.SetItems(state.ItemsUsed, state.ItemsTotal); return; }
             string repeat = state.HasRepeatMarker ? "도돌이표 소지 · 다음 기호에서 복귀" : "도돌이표 대기";
             if (state.Beats.Count > 0 && state.Beats[state.Beats.Count - 1].IsTeleport) repeat = "도돌이표 발동 · 첫 위치로 복귀!";
  if (completeLabel != null) completeLabel.gameObject.SetActive(state.AtGoal && state.Status == Outcome.Success);
@@ -244,12 +246,14 @@ namespace Dacapo
 
         public void SetRouteStatus(bool enabled,bool debug,float? weight)
         {
+            if (modern != null) return;
             string detail=debug?" · 정답 선택 "+(weight.HasValue?Mathf.RoundToInt(weight.Value*100)+"%":"저장 데이터 없음"):"";
             routeStatus.gameObject.SetActive(debug);
             routeStatus.text="개발용 · 청음 "+(enabled?"ON":"OFF")+" (F3)"+detail;
         }
         public void SetRouteMessage(string message,RouteCue cue)
         {
+            if (modern != null) return;
             // 경로의 정답 여부를 글이나 경고 색으로 알려주지 않는다.
             routeMessage.text="";
             routeMessage.gameObject.SetActive(false);
@@ -258,6 +262,7 @@ namespace Dacapo
         /// <summary>"13 / 16 박" 표시를 갱신합니다. 숫자 색은 진행에 따라 보라 → 주황으로 변합니다.</summary>
         public void SetBeats(int used, int total)
         {
+            if (modern != null) { modern.SetBeats(used, total); return; }
             if (beatSegments != null)
             {
                 for (int i = 0; i < beatSegments.Length; i++)

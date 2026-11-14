@@ -22,6 +22,29 @@ namespace Dacapo
             return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, a);
         }
 
+        [Header("모던 UI (밤하늘 + 연노랑): 켜면 정방형 맵 + 숨김 HUD + 별 파티클로 그려집니다")]
+        public bool modernUi;
+        [Tooltip("맵 바닥 판 색")]
+        public Color mapBase = H(0x584638, 0.80f);
+        [Tooltip("칸 사이 가는 선")]
+        public Color mapLine = H(0xD7D3CD, 0.10f);
+        [Tooltip("먹을 수 있는 별")]
+        public Color starColor = H(0xF0CB7A);
+        [Tooltip("남은 박 테두리, 플레이어 박자 링")]
+        public Color ringColor = H(0xF2BD7F);
+        [Tooltip("숫자와 버튼 자리를 만드는 별 파티클")]
+        public Color particleColor = H(0xF2BD7F);
+        [Tooltip("배경에 흩뿌려진 작은 별 (모이는 별과 같은 색)")]
+        public Color dustColor = H(0xF2BD7F);
+        [Tooltip("별과 선이 조명처럼 번지는 정도 (0 = 끔, 1 = 기본, 2 = 아주 강하게)")]
+        [Range(0f, 2f)] public float glowStrength = 1f;
+        [Tooltip("배경 안개빛, 가장자리 어두움(비네팅)의 세기 (0 = 끔)")]
+        [Range(0f, 2f)] public float atmosphere = 1f;
+        [Tooltip("별이 떠다니는 속도, 안개가 흐르는 속도 (0 = 정지)")]
+        [Range(0f, 3f)] public float motion = 1f;
+        [Tooltip("화면 전체에 깔리는 아주 옅은 필름 입자(그레인)의 세기 (0 = 끔)")]
+        [Range(0f, 2f)] public float filmGrain = 1f;
+
         [Header("글꼴 (customFont를 비우면 컴퓨터에 설치된 한글 글꼴을 순서대로 찾아 사용)")]
         public Font customFont;
         public string[] osFontNames = { "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Arial" };

@@ -13,6 +13,17 @@ MonoBehaviour:
   m_Name: Theme_Rehearsal
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StageTheme
   rehearsalRoom: 0
+  modernUi: 0
+  mapBase: {r: 0.34509805, g: 0.27450982, b: 0.21960784, a: 0.8}
+  mapLine: {r: 0.84313726, g: 0.827451, b: 0.8039216, a: 0.1}
+  starColor: {r: 0.9411765, g: 0.79607844, b: 0.47843137, a: 1}
+  ringColor: {r: 0.9490196, g: 0.7411765, b: 0.49803922, a: 1}
+  particleColor: {r: 0.9490196, g: 0.7411765, b: 0.49803922, a: 1}
+  dustColor: {r: 0.84313726, g: 0.827451, b: 0.8039216, a: 1}
+  glowStrength: 1
+  atmosphere: 1
+  motion: 1
+  filmGrain: 1
   customFont: {fileID: 0}
   osFontNames:
   - Apple SD Gothic Neo
