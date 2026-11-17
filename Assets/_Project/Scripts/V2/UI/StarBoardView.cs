@@ -19,6 +19,11 @@ namespace Dacapo.V2
         readonly Dictionary<int, int> lastEntry = new Dictionary<int, int>();
         readonly HashSet<Vector2Int> aimTargets = new HashSet<Vector2Int>();
         readonly HashSet<Vector2Int> aimPath = new HashSet<Vector2Int>();
+        RectTransform travelLayer, travelPlayer, travelShine, landingRing;
+        readonly RectTransform[] travelRoute = new RectTransform[AimState.SyncopationSteps];
+        readonly RectTransform[] travelTrail = new RectTransform[AimState.SyncopationSteps];
+        Vector2Int[] travelCells;
+        float travelProgress;
 
         public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme)
         {
@@ -36,7 +41,30 @@ namespace Dacapo.V2
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                     tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme);
+            BuildTravelLayer();
             Relayout();
+        }
+
+        void BuildTravelLayer()
+        {
+            travelLayer = UiFactory.Rect("SyncopationTravel", grid);
+            UiFactory.Stretch(travelLayer);
+            Color route = StarVisuals.ItemColor(ItemKind.Syncopation);
+            for (int i = 0; i < travelRoute.Length; i++)
+                travelRoute[i] = TravelImage("Route_" + i, null, new Color(route.r, route.g, route.b, 0.4f));
+            for (int i = 0; i < travelTrail.Length; i++)
+                travelTrail[i] = TravelImage("Trail_" + i, null, route);
+            landingRing = TravelImage("Landing", SpriteFactory.Ring(0.08f), StarVisuals.AimTarget);
+            travelPlayer = TravelImage("TravelPlayer", SpriteFactory.Circle(), theme.playerBody);
+            travelShine = TravelImage("TravelShine", SpriteFactory.Circle(), theme.playerShine);
+            travelLayer.gameObject.SetActive(false);
+        }
+
+        RectTransform TravelImage(string name, Sprite sprite, Color color)
+        {
+            var rect = UiFactory.Img(name, travelLayer, sprite, color).rectTransform;
+            rect.anchorMin = rect.anchorMax = Vector2.up;
+            return rect;
         }
 
         void LateUpdate()
@@ -57,9 +85,60 @@ namespace Dacapo.V2
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                 {
-                    tiles[x, y].SetPosition(new Vector2(x * cell + cell * 0.5f, -(y * cell + cell * 0.5f)));
+                    tiles[x, y].SetPosition(CellCenter(new Vector2Int(x, y)));
                     tiles[x, y].SetSize(cell - gap);
                 }
+            LayoutTravel();
+        }
+
+        Vector2 CellCenter(Vector2Int cell) => new Vector2(cell.x + 0.5f, -cell.y - 0.5f) * cellSize;
+
+        public void BeginSyncopationTravel(Vector2Int[] cells)
+        {
+            travelCells = cells;
+            travelLayer.gameObject.SetActive(true);
+            SetSyncopationProgress(0f);
+        }
+
+        public void SetSyncopationProgress(float progress)
+        {
+            travelProgress = Mathf.Clamp01(progress);
+            LayoutTravel();
+        }
+
+        public void EndSyncopationTravel()
+        {
+            travelCells = null;
+            travelLayer.gameObject.SetActive(false);
+        }
+
+        void LayoutTravel()
+        {
+            if (travelCells == null) return;
+            float distance = travelProgress * travelRoute.Length;
+            int segment = Mathf.Min(Mathf.FloorToInt(distance), travelRoute.Length - 1);
+            for (int i = 0; i < travelRoute.Length; i++)
+            {
+                Vector2 from = CellCenter(travelCells[i]);
+                Vector2 to = CellCenter(travelCells[i + 1]);
+                SetTravelLine(travelRoute[i], from, to, cellSize * 0.06f);
+                SetTravelLine(travelTrail[i], from, Vector2.Lerp(from, to, distance - i), cellSize * 0.09f);
+            }
+            Vector2 position = Vector2.Lerp(CellCenter(travelCells[segment]), CellCenter(travelCells[segment + 1]), distance - segment);
+            landingRing.anchoredPosition = CellCenter(travelCells[travelRoute.Length]);
+            landingRing.sizeDelta = Vector2.one * (cellSize * 0.63f);
+            travelPlayer.anchoredPosition = position;
+            travelPlayer.sizeDelta = Vector2.one * (cellSize * 0.40f);
+            travelShine.anchoredPosition = position + new Vector2(-0.06f, 0.06f) * cellSize;
+            travelShine.sizeDelta = Vector2.one * (cellSize * 0.12f);
+        }
+
+        static void SetTravelLine(RectTransform line, Vector2 from, Vector2 to, float width)
+        {
+            Vector2 delta = to - from;
+            line.anchoredPosition = (from + to) * 0.5f;
+            line.sizeDelta = new Vector2(delta.magnitude, width);
+            line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
         }
 
         /// <summary>화면 좌표가 어느 칸인지. 맵 밖이면 false</summary>
@@ -93,7 +172,7 @@ namespace Dacapo.V2
             aimTargets.Clear(); aimPath.Clear();
             if (aimState != null && aimState.Active)
             {
-                foreach (var t in aimState.Targets) aimTargets.Add(t);
+                foreach (var t in aimState.VisibleTargets) aimTargets.Add(t);
                 foreach (var p in aimState.Path) aimPath.Add(p);
             }
             var current = puzzle.Current;
@@ -109,9 +188,12 @@ namespace Dacapo.V2
                     if (!lastEntry.TryGetValue(index, out at)) at = 0;
                     var color = theme.PathColor(at / total);
                     var mark = aimTargets.Contains(c) ? AimMark.Target : aimPath.Contains(c) ? AimMark.Path : AimMark.None;
-                    tiles[x, y].SetState(visited, c == current, puzzle.IsPicked(c), color, mark, ret.HasValue && ret.Value == c);
+                    bool isCurrent = c == current;
+                    tiles[x, y].SetState(visited, isCurrent, puzzle.IsPicked(c), color, mark, ret.HasValue && ret.Value == c,
+                        isCurrent && travelCells != null);
                     tiles[x, y].SetChordLabel(chordName != null ? chordName(c) : "");
                 }
+            if (travelCells != null) travelLayer.SetAsLastSibling();
         }
     }
 }

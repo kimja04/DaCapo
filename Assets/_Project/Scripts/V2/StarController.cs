@@ -20,6 +20,9 @@ namespace Dacapo.V2
         public float repeatDelay = 0.25f;
         [Tooltip("반복 이동 간격(초)")]
         public float repeatInterval = 0.12f;
+        [Header("당김음")]
+        [Tooltip("세 칸 경로를 따라 이동하는 시간(초)")]
+        [Range(0.15f, 0.8f)] public float syncopationTravelSeconds = 0.42f;
         [Header("디버그")]
         public bool logActions = true;
 
@@ -30,6 +33,8 @@ namespace Dacapo.V2
         StarResultPanel result;
         StarAudio audioOut;
         readonly AimState aim = new AimState();
+        Vector2Int[] syncopationPath;
+        float syncopationElapsed;
         Direction? heldDir;
         float holdTimer;
         PlayStatus shownStatus = PlayStatus.Playing;
@@ -112,7 +117,7 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (result.IsVisible || puzzle.IsFinished) return;
+            if (syncopationPath != null || result.IsVisible || puzzle.IsFinished) return;
             heldDir = null;
             if (aim.Active && aim.Item == item) { aim.Cancel(); Render(); return; } // 같은 숫자키 = 취소
             if (!AimState.NeedsTarget(item))
@@ -134,12 +139,47 @@ namespace Dacapo.V2
         void UseAimed(Vector2Int target)
         {
             var item = aim.Item.Value;
+            if (item == ItemKind.Syncopation)
+            {
+                syncopationPath = new Vector2Int[aim.Path.Count + 1];
+                syncopationPath[0] = puzzle.Current;
+                aim.Path.CopyTo(syncopationPath, 1);
+                syncopationElapsed = 0f;
+                heldDir = null;
+                aim.Cancel();
+                board.BeginSyncopationTravel(syncopationPath);
+                Render();
+                return;
+            }
             Act(() => puzzle.TryUse(item, target), StarVisuals.ItemName(item));
         }
 
+        void AdvanceSyncopation(float deltaTime)
+        {
+            float duration = Mathf.Max(0.01f, syncopationTravelSeconds);
+            if (syncopationElapsed >= duration)
+            {
+                var target = syncopationPath[syncopationPath.Length - 1];
+                StopSyncopationTravel();
+                Act(() => puzzle.TryUse(ItemKind.Syncopation, target), StarVisuals.ItemName(ItemKind.Syncopation));
+                return;
+            }
+            syncopationElapsed = Mathf.Min(duration, syncopationElapsed + deltaTime);
+            board.SetSyncopationProgress(Mathf.SmoothStep(0f, 1f, syncopationElapsed / duration));
+        }
+
+        void StopSyncopationTravel()
+        {
+            if (syncopationPath == null) return;
+            syncopationPath = null;
+            if (board != null) board.EndSyncopationTravel();
+        }
+
+        void OnDisable() => StopSyncopationTravel();
+
         void Finish()
         {
-            if (result.IsVisible) return;
+            if (syncopationPath != null || result.IsVisible) return;
             aim.Cancel();
             puzzle.Finish();
         }
@@ -147,6 +187,12 @@ namespace Dacapo.V2
         void Undo()
         {
             heldDir = null; aim.Cancel();
+            if (syncopationPath != null)
+            {
+                StopSyncopationTravel();
+                Render();
+                return;
+            }
             if (puzzle.Undo()) { if (audioOut != null) audioOut.OnUndoOrReset(); }
             else Render();
         }
@@ -154,6 +200,7 @@ namespace Dacapo.V2
         void ResetPuzzle()
         {
             heldDir = null; aim.Cancel();
+            StopSyncopationTravel();
             if (audioOut != null) audioOut.OnUndoOrReset();
             puzzle.Reset();
         }
@@ -165,8 +212,16 @@ namespace Dacapo.V2
             if (puzzle == null) return;
             hud.Tick();
             var kb = Keyboard.current;
+            if (syncopationPath != null)
+            {
+                if (kb != null && kb.rKey.wasPressedThisFrame) ResetPuzzle();
+                else if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
+                    Undo();
+                else AdvanceSyncopation(Time.deltaTime);
+                return;
+            }
             if (kb != null) UpdateKeyboard(kb);
-            UpdateMouse();
+            if (syncopationPath == null) UpdateMouse();
         }
 
         void UpdateKeyboard(Keyboard kb)
@@ -191,7 +246,7 @@ namespace Dacapo.V2
                 else
                 {
                     if (rejected) { board.PlayReject(puzzle.Current); if (audioOut != null) audioOut.OnRejected(); }
-                    Render(); // 당김음 첫 방향 안내 갱신
+                    Render(); // 당김음 입력 경로와 남은 착지 후보 갱신
                 }
                 return;
             }

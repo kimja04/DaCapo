@@ -23,7 +23,7 @@ namespace Dacapo.V2
         Vector2 basePos;
         float popTime = -1f, shakeTime = -1f;
 
-        bool visited, current, picked, returnPoint;
+        bool visited, current, picked, returnPoint, hidePlayer;
         Color pathColor;
         AimMark aimMark;
 
@@ -63,10 +63,13 @@ namespace Dacapo.V2
             Refresh();
         }
 
-        public void SetState(bool isVisited, bool isCurrent, bool isPicked, Color path, AimMark mark, bool isReturnPoint)
+        public void SetState(bool isVisited, bool isCurrent, bool isPicked, Color path, AimMark mark, bool isReturnPoint,
+            bool isPlayerInTransit = false)
         {
-            if (isVisited == visited && isCurrent == current && isPicked == picked && path == pathColor && mark == aimMark && isReturnPoint == returnPoint) return;
+            if (isVisited == visited && isCurrent == current && isPicked == picked && path == pathColor &&
+                mark == aimMark && isReturnPoint == returnPoint && isPlayerInTransit == hidePlayer) return;
             visited = isVisited; current = isCurrent; picked = isPicked; pathColor = path; aimMark = mark; returnPoint = isReturnPoint;
+            hidePlayer = isPlayerInTransit;
             if (current) transform.SetAsLastSibling();
             Refresh();
         }
@@ -133,8 +136,8 @@ namespace Dacapo.V2
 
             Mark(startRing, Kind == CellKind.Start && !current, size * 0.5f);
             Mark(returnRing, returnPoint, size * 0.86f);
-            Mark(player, current, size * 0.43f);
-            Mark(playerShine, current, size * 0.13f);
+            Mark(player, current && !hidePlayer, size * 0.43f);
+            Mark(playerShine, current && !hidePlayer, size * 0.13f);
             playerShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
             chordLabel.enabled = !wall;
             chordLabel.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));

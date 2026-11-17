@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Dacapo.V2.EditorTools
 {
@@ -23,7 +25,8 @@ namespace Dacapo.V2.EditorTools
             Check("박·마디 경계 계산 (110BPM, 루프 뒤 구간 포함)", Clock);
             Check("패턴: 직전 패턴 피하기", Patterns);
             Check("조준: 붙임줄·글리산도 방향, 글리산도 경로 강조, 클릭, 취소", AimTieGlide);
-            Check("조준: 당김음 방향키 두 번(R9), 직각이 아니면 다시 정함", AimKnight);
+            Check("조준: 당김음 세 칸을 순서대로 표시하고 클릭과 방향키 모두 착지 지정", AimKnight);
+            Check("당김음: 경로를 따라 이동하고 착지할 때만 소비·수집·기록, 취소와 Undo", SyncopationTravel);
             Check("조준: 대상 없으면 들어가지 않음, 다카포·도돌이표는 조준 없음", AimNoTarget);
             Check("임시 아이콘: 별·아이템 5종·^ 모두 글자 있음", Visuals);
             Check("설정 연결: StarStage01 Theme·Sound, 코드 6개 도수 대응, 백킹·드럼, 씬", Setup);
@@ -109,13 +112,79 @@ namespace Dacapo.V2.EditorTools
             var aim = new AimState();
             Require(aim.Begin(p, ItemKind.Syncopation) && aim.Targets.Count == 6, "대상 6곳");
             bool rejected;
-            Require(aim.OnDirection(p, Direction.Right, out rejected) == null && rejected && !aim.KnightFirst.HasValue, "오른쪽 2칸은 맵 밖 → 거부");
-            Require(aim.OnDirection(p, Direction.Up, out rejected) == null && !rejected && aim.KnightFirst == Direction.Up, "첫 방향 위");
-            Require(aim.OnDirection(p, Direction.Down, out rejected) == null && aim.KnightFirst == Direction.Down, "직각이 아니면 첫 방향을 다시 정함");
-            Require(aim.OnDirection(p, Direction.Left, out rejected) == new Vector2Int(2, 4), "아래 2 + 왼쪽 1 = (2,4)");
-            aim.Begin(p, ItemKind.Syncopation);
-            aim.OnDirection(p, Direction.Up, out rejected);
-            Require(aim.OnDirection(p, Direction.Right, out rejected) == new Vector2Int(4, 0), "위 2 + 오른쪽 1 = (4,0)");
+            Require(aim.OnDirection(p, Direction.Left, out rejected) == null && !rejected &&
+                aim.Path.Count == 1 && aim.Path[0] == new Vector2Int(2, 2), "왼쪽 한 칸");
+            Require(aim.OnDirection(p, Direction.Right, out rejected) == null && rejected &&
+                aim.Path.Count == 1, "역행은 입력 경로에 추가하지 않음");
+            Require(aim.OnDirection(p, Direction.Up, out rejected) == null && !rejected &&
+                aim.Path[1] == new Vector2Int(2, 1), "위 한 칸");
+            Require(aim.OnDirection(p, Direction.Left, out rejected) == new Vector2Int(1, 1) &&
+                aim.Path[2] == new Vector2Int(1, 1), "왼쪽-위-왼쪽 확정");
+            Require(aim.Begin(p, ItemKind.Syncopation) && aim.OnClick(new Vector2Int(4, 0)) == new Vector2Int(4, 0) &&
+                aim.Path.Count == 3 && aim.Path[0] == new Vector2Int(3, 1), "클릭으로 경로 확정");
+            Require(aim.Begin(p, ItemKind.Syncopation), "재조준");
+            aim.OnDirection(p, Direction.Left, out rejected);
+            Require(!rejected && aim.OnClick(new Vector2Int(4, 0)) == null, "선택한 경로와 연결되지 않는 후보 제외");
+            Require(aim.OnClick(new Vector2Int(1, 1)) == new Vector2Int(1, 1) &&
+                aim.Path[0] == new Vector2Int(2, 2) && aim.Path[2] == new Vector2Int(1, 1), "클릭이 입력한 경로를 유지");
+        }
+
+        static void SyncopationTravel()
+        {
+            var p = new StarPuzzle(Map(".....|.*D..|..SN.|.....|....."));
+            Require(p.TryMove(Direction.Right), "당김음 줍기");
+            var fixture = new GameObject("SyncopationTravelCheck", typeof(RectTransform));
+            var stage = AssetDatabase.LoadAssetAtPath<StarStage>(StarSolverMenu.DefaultStagePath);
+            try
+            {
+                var root = (RectTransform)fixture.transform;
+                root.sizeDelta = new Vector2(500f, 500f);
+                var area = UiFactory.Rect("Board", root);
+                area.sizeDelta = root.sizeDelta;
+                var board = StarBoardView.Create(area, p.Map, stage.theme);
+                var controller = fixture.AddComponent<StarController>();
+                controller.logActions = false;
+                controller.Init(p, board, StarHud.Build(root, stage, stage.theme), InventoryBar.Build(root, stage.theme),
+                    StarResultPanel.Build(root, stage.theme), null);
+
+                void Invoke(string method, params object[] args) =>
+                    typeof(StarController).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(controller, args);
+                var origin = new Vector2Int(3, 2);
+                var target = new Vector2Int(1, 1);
+                var layer = area.Find("Grid/SyncopationTravel");
+                var player = (RectTransform)layer.Find("TravelPlayer");
+                var originPlayer = area.Find("Grid/Tile_3_2/Player").GetComponent<Image>();
+                void Begin()
+                {
+                    Require(controller.Aim.Begin(p, ItemKind.Syncopation), "조준 시작");
+                    controller.Aim.OnDirection(p, Direction.Left, out _);
+                    controller.Aim.OnDirection(p, Direction.Up, out _);
+                    Require(controller.Aim.OnDirection(p, Direction.Left, out _) == target, "왼-위-왼 입력 확정");
+                    Invoke("UseAimed", target);
+                }
+
+                Begin();
+                Require(layer.gameObject.activeSelf && !originPlayer.enabled && p.Current == origin && p.BudgetUsed == 1 &&
+                    p.Count(ItemKind.Syncopation) == 1 && p.Stars == 0, "선택만으로 착지 상태가 적용됨");
+                Invoke("AdvanceSyncopation", controller.syncopationTravelSeconds / 2f);
+                Vector2 middle = player.anchoredPosition;
+                Require(Mathf.Abs(middle.x - 250f) < 0.01f && Mathf.Abs(middle.y + 200f) < 0.01f &&
+                    p.Current == origin && p.Records.Count == 1, "이동 표시가 왼-위-왼 경로를 따르지 않음");
+                Invoke("Undo");
+                Require(!layer.gameObject.activeSelf && originPlayer.enabled && p.Current == origin &&
+                    p.Count(ItemKind.Syncopation) == 1 && p.Records.Count == 1, "이동 중 취소가 실제 상태를 바꿈");
+
+                Begin();
+                Invoke("AdvanceSyncopation", controller.syncopationTravelSeconds);
+                Require(player.anchoredPosition == new Vector2(150f, -150f) && p.Current == origin, "착지 전 화면 위치");
+                Invoke("AdvanceSyncopation", 0f);
+                Require(!layer.gameObject.activeSelf && p.Current == target && p.Stars == 1 && p.BudgetUsed == 2 &&
+                    p.Count(ItemKind.Syncopation) == 0 && p.Count(ItemKind.DaCapo) == 0 && p.Records.Count == 2 &&
+                    !p.IsVisited(new Vector2Int(2, 1)), "착지 칸만 수집·방문·행동 기록");
+                Invoke("Undo");
+                Require(p.Current == origin && p.Stars == 0 && p.Count(ItemKind.Syncopation) == 1, "착지 이후 Undo");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(fixture); }
         }
 
         static void AimNoTarget()
