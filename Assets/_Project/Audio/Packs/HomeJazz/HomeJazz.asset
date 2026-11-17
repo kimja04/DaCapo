@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12d16c674d7aded40b307c781f5b6db0, type: 3}
+  m_Name: HomeJazz
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.SoundPack
+  packName: HomeJazz
+  bpm: 110
+  beatsPerBar: 4
+  firstBeatSeconds: 0
+  startBar: 1
+  loopStartBar: 9
+  loopEndBar: 71
+  degreeChords:
+  - Ebmaj7
+  - Fm7
+  - Gm7
+  - Abmaj7
+  - Bb7
+  - Cm7
+  chordLengthBeats: 5
+  defaultInstrument: piano
+  backingGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  chordsGroup: {fileID: -5012824528245185323, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxStar: {fileID: 0}
+  sfxItem: {fileID: 0}
+  sfxItemUse: {fileID: 0}
+  sfxSoft: {fileID: 8300000, guid: 9a4171209a280154d98472dc6dd16f03, type: 3}
+  sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
+  backingFull: {fileID: 8300000, guid: 84ea580b6bf07824f866175dbda4a69a, type: 3}
+  backingDrums: {fileID: 8300000, guid: f8a49e21c9dde9147bbdc16762f01b77, type: 3}
+  chordClips:
+  - instrument: piano
+    chord: Abmaj7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: 24daa0441825a3f498cfdd84815974d7, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: 262bccbd87276af4992fffebb0ef0a72, type: 3}
+  - instrument: piano
+    chord: Cm7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: c27a460c90090cc4ab50e7c904e82c5d, type: 3}
+  - instrument: piano
+    chord: Ebmaj7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: 880218c9a836369419b2a1c3958f146e, type: 3}
+  - instrument: piano
+    chord: Fm7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: 4e2830fe5426e2a4a8e8130a0ed36bfc, type: 3}
+  - instrument: piano
+    chord: Gm7
+    pattern: a
+    high: 0
+    clip: {fileID: 8300000, guid: d5c4a89d0fc61d74b9db87fcad25d02b, type: 3}

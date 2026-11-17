@@ -5,8 +5,7 @@ using UnityEngine;
 namespace Dacapo.V2
 {
     /// <summary>
-    /// 코드 음원 목록 (도수 1부터). PackChordPlayer는 이 인터페이스만 보므로,
-    /// 4단계에서 사운드 팩이 생기면 구현만 바꾸면 됩니다.
+    /// 코드 음원 목록 (도수 1부터). PackChordPlayer는 이 인터페이스만 봅니다.
     /// </summary>
     public interface IChordSource
     {
@@ -20,11 +19,10 @@ namespace Dacapo.V2
     }
 
     /// <summary>
-    /// 기존 ChordSet 에셋을 읽기만 해서 쓰는 임시 음원 목록 (4단계 전까지).
-    /// 도수 d = ChordSet에서 기호가 d인 코드 (없으면 d번째 항목).
-    /// 높은 버전은 로딩할 때 PitchAudio로 한 번 만들어 둡니다 (실행 중 변환 없음).
+    /// 사운드 팩의 악기 하나 (docs/prototype-v2.md 6-1).
+    /// 높은 버전: 팩에 &lt;악기&gt;_&lt;코드&gt;_&lt;패턴&gt;_hi.wav가 있으면 그것, 없으면 로딩할 때 PitchAudio로 한 번 만들어 둡니다 (실행 중 변환 없음).
     /// </summary>
-    public sealed class ChordSetSource : IChordSource, IDisposable
+    public sealed class SoundPackSource : IChordSource, IDisposable
     {
         readonly List<string> names = new List<string>();
         readonly List<string[]> patternNames = new List<string[]>();
@@ -32,31 +30,39 @@ namespace Dacapo.V2
         readonly List<AudioClip[]> high = new List<AudioClip[]>();
         readonly List<AudioClip> created = new List<AudioClip>();
 
-        public ChordSetSource(ChordSet set, int pitchUpSemitones)
+        public string Instrument { get; private set; }
+        public int GeneratedHighCount { get { return created.Count; } }
+        public int ProvidedHighCount { get; private set; }
+
+        public SoundPackSource(SoundPack pack, string instrument, int pitchUpSemitones)
         {
-            if (set == null) return;
-            for (int degree = 1; degree <= set.Count; degree++)
+            Instrument = instrument;
+            if (pack == null) return;
+            for (int degree = 1; degree <= pack.DegreeCount; degree++)
             {
-                int index = degree <= 9 ? set.IndexOf((char)('0' + degree)) : -1;
-                if (index < 0) index = degree - 1;
-                var entry = set.entries[index];
-                var clips = new List<AudioClip>(); var pnames = new List<string>();
-                foreach (var p in entry.patterns)
+                var lows = pack.ClipsFor(instrument, degree, false);
+                var highs = pack.ClipsFor(instrument, degree, true);
+                var lowClips = new AudioClip[lows.Count];
+                var highClips = new AudioClip[lows.Count];
+                var pnames = new string[lows.Count];
+                for (int i = 0; i < lows.Count; i++)
                 {
-                    if (p == null || p.clip == null) continue;
-                    p.clip.LoadAudioData();
-                    clips.Add(p.clip); pnames.Add(p.pattern);
+                    lowClips[i] = lows[i].clip;
+                    lowClips[i].LoadAudioData();
+                    pnames[i] = lows[i].pattern;
+                    var provided = highs.Find(h => h.pattern == lows[i].pattern);
+                    if (provided != null) { highClips[i] = provided.clip; highClips[i].LoadAudioData(); ProvidedHighCount++; }
+                    else if (pitchUpSemitones == 0) highClips[i] = lowClips[i];
+                    else
+                    {
+                        highClips[i] = PitchAudio.CreateVariant(lowClips[i], pitchUpSemitones);
+                        if (highClips[i] != lowClips[i]) created.Add(highClips[i]);
+                    }
                 }
-                var highs = new AudioClip[clips.Count];
-                for (int i = 0; i < clips.Count; i++)
-                {
-                    highs[i] = pitchUpSemitones == 0 ? clips[i] : PitchAudio.CreateVariant(clips[i], pitchUpSemitones);
-                    if (highs[i] != clips[i]) created.Add(highs[i]);
-                }
-                names.Add(entry.chordName);
-                patternNames.Add(pnames.ToArray());
-                low.Add(clips.ToArray());
-                high.Add(highs);
+                names.Add(pack.ChordOf(degree));
+                patternNames.Add(pnames);
+                low.Add(lowClips);
+                high.Add(highClips);
             }
         }
 

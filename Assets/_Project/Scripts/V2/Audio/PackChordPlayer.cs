@@ -62,6 +62,14 @@ namespace Dacapo.V2
             LastDegree = -1;
         }
 
+        /// <summary>음원 목록을 바꿉니다 (악기 전환). 울리던 코드는 짧게 줄입니다.</summary>
+        public void SetSource(IChordSource source)
+        {
+            Silence();
+            chords = source;
+            lastPattern = null;
+        }
+
         /// <summary>timing에 맞춰 도수의 코드를 울리고, 고른 패턴 번호를 돌려줍니다. 코드가 없으면 -1</summary>
         public int Play(int degree, bool high, ChordTiming timing)
         {

@@ -163,15 +163,18 @@ namespace Dacapo.V2.EditorTools
             var stage = AssetDatabase.LoadAssetAtPath<StarStage>(StarSolverMenu.DefaultStagePath);
             Require(stage != null, "StarStage01 없음");
             Require(stage.theme != null && stage.sound != null, "Theme 또는 Sound가 비어 있음 → Dacapo > V2 > Setup Scene 실행");
-            var s = stage.sound;
-            Require(s.chords != null && s.backingSong != null && s.backingSong.backing != null, "음원 연결");
-            Require(s.backingSong.drums != null, "드럼 음원 (F5 전환용)");
-            var source = new ChordSetSource(s.chords, 0);
+            // 4단계부터 음원은 사운드 팩에서 온다 (팩 자체의 자세한 검사는 Validate V2 Sound Packs)
+            var pack = stage.soundPack;
+            Require(pack != null, "Sound Pack이 비어 있음 → Dacapo > Audio > Migrate HomeJazz Pack 실행");
+            Require(pack.backingFull != null && pack.backingDrums != null, "백킹·드럼 음원 (F5 전환용)");
+            var instruments = pack.Instruments();
+            Require(instruments.Count >= 1, "코드 음원 없음");
+            var source = new SoundPackSource(pack, instruments[0], 0);
             string[] expected = { "Ebmaj7", "Fm7", "Gm7", "Abmaj7", "Bb7", "Cm7" };
             Require(source.DegreeCount == 6, "코드 6개, 실제 " + source.DegreeCount);
             for (int d = 1; d <= 6; d++)
                 Require(source.NameOf(d) == expected[d - 1] && source.PatternCount(d) >= 1 && source.Clip(d, 0, false) != null, d + "도 = " + source.NameOf(d));
-            Require(s.chordsGroup != null && s.backingGroup != null && s.sfxGroup != null, "믹서 그룹");
+            Require(pack.chordsGroup != null && pack.backingGroup != null && pack.sfxGroup != null, "믹서 그룹");
             Require(File.Exists(StarSceneSetup.ScenePath), "씬 없음 → Dacapo > V2 > Setup Scene 실행");
         }
     }

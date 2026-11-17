@@ -7,22 +7,30 @@ namespace Dacapo.V2
 {
     /// <summary>
     /// 프로토타입 v2 소리 담당 (docs/prototype-v2.md 6-2). 퍼즐 행동을 받아 백킹·코드·효과음으로 바꿉니다.
+    /// 음원은 사운드 팩(SoundPack)에서 가져옵니다. 팩 하나를 자식 오브젝트 하나에 올리므로 팩 전환은 통째로 바꿉니다.
     ///
     /// | 상황 | 소리 |
-    /// | 시작 | 백킹 루프 |
+    /// | 시작 | 백킹 루프 (팩의 startBar부터) |
     /// | 이동, 붙임줄, 당김음, 글리산도 | 도착 칸 코드 (글리산도 연쇄는 6단계) |
     /// | 다카포 | 출발 칸 코드 |  | 조기 복귀 | 복귀 지점 코드 |
     /// | 자동 복귀 | 밟은 칸 코드를 울린 뒤 autoReturnTiming에 복귀 지점 코드 |
     /// | ^ 이후 | 높은 버전 |  | 별·아이템 획득, 아이템 사용 | 효과음 |
     /// | 거부 | 약한 불협화음 |  | 실패 | 강한 불협화음 |
     ///
-    /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F8 칸 위 코드 이름 (설정 파일은 바뀌지 않음).
+    /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F8 칸 위 코드 이름 / F9 팩 / F10 악기 (설정 파일은 바뀌지 않음).
     /// </summary>
     public sealed class StarAudio : MonoBehaviour
     {
+        StarStage stage;
         StarMap map;
         StarSoundSettings settings;
-        ChordSetSource source;
+        readonly List<SoundPack> packs = new List<SoundPack>();
+        int packIndex;
+        List<string> instruments = new List<string>();
+        int instrumentIndex;
+
+        GameObject rig;
+        SoundPackSource source;
         PackBackingPlayer backing;
         PackChordPlayer chords;
         StarSfx sfx;
@@ -32,39 +40,90 @@ namespace Dacapo.V2
         public ChordTiming Timing { get; private set; }
         public ChordBacking Backing { get; private set; }
         public bool ShowLabels { get; private set; }
+        public bool Ready { get; private set; }
+        public SoundPack Pack { get { return packs.Count > 0 ? packs[packIndex] : null; } }
+        public string Instrument { get { return source != null ? source.Instrument : ""; } }
+        public IReadOnlyList<SoundPack> Packs { get { return packs; } }
         public PackChordPlayer Chords { get { return chords; } }
         public PackBackingPlayer BackingPlayer { get { return backing; } }
         public StarSfx Sfx { get { return sfx; } }
-        public bool Ready { get; private set; }
 
-        public bool Init(StarStage stage)
+        public bool Init(StarStage starStage)
         {
+            stage = starStage;
             map = stage.Map;
             settings = stage.sound;
             if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
             Timing = settings.timing; Backing = settings.backing; ShowLabels = settings.showLabels;
 
-            sfx = gameObject.AddComponent<StarSfx>();
-            sfx.Init(settings, settings.sfxGroup);
+            packs.Clear();
+            if (stage.soundPack != null) packs.Add(stage.soundPack);
+            foreach (var p in settings.packs) if (p != null && !packs.Contains(p)) packs.Add(p);
+            if (packs.Count == 0)
+            {
+                Debug.LogWarning("StarAudio: 사운드 팩이 없습니다. 메뉴 Dacapo > Audio > Migrate HomeJazz Pack 또는 Rebuild Sound Packs를 실행하세요.", stage);
+                return false;
+            }
+            return LoadPack(0, null);
+        }
 
-            var song = settings.backingSong;
-            if (song == null || song.backing == null) { Debug.LogWarning("StarAudio: 백킹 곡이 비어 있습니다.", settings); return false; }
-            var clock = new BarClock(song.bpm, song.beatsPerBar, song.firstBeatSeconds, song.backing.frequency);
-            backing = gameObject.AddComponent<PackBackingPlayer>();
-            if (!backing.Init(song.backing, song.drums, clock, song.loopStartBar, song.loopEndBar, settings.backingGroup)) return false;
+        // ---------------- 팩 ----------------
 
-            var started = Time.realtimeSinceStartup;
-            source = new ChordSetSource(settings.chords, stage.pitchUpSemitones);
-            if (source.DegreeCount == 0) Debug.LogWarning("StarAudio: 코드 음원이 비어 있습니다.", settings);
-            else Debug.Log("[V2 소리] 코드 " + source.DegreeCount + "개, 높은 버전 생성 " + ((Time.realtimeSinceStartup - started) * 1000f).ToString("F0") + "ms");
-            chords = gameObject.AddComponent<PackChordPlayer>();
-            chords.Init(source, backing, settings.chordsGroup, settings.fadeSeconds, settings.patternSeed);
+        bool LoadPack(int index, string instrument)
+        {
+            UnloadRig();
+            packIndex = index;
+            var pack = packs[index];
+            instruments = pack.Instruments();
+            if (instruments.Count == 0) { Debug.LogWarning("StarAudio: 팩 '" + pack.DisplayName + "'에 코드 음원이 없습니다. Rebuild Sound Packs를 실행하세요.", pack); Ready = false; Changed?.Invoke(); return false; }
+            instrumentIndex = Mathf.Max(0, instrument != null ? instruments.IndexOf(instrument) : 0);
+
+            rig = new GameObject("Pack_" + pack.DisplayName);
+            rig.transform.SetParent(transform, false);
+            sfx = rig.AddComponent<StarSfx>();
+            sfx.Init(pack, pack.sfxGroup);
+            if (pack.backingFull == null) { Debug.LogWarning("StarAudio: 팩 '" + pack.DisplayName + "'에 backing_full이 없습니다.", pack); Ready = false; Changed?.Invoke(); return false; }
+
+            var clock = new BarClock(pack.bpm, pack.beatsPerBar, pack.firstBeatSeconds, pack.backingFull.frequency);
+            backing = rig.AddComponent<PackBackingPlayer>();
+            if (!backing.Init(pack.backingFull, pack.backingDrums, clock, pack.loopStartBar, pack.loopEndBar, pack.backingGroup)) { Ready = false; return false; }
+
+            source = MakeSource(pack, instruments[instrumentIndex]);
+            chords = rig.AddComponent<PackChordPlayer>();
+            chords.Init(source, backing, pack.chordsGroup, settings.fadeSeconds, settings.patternSeed);
 
             degrees = TemporaryChordLayout.Build(map, source.DegreeCount, settings.chordSeed);
             ApplyBacking();
-            backing.Play(song.startBar);
+            backing.Play(pack.startBar);
             Ready = true;
             return true;
+        }
+
+        SoundPackSource MakeSource(SoundPack pack, string instrument)
+        {
+            var started = Time.realtimeSinceStartup;
+            var s = new SoundPackSource(pack, instrument, stage.pitchUpSemitones);
+            Debug.Log("[V2 소리] 팩 " + pack.DisplayName + ", 악기 " + instrument + ": 코드 " + s.DegreeCount + "개, 높은 버전 " +
+                (s.ProvidedHighCount > 0 ? "파일 " + s.ProvidedHighCount + "개 + " : "") + "생성 " + s.GeneratedHighCount + "개 (" +
+                ((Time.realtimeSinceStartup - started) * 1000f).ToString("F0") + "ms)");
+            return s;
+        }
+
+        void UnloadRig()
+        {
+            if (source != null) { source.Dispose(); source = null; }
+            if (rig != null) Destroy(rig);
+            rig = null; backing = null; chords = null; sfx = null;
+        }
+
+        void SwitchInstrument()
+        {
+            if (!Ready || instruments.Count <= 1) { Debug.Log("[V2 소리] 이 팩에는 악기가 " + instruments.Count + "개뿐입니다."); return; }
+            instrumentIndex = (instrumentIndex + 1) % instruments.Count;
+            var old = source;
+            source = MakeSource(Pack, instruments[instrumentIndex]);
+            chords.SetSource(source); // 백킹은 끊지 않는다
+            if (old != null) old.Dispose();
         }
 
         // ---------------- 칸 정보 ----------------
@@ -89,8 +148,8 @@ namespace Dacapo.V2
             for (int i = recordsBefore; i < records.Count; i++)
             {
                 var r = records[i];
-                ItemKind item;
-                if (StarRules.ItemOf(r.Kind, out item)) sfx.Play(SfxKind.ItemUse);
+                ItemKind used;
+                if (StarRules.ItemOf(r.Kind, out used)) sfx.Play(SfxKind.ItemUse);
                 if (r.Kind == ActionKind.RepeatStart) continue; // 제자리: 코드는 그대로 울리게 둔다
                 int last = r.Cells.Length - 1;
                 int degree = DegreeAt(map.CellOf(r.Cells[last]));
@@ -124,7 +183,7 @@ namespace Dacapo.V2
             if (backing == null) return;
             if (Backing == ChordBacking.DrumsOnly && !backing.HasDrums)
             {
-                Debug.LogWarning("StarAudio: 드럼 음원이 없어 드럼+베이스로 재생합니다.");
+                Debug.LogWarning("StarAudio: 이 팩에는 드럼 음원이 없어 드럼+베이스로 재생합니다.");
                 Backing = ChordBacking.DrumsAndBass;
             }
             backing.SetDrumsOnly(Backing == ChordBacking.DrumsOnly);
@@ -132,10 +191,13 @@ namespace Dacapo.V2
 
         public string StatusText()
         {
-            if (!Ready) return "소리 없음 (StarStage의 Sound 설정 확인)";
+            if (settings == null || packs.Count == 0) return "소리 없음 (StarStage의 Sound·Sound Pack 확인)";
+            string pack = Pack.DisplayName + (packs.Count > 1 ? " " + (packIndex + 1) + "/" + packs.Count : "");
+            string inst = Instrument + (instruments.Count > 1 ? " " + (instrumentIndex + 1) + "/" + instruments.Count : "");
             string b = Backing == ChordBacking.DrumsOnly ? "드럼만" : "드럼+베이스";
             string t = Timing == ChordTiming.Immediate ? "이동 즉시" : Timing == ChordTiming.NextBeat ? "다음 박" : "다음 마디";
-            return "백킹: " + b + " (F5)  ·  타이밍: " + t + " (F6)  ·  코드 이름 " + (ShowLabels ? "켬" : "끔") + " (F8)  ·  배치: 임시 무작위 (시드 " + settings.chordSeed + ")";
+            return "팩: " + pack + " (F9)  ·  악기: " + inst + " (F10)  ·  백킹: " + b + " (F5)  ·  타이밍: " + t + " (F6)  ·  코드 이름 " +
+                (ShowLabels ? "켬" : "끔") + " (F8)  ·  배치: 임시 무작위 (시드 " + settings.chordSeed + ")" + (Ready ? "" : "  ※ 팩 문제로 소리 없음");
         }
 
         void Announce()
@@ -147,7 +209,15 @@ namespace Dacapo.V2
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || !Ready) return;
+            if (kb == null || settings == null || packs.Count == 0) return;
+            if (kb.f9Key.wasPressedThisFrame)
+            {
+                if (packs.Count > 1) { LoadPack((packIndex + 1) % packs.Count, null); Announce(); }
+                else Debug.Log("[V2 소리] 전환할 다른 팩이 없습니다 (StarSoundSettings의 Packs).");
+                return;
+            }
+            if (!Ready) return;
+            if (kb.f10Key.wasPressedThisFrame) { SwitchInstrument(); Announce(); }
             if (kb.f5Key.wasPressedThisFrame)
             {
                 Backing = Backing == ChordBacking.DrumsAndBass ? ChordBacking.DrumsOnly : ChordBacking.DrumsAndBass;
@@ -157,9 +227,6 @@ namespace Dacapo.V2
             if (kb.f8Key.wasPressedThisFrame) { ShowLabels = !ShowLabels; Announce(); }
         }
 
-        void OnDestroy()
-        {
-            if (source != null) source.Dispose();
-        }
+        void OnDestroy() { if (source != null) source.Dispose(); }
     }
 }

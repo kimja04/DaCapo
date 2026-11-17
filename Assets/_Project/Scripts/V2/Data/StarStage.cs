@@ -46,8 +46,10 @@ namespace Dacapo.V2
         [Header("화면과 소리")]
         [Tooltip("색과 글꼴 (기존 StageTheme을 그대로 씀)")]
         public StageTheme theme;
-        [Tooltip("소리 설정")]
+        [Tooltip("재생 설정")]
         public StarSoundSettings sound;
+        [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/)")]
+        public SoundPack soundPack;
 
         StarMap map;
         string mapSource;

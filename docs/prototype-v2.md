@@ -265,6 +265,16 @@ Assets/_Project/Audio/Packs/<팩이름>/
 - 지금 쓰는 음원을 첫 번째 팩(HomeJazz)으로 옮기고 이름을 규칙에 맞게 바꾼다(`chord_Ebmaj7_a.wav` → `piano_Ebmaj7_a.wav` 등).
 - 백킹도 옮긴다: `Stage01/home_backing.wav` → `backing_full.wav`, `Stage01/home_drums.wav` → `backing_drums.wav`. 멜로디(`home_melody.wav`)는 팩에 없으므로 `Stage01`에 남긴다.
 - 옮긴 뒤 `docs/sound-design.md`의 파일 경로를 새 위치로 고친다.
+
+구현 (4단계)
+- 팩 에셋: `Assets/_Project/Audio/Packs/<팩이름>/<팩이름>.asset` (`SoundPack`). 직접 적는 값에 첫 박 위치(firstBeatSeconds), 시작 마디(startBar), 기본 악기(defaultInstrument)를 더했다.
+- 스테이지가 가리키는 팩: `StarStage.soundPack`. F9로 전환해 볼 팩 목록: `StarSoundSettings.packs` (자동 등록이 팩 폴더의 팩을 모두 넣음).
+- 메뉴
+  - `Dacapo > Audio > Rebuild Sound Packs`: 자동 등록. 팩 에셋이 없으면 만들고(직접 적는 값은 비어 있음), 자동으로 채우는 값과 가져오기 설정을 맞추고 문제를 알린다.
+  - `Dacapo > Audio > Migrate HomeJazz Pack`: 기존 음원 옮기기. AssetDatabase.MoveAsset으로 옮겨 GUID를 유지하고(옮기기 전후 GUID 비교), HomeJazz 팩의 직접 적는 값을 Stage01Song·ChordSet_Eb·ChordCellTest에서 읽어 채운다. 여러 번 실행해도 된다.
+  - `Dacapo > Validate V2 Sound Packs`: 이름 해석, 문제 찾기, HomeJazz 내용, GUID 유지, 기존 에셋 연결, 가져오기 설정 확인.
+- 가져오기 설정: Normalize 끔, Preload 켬, 코드 파일은 Decompress On Load. 백킹 파일의 Load Type은 그대로 둔다.
+- 기존 코드는 고치지 않았다. `ChordSet.cs` 주석의 옛 파일 이름 규칙(`chord_<코드>_<패턴>.wav`)도 그대로다.
 - .meta 파일과 함께 옮겨 GUID를 유지한다. 기존 에셋(Stage01Song, ChordSet_Eb)의 연결이 끊기지 않아야 한다.
 
 ### 6-2. 플레이 중 재생

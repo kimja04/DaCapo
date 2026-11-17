@@ -40,8 +40,9 @@
 - Resources/PlaceholderSong은 새 구조 완성 전까지 삭제 금지
 
 ## Stage01 음원 값
-- 파일: Assets/_Project/Audio/Stage01/home_backing.wav, home_melody.wav
+- 파일: 반주 Assets/_Project/Audio/Packs/HomeJazz/backing_full.wav, 멜로디 Assets/_Project/Audio/Stage01/home_melody.wav
   (통으로 추출, 약 261.8초 = 정확히 120마디, 두 파일 길이 동일)
+  - 반주는 2026-11-17 사운드 팩으로 옮김 (옛 경로 Stage01/home_backing.wav, GUID 유지라 Stage01Song 연결은 그대로). docs/prototype-v2.md 6-1
 - BPM: 110 / 박자: 4/4 / 1마디 = 240/110초 (약 2.18초)
 - 첫 박 위치: 0초
 - 루프 구간: 9마디 시작 ~ 71마디 시작 (62마디, 약 135.3초)
@@ -54,8 +55,9 @@
 ## 칸별 코드 테스트 (Chord Cells)
 - 목적: 칸마다 코드를 정해 두고, 이동하면 도착한 칸의 코드가 울리게 했을 때 음악적으로 괜찮은지 확인
 - 백킹: 기존 스템 재생을 그대로 사용. 멜로디 스템은 끔
-- 백킹 비교: home_backing.wav(드럼+베이스) / home_drums.wav(드럼만)를 설정으로 바꿔 가며 비교
-- 코드 파일: Assets/_Project/Audio/Chords/chord_<코드>_<패턴>.wav
+- 백킹 비교: backing_full.wav(드럼+베이스) / backing_drums.wav(드럼만)를 설정으로 바꿔 가며 비교
+- 코드 파일: Assets/_Project/Audio/Packs/HomeJazz/piano_<코드>_<패턴>.wav
+  (2026-11-17 옮김, 옛 경로 Audio/Chords/chord_<코드>_<패턴>.wav. GUID 유지라 ChordSet_Eb 연결은 그대로)
   - E♭장조 7th 코드 6개: Ebmaj7, Fm7, Gm7, Abmaj7, Bb7, Cm7 / 패턴 a
   - 110BPM, 1마디 리듬 + 1박 울림 = 5박(약 2.73초), 첫 박 0초
 - 재생: 새 코드가 들어오면 이전 코드는 짧은 페이드로 정리하고 울림은 살짝 겹치게
@@ -73,7 +75,7 @@
 - 설계 배치: StageData의 Chord Layout에 맵과 같은 크기의 문자 격자로 적음 (기호 1~6, 그 외 글자는 코드 없음)
   - 비어 있거나 크기가 맵과 다르면 무작위 배치로 대신함
 - 무작위 배치: Random Seed로 고정. 되돌리기·처음부터를 해도 바뀌지 않음
-- 드럼만 백킹: StemSong의 Drums 칸 (home_drums.wav, home_backing.wav와 길이·시작점 동일).
+- 드럼만 백킹: StemSong의 Drums 칸 (Packs/HomeJazz/backing_drums.wav, backing_full.wav와 길이·시작점 동일).
   테스트 모드에서만 세 번째 스템으로 함께 재생하고 볼륨으로 전환
 - 멜로디: 테스트 모드에서는 볼륨만 0. 재생 위치와 열림 계산은 그대로
 - 이전 코드 정리: 새 코드가 시작하는 시각부터 Fade Seconds 동안 줄임 (그 시간만큼 겹침)

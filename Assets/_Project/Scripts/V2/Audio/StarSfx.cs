@@ -18,7 +18,7 @@ namespace Dacapo.V2
 
         public int[] Counts { get; } = new int[5];
 
-        public void Init(StarSoundSettings s, AudioMixerGroup group)
+        public void Init(SoundPack s, AudioMixerGroup group)
         {
             clips[(int)SfxKind.Star] = s.sfxStar;
             clips[(int)SfxKind.Item] = s.sfxItem;
