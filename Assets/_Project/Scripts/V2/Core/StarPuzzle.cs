@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Dacapo.V2
+{
+    /// <summary>진행 상황. Blocked = 더 진행할 수 없지만 완주할 수 있음(완주하기 강조), Failed = 더 진행할 수 없고 별이 모자람</summary>
+    public enum PlayStatus { Playing, Blocked, Failed, Finished }
+
+    /// <summary>행동이 거부된 이유</summary>
+    public enum RejectReason { Finished, NoBudget, Blocked, NoItem, NoTarget, InExcursion, NotInExcursion, CannotFinish }
+
+    /// <summary>
+    /// 경로 기록 한 줄 (docs/prototype-v2.md 6-3). 행동 1번마다 1개, 자동 복귀는 따로 1개.
+    /// 코드 도수와 패턴은 6단계에서 소리 쪽이 같은 순서로 따로 기록합니다.
+    /// </summary>
+    public sealed class ActionRecord
+    {
+        public ActionKind Kind;
+        public int From;          // 행동 전 칸
+        public int[] Cells;       // 들어간 칸 순서 (글리산도는 지나간 칸 전부, 마지막이 멈춘 칸)
+        public int HighFrom;      // Cells 중 이 위치부터 높은 버전으로 울림 (Cells.Length면 전부 낮음)
+        public bool Auto;         // 자동 복귀
+        public int Cell { get { return Cells[Cells.Length - 1]; } }
+        public bool IsHigh(int index) { return index >= HighFrom; }
+    }
+
+    /// <summary>
+    /// 플레이 중인 퍼즐 하나 (규칙은 StarRules). 되돌리기 기록, 경로 기록, 이벤트를 담당합니다.
+    /// 되돌리기 1번 = 행동 1번 (자동 복귀는 그 복귀를 일으킨 행동과 묶음, 완주하기도 1번).
+    /// </summary>
+    public sealed class StarPuzzle
+    {
+        struct Entry { public StarState State; public int Records; }
+
+        readonly StarMap map;
+        StarState state;
+        readonly Stack<Entry> history = new Stack<Entry>();
+        readonly List<ActionRecord> records = new List<ActionRecord>();
+        readonly StepInfo step = new StepInfo();
+        readonly int[] buffer = new int[StarRules.MaxTargets];
+        readonly List<int> pathBuffer = new List<int>();
+
+        /// <summary>상태가 바뀔 때마다 (행동, 되돌리기, 처음부터, 완주하기)</summary>
+        public event Action Changed;
+        /// <summary>행동이 거부됐을 때</summary>
+        public event Action<RejectReason> Rejected;
+
+        public StarPuzzle(StarStage stage) : this(stage.Map) { }
+
+        public StarPuzzle(StarMap map)
+        {
+            this.map = map;
+            state = StarRules.Initial(map);
+        }
+
+        // ---------------- 조회 ----------------
+
+        public StarMap Map { get { return map; } }
+        /// <summary>현재 상태의 복사본</summary>
+        public StarState State { get { return state; } }
+        /// <summary>마지막으로 성공한 행동에서 일어난 일 (되돌리기·처음부터 뒤에는 비어 있음)</summary>
+        public StepInfo LastStep { get { return step; } }
+        public IReadOnlyList<ActionRecord> Records { get { return records; } }
+
+        public Vector2Int Current { get { return map.CellOf(state.Pos); } }
+        public int Stars { get { return StarRules.Stars(map, state); } }
+        public int StarsTotal { get { return map.StarsTotal; } }
+        public int BudgetUsed { get { return state.Used; } }
+        public int BudgetLeft { get { return Mathf.Max(0, map.Budget - state.Used); } }
+        public int Count(ItemKind item) { return state.Count(item); }
+        public bool PitchUp { get { return state.PitchUp; } }
+        public bool InExcursion { get { return state.InExcursion; } }
+        public int ExcursionLeft { get { return state.InExcursion ? state.ExcursionLeft : 0; } }
+        public Vector2Int? ReturnPoint { get { return state.InExcursion ? map.CellOf(state.ReturnPos) : (Vector2Int?)null; } }
+        public bool IsFinished { get { return state.Finished; } }
+        public bool CanFinish { get { return StarRules.CanFinish(map, state); } }
+        public bool CanUndo { get { return history.Count > 0; } }
+        /// <summary>결과 별점 (얻은 별 기준, StarStage.starRatingThresholds)</summary>
+        public int Rating { get { return map.RatingFor(Stars); } }
+
+        public bool IsVisited(Vector2Int c) { return map.InBounds(c.x, c.y) && state.Visited.Get(map.Index(c)); }
+        /// <summary>그 칸의 별·아이템·^를 이미 얻었는지 (해당 칸이 아니면 false)</summary>
+        public bool IsPicked(Vector2Int c)
+        {
+            if (!map.InBounds(c.x, c.y)) return false;
+            int p = map.PickupOf(map.Index(c));
+            return p >= 0 && (state.Picked & (1UL << p)) != 0;
+        }
+
+        public PlayStatus Status
+        {
+            get
+            {
+                if (state.Finished) return PlayStatus.Finished;
+                if (StarRules.HasAnyAction(map, state)) return PlayStatus.Playing;
+                return CanFinish ? PlayStatus.Blocked : PlayStatus.Failed;
+            }
+        }
+
+        /// <summary>아이템을 지금 쓸 수 있는지 (대상이 1곳 이상). 나들이 중 도돌이표는 복귀 가능 여부</summary>
+        public bool CanUse(ItemKind item)
+        {
+            if (item == ItemKind.Repeat && state.InExcursion) return StarRules.Any(map, state, ActionKind.RepeatReturn);
+            return StarRules.Any(map, state, StarRules.ActionOf(item));
+        }
+
+        /// <summary>조준 모드에서 강조할 도착 칸</summary>
+        public void GetTargets(ItemKind item, List<Vector2Int> result)
+        {
+            result.Clear();
+            var kind = item == ItemKind.Repeat && state.InExcursion ? ActionKind.RepeatReturn : StarRules.ActionOf(item);
+            int n = StarRules.Targets(map, state, kind, buffer);
+            for (int i = 0; i < n; i++) result.Add(map.CellOf(buffer[i]));
+        }
+
+        /// <summary>글리산도로 target까지 갈 때 지나가는 칸 (target 포함)</summary>
+        public void GetGlidePath(Vector2Int target, List<Vector2Int> result)
+        {
+            result.Clear();
+            if (!map.InBounds(target.x, target.y)) return;
+            StarRules.GlidePath(map, state.Pos, map.Index(target), pathBuffer);
+            foreach (var i in pathBuffer) result.Add(map.CellOf(i));
+        }
+
+        /// <summary>방향에 해당하는 대상 칸 (붙임줄·글리산도). 없으면 null</summary>
+        public Vector2Int? TargetInDirection(ItemKind item, Direction direction)
+        {
+            var d = PuzzleState.ToVector(direction);
+            var cur = Current;
+            var targets = new List<Vector2Int>();
+            GetTargets(item, targets);
+            foreach (var t in targets)
+            {
+                var delta = t - cur;
+                if (item == ItemKind.Tie && delta == d * 2) return t;
+                if (item == ItemKind.Glissando && (delta.x == 0 ? 0 : Math.Sign(delta.x)) == d.x && (delta.y == 0 ? 0 : Math.Sign(delta.y)) == d.y) return t;
+            }
+            return null;
+        }
+
+        /// <summary>당김음: 2칸 갈 방향과 옆으로 1칸 갈 방향 (서로 직각이어야 함)</summary>
+        public static Vector2Int? KnightOffset(Direction two, Direction one)
+        {
+            var a = PuzzleState.ToVector(two); var b = PuzzleState.ToVector(one);
+            if (a.x * b.x + a.y * b.y != 0) return null;
+            return a * 2 + b;
+        }
+
+        // ---------------- 행동 ----------------
+
+        public bool TryMove(Direction direction)
+        {
+            var target = Current + PuzzleState.ToVector(direction);
+            return TryAct(ActionKind.Move, target);
+        }
+
+        /// <summary>도착 칸을 고르는 아이템 (붙임줄, 당김음, 글리산도)</summary>
+        public bool TryUse(ItemKind item, Vector2Int target)
+        {
+            if (item == ItemKind.DaCapo || item == ItemKind.Repeat) return TryUse(item);
+            return TryAct(StarRules.ActionOf(item), target);
+        }
+
+        /// <summary>방향이 필요 없는 아이템 (다카포, 도돌이표). 나들이 중 도돌이표는 조기 복귀</summary>
+        public bool TryUse(ItemKind item)
+        {
+            if (item == ItemKind.Repeat && state.InExcursion) return TryReturn();
+            if (item == ItemKind.DaCapo) return TryAct(ActionKind.DaCapo, map.CellOf(map.StartIndex));
+            if (item == ItemKind.Repeat) return TryAct(ActionKind.RepeatStart, Current);
+            Reject(RejectReason.NoTarget);
+            return false;
+        }
+
+        /// <summary>도돌이표 조기 복귀 (예산 0)</summary>
+        public bool TryReturn()
+        {
+            if (!state.InExcursion) { Reject(state.Finished ? RejectReason.Finished : RejectReason.NotInExcursion); return false; }
+            return TryAct(ActionKind.RepeatReturn, map.CellOf(state.ReturnPos));
+        }
+
+        bool TryAct(ActionKind kind, Vector2Int target)
+        {
+            var before = state;
+            bool ok = map.InBounds(target.x, target.y) &&
+                StarRules.TryApply(map, ref state, new StarAction(kind, map.Index(target)), step);
+            if (!ok) { state = before; Reject(ReasonFor(kind)); return false; }
+
+            history.Push(new Entry { State = before, Records = records.Count });
+            AddRecords(kind, before);
+            Changed?.Invoke();
+            return true;
+        }
+
+        void AddRecords(ActionKind kind, StarState before)
+        {
+            int main = step.EnteredBeforeReturn;
+            var cells = new int[main];
+            for (int i = 0; i < main; i++) cells[i] = step.Entered[i];
+            int highFrom = before.PitchUp ? 0 : step.PitchIndex >= 0 && step.PitchIndex < main ? step.PitchIndex : main;
+            records.Add(new ActionRecord { Kind = kind, From = before.Pos, Cells = cells, HighFrom = highFrom });
+            if (step.AutoReturned)
+                records.Add(new ActionRecord
+                {
+                    Kind = ActionKind.RepeatReturn, From = cells.Length > 0 ? cells[cells.Length - 1] : before.Pos,
+                    Cells = new[] { state.ReturnPos }, HighFrom = state.PitchUp ? 0 : 1, Auto = true,
+                });
+        }
+
+        RejectReason ReasonFor(ActionKind kind)
+        {
+            if (state.Finished) return RejectReason.Finished;
+            if (kind == ActionKind.RepeatReturn) return RejectReason.NotInExcursion;
+            ItemKind item;
+            bool needsItem = StarRules.ItemOf(kind, out item);
+            if (needsItem && state.Count(item) <= 0) return RejectReason.NoItem;
+            if (kind == ActionKind.RepeatStart && state.InExcursion) return RejectReason.InExcursion;
+            if (!StarRules.HasBudget(map, state)) return RejectReason.NoBudget;
+            return needsItem ? RejectReason.NoTarget : RejectReason.Blocked;
+        }
+
+        void Reject(RejectReason reason) { Rejected?.Invoke(reason); }
+
+        /// <summary>완주하기. 별이 minStarsToFinish 이상일 때만</summary>
+        public bool Finish()
+        {
+            if (!CanFinish) { Reject(state.Finished ? RejectReason.Finished : RejectReason.CannotFinish); return false; }
+            history.Push(new Entry { State = state, Records = records.Count });
+            state.Finished = true;
+            step.Clear();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>마지막 행동 하나를 취소합니다 (완주하기 포함).</summary>
+        public bool Undo()
+        {
+            if (history.Count == 0) return false;
+            var e = history.Pop();
+            state = e.State;
+            records.RemoveRange(e.Records, records.Count - e.Records);
+            step.Clear();
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>처음부터</summary>
+        public void Reset()
+        {
+            state = StarRules.Initial(map);
+            history.Clear();
+            records.Clear();
+            step.Clear();
+            Changed?.Invoke();
+        }
+    }
+}

@@ -1,0 +1,87 @@
+using UnityEngine;
+
+namespace Dacapo.V2
+{
+    /// <summary>
+    /// 프로토타입 v2 스테이지 (docs/prototype-v2.md). 기존 StageData와 별개의 에셋입니다.
+    /// 맵 기호: # 벽(허공 포함)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
+    /// 조정할 값은 모두 여기에 있습니다. 규칙 코드는 이 값을 StarMap으로 한 번 해석해 씁니다.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Dacapo/V2/Star Stage", fileName = "StarStage")]
+    public class StarStage : ScriptableObject
+    {
+        [Header("표시")]
+        public string stageLabel = "PROTOTYPE V2";
+        public string title = "경로가 곧 음악";
+
+        [Header("맵: # 벽  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
+        [TextArea(7, 14)]
+        public string layout =
+            ".............\n" +
+            ".............\n" +
+            ".............\n" +
+            "......S......\n" +
+            ".............\n" +
+            ".............\n" +
+            ".............";
+
+        [Header("예산과 완주")]
+        [Tooltip("최대 이동 횟수. 상한이며 다 쓸 필요는 없습니다.")]
+        [Min(1)] public int budget = 40;
+        [Tooltip("이 개수 이상 별을 얻으면 완주하기 버튼이 나타납니다.")]
+        [Min(1)] public int minStarsToFinish = 2;
+        [Tooltip("결과 별점 기준. 얻은 별이 n번째 값 이상이면 ★ n개. 기본: 2개 ★, 3개 ★★, 4개 ★★★")]
+        public int[] starRatingThresholds = { 2, 3, 4 };
+
+        [Header("도돌이표")]
+        [Tooltip("나들이 동안 할 수 있는 최대 행동 수")]
+        [Min(1)] public int repeatMaxMoves = 8;
+        [Tooltip("켜면 복귀할 때 나들이 중 밟은 칸을 다시 밟을 수 있게 됩니다.")]
+        public bool repeatClearsExcursion = false;
+
+        [Header("음높이 (^)")]
+        [Tooltip("^를 밟은 뒤로 코드를 이만큼 높게 울립니다 (반음). 기본 12 = 한 옥타브")]
+        public int pitchUpSemitones = 12;
+
+        StarMap map;
+        string mapSource;
+        int mapBudget, mapMinStars, mapRepeatMax;
+        bool mapClears;
+        string mapThresholds;
+
+        /// <summary>현재 값으로 해석한 맵. 값이 바뀌면 다시 해석합니다.</summary>
+        public StarMap Map
+        {
+            get
+            {
+                string thresholds = starRatingThresholds == null ? "" : string.Join(",", starRatingThresholds);
+                if (map == null || mapSource != layout || mapBudget != budget || mapMinStars != minStarsToFinish ||
+                    mapRepeatMax != repeatMaxMoves || mapClears != repeatClearsExcursion || mapThresholds != thresholds)
+                {
+                    map = StarMap.Parse(layout, new StarSettings
+                    {
+                        budget = budget,
+                        minStarsToFinish = minStarsToFinish,
+                        repeatMaxMoves = repeatMaxMoves,
+                        repeatClearsExcursion = repeatClearsExcursion,
+                        starRatingThresholds = starRatingThresholds,
+                    });
+                    mapSource = layout; mapBudget = budget; mapMinStars = minStarsToFinish;
+                    mapRepeatMax = repeatMaxMoves; mapClears = repeatClearsExcursion; mapThresholds = thresholds;
+                }
+                return map;
+            }
+        }
+
+#if UNITY_EDITOR
+        void OnValidate()
+        {
+            map = null;
+            var m = Map;
+            foreach (var problem in m.Problems) Debug.LogWarning($"[{name}] {problem}", this);
+            if (m.StarsTotal < minStarsToFinish)
+                Debug.LogWarning($"[{name}] 별({m.StarsTotal}개)이 minStarsToFinish({minStarsToFinish})보다 적습니다.", this);
+        }
+#endif
+    }
+}
