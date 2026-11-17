@@ -27,7 +27,7 @@ namespace Dacapo.V2
 
     /// <summary>
     /// 플레이 중인 퍼즐 하나 (규칙은 StarRules). 되돌리기 기록, 경로 기록, 이벤트를 담당합니다.
-    /// 되돌리기 1번 = 행동 1번 (자동 복귀는 그 복귀를 일으킨 행동과 묶음, 완주하기도 1번).
+    /// 되돌리기 1번 = 행동 1번 (자동 복귀·완주는 그 행동과 묶고, 수동 완주는 따로 1번).
     /// </summary>
     public sealed class StarPuzzle
     {
@@ -188,6 +188,11 @@ namespace Dacapo.V2
 
             history.Push(new Entry { State = before, Records = records.Count });
             AddRecords(kind, before);
+            // 마지막 별의 획득·음악 기록과 자동 완주를 같은 행동으로 보존한다.
+            int autoFinishAt = map.Settings.autoFinishAtStars;
+            if (autoFinishAt > 0 && (step.Gained & map.StarMask) != 0 &&
+                Stars >= Mathf.Max(autoFinishAt, map.Settings.minStarsToFinish))
+                state.Finished = true;
             Changed?.Invoke();
             return true;
         }

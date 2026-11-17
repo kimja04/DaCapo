@@ -30,6 +30,8 @@ namespace Dacapo.V2
         [Min(1)] public int budget = 40;
         [Tooltip("이 개수 이상 별을 얻으면 완주하기 버튼이 나타납니다.")]
         [Min(1)] public int minStarsToFinish = 2;
+        [Tooltip("이 개수의 별을 모으면 자동 완주합니다. 0이면 수동 완주만 가능합니다.")]
+        [Min(0)] public int autoFinishAtStars;
         [Tooltip("결과 별점 기준. 얻은 별이 n번째 값 이상이면 ★ n개. 기본: 2개 ★, 3개 ★★, 4개 ★★★")]
         public int[] starRatingThresholds = { 2, 3, 4 };
 
@@ -62,7 +64,7 @@ namespace Dacapo.V2
 
         StarMap map;
         string mapSource;
-        int mapBudget, mapMinStars, mapRepeatMax;
+        int mapBudget, mapMinStars, mapAutoFinishAtStars, mapRepeatMax;
         bool mapClears;
         string mapThresholds;
 
@@ -73,17 +75,20 @@ namespace Dacapo.V2
             {
                 string thresholds = starRatingThresholds == null ? "" : string.Join(",", starRatingThresholds);
                 if (map == null || mapSource != layout || mapBudget != budget || mapMinStars != minStarsToFinish ||
-                    mapRepeatMax != repeatMaxMoves || mapClears != repeatClearsExcursion || mapThresholds != thresholds)
+                    mapAutoFinishAtStars != autoFinishAtStars || mapRepeatMax != repeatMaxMoves ||
+                    mapClears != repeatClearsExcursion || mapThresholds != thresholds)
                 {
                     map = StarMap.Parse(layout, new StarSettings
                     {
                         budget = budget,
                         minStarsToFinish = minStarsToFinish,
+                        autoFinishAtStars = autoFinishAtStars,
                         repeatMaxMoves = repeatMaxMoves,
                         repeatClearsExcursion = repeatClearsExcursion,
                         starRatingThresholds = starRatingThresholds,
                     });
                     mapSource = layout; mapBudget = budget; mapMinStars = minStarsToFinish;
+                    mapAutoFinishAtStars = autoFinishAtStars;
                     mapRepeatMax = repeatMaxMoves; mapClears = repeatClearsExcursion; mapThresholds = thresholds;
                 }
                 return map;

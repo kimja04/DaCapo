@@ -29,6 +29,7 @@ MonoBehaviour:
     *#N..###.~.#*'
   budget: 36
   minStarsToFinish: 2
+  autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000i
   repeatMaxMoves: 8
   repeatClearsExcursion: 0

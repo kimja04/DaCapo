@@ -23,6 +23,7 @@ namespace Dacapo.V2.EditorTools
             Check("맵 해석: 기호, 줍기 번호, 크기 제한, 중앙 출발 경고", Parse);
             Check("이동: 벽·맵 밖·지나온 칸·출발 칸 재방문 금지, 예산 상한", MoveAndBudget);
             Check("별: 완주하기 조건, 별점 기준, 완주 되돌리기(R7)", StarsAndFinish);
+            Check("StarStage01: 네 번째 별로 즉시 완주하고 마지막 획득을 한 번에 되돌림", StageAutoFinish);
             Check("아이템 획득과 되돌리기", ItemPickup);
             Check("다카포: 출발 복귀, 길 해제, 별·아이템 유지, 다시 생기지 않음, 쓸모없을 때·예산 0 금지(R3)", DaCapo);
             Check("붙임줄: 벽·지나온 칸만 건너뜀, 맵 밖 금지(R5)", Tie);
@@ -146,6 +147,37 @@ namespace Dacapo.V2.EditorTools
             r.Refuse(L, RejectReason.Finished);
             Require(r.P.Undo() && !r.P.IsFinished && r.P.Stars == 4 && r.P.Records.Count == 4, "완주 되돌리기(R7)");
             Require(r.P.Undo() && r.P.Stars == 3 && r.P.Current == V(3, 0), "한 칸 되돌리기");
+        }
+
+        static void StageAutoFinish()
+        {
+            var stage = AssetDatabase.LoadAssetAtPath<StarStage>(StarSolverMenu.DefaultStagePath);
+            Require(stage != null && stage.Map.Settings.autoFinishAtStars == 4, "자동 완주 설정");
+            var r = new Run1(stage.Map);
+            r.Go(L, L, U, U, U, L, L);
+            Require(r.P.TryUse(ItemKind.Tie, V(0, 0)), "첫 별 착지");
+            r.Go(D, D, R, D, D, L, D, D);
+            Require(r.P.Stars == 2 && r.P.CanFinish && !r.P.IsFinished, "별 2개에서 수동 완주 가능");
+            Require(r.P.TryUse(ItemKind.DaCapo), "첫 다카포");
+            r.Go(R, R, U, U, U, R, R, D, D, R, R);
+            Require(r.P.TryUse(ItemKind.Repeat), "도돌이표 시작");
+            r.Go(U, U);
+            Require(r.P.Stars == 3 && r.P.CanFinish && !r.P.IsFinished, "별 3개에서 수동 완주 가능");
+            r.Go(D);
+            Require(r.P.TryUse(ItemKind.DaCapo), "두 번째 다카포");
+            r.Go(R, R);
+            Require(r.P.TryUse(ItemKind.Glissando, V(8, 6)), "글리산도 착지");
+            r.Go(R, R);
+
+            int changes = 0;
+            r.P.Changed += () => changes++;
+            Require(r.P.TryUse(ItemKind.Tie, V(12, 6)), "마지막 별 착지");
+            Require(changes == 1 && r.P.Status == PlayStatus.Finished && r.P.Stars == 4 &&
+                r.P.Rating == 3 && r.P.BudgetLeft == 0, "마지막 이동의 완료 상태");
+            Require(r.P.LastStep.Gained != 0 && r.P.Records[r.P.Records.Count - 1].Kind == ActionKind.Tie,
+                "마지막 별 획득과 음악 경로 기록 유지");
+            Require(r.P.Undo() && !r.P.IsFinished && r.P.Current == V(10, 6) && r.P.Stars == 3 &&
+                r.P.Count(ItemKind.Tie) == 1 && r.P.BudgetLeft == 1, "마지막 획득과 자동 완주를 함께 취소");
         }
 
         static void ItemPickup()

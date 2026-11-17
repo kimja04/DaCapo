@@ -14,6 +14,7 @@ namespace Dacapo.V2
     {
         public int budget;
         public int minStarsToFinish;
+        public int autoFinishAtStars;
         public int repeatMaxMoves;
         public bool repeatClearsExcursion;
         public int[] starRatingThresholds;
