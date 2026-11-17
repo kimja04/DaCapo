@@ -8,7 +8,7 @@ namespace Dacapo.V2.EditorTools
 {
     /// <summary>
     /// Dacapo > Validate V2 Screen: 3단계(화면과 조작, 재생기)의 계산을 확인합니다.
-    /// 박·마디 경계, 패턴 고르기, 조준 모드, 임시 코드 배치, 임시 아이콘, 씬·설정 연결.
+    /// 박·마디 경계, 패턴 고르기, 조준 모드, 임시 아이콘, 씬·설정 연결. (코드 배치는 Validate V2 Chord Placement)
     /// 결과는 Console과 Library/DaCapoV2ScreenChecks.json에 남습니다.
     /// </summary>
     public static class StarScreenChecks
@@ -25,7 +25,6 @@ namespace Dacapo.V2.EditorTools
             Check("조준: 붙임줄·글리산도 방향, 글리산도 경로 강조, 클릭, 취소", AimTieGlide);
             Check("조준: 당김음 방향키 두 번(R9), 직각이 아니면 다시 정함", AimKnight);
             Check("조준: 대상 없으면 들어가지 않음, 다카포·도돌이표는 조준 없음", AimNoTarget);
-            Check("임시 코드 배치: 출발 1도, 벽 없음, 같은 시드 같은 배치", Layout);
             Check("임시 아이콘: 별·아이템 5종·^ 모두 글자 있음", Visuals);
             Check("설정 연결: StarStage01 Theme·Sound, 코드 6개 도수 대응, 백킹·드럼, 씬", Setup);
 
@@ -128,21 +127,6 @@ namespace Dacapo.V2.EditorTools
             var p2 = new StarPuzzle(Map("S...>", 20));
             for (int i = 0; i < 4; i++) p2.TryMove(Direction.Right);
             Require(p2.Count(ItemKind.Glissando) == 1 && !aim.Begin(p2, ItemKind.Glissando), "아이템이 있어도 대상이 없으면 들어가지 않음");
-        }
-
-        static void Layout()
-        {
-            var m = Map("#.S.#|.....", 20);
-            var a = TemporaryChordLayout.Build(m, 6, 7);
-            var b = TemporaryChordLayout.Build(m, 6, 7);
-            Require(a[2, 0] == 1, "출발 칸 1도");
-            Require(a[0, 0] == 0 && a[4, 0] == 0, "벽은 코드 없음");
-            for (int y = 0; y < m.Height; y++)
-                for (int x = 0; x < m.Width; x++)
-                {
-                    Require(a[x, y] == b[x, y], "같은 시드 같은 배치");
-                    if (m.KindAt(x, y) != CellKind.Wall) Require(a[x, y] >= 1 && a[x, y] <= 6, "도수 범위");
-                }
         }
 
         static void Visuals()

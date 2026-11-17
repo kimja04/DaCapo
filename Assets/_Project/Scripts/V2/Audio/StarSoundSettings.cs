@@ -30,8 +30,5 @@ namespace Dacapo.V2
         [Header("화면")]
         [Tooltip("칸 위에 코드 이름 표시 (플레이 중 F8)")]
         public bool showLabels = true;
-
-        [Header("임시 코드 배치 (5단계 규칙 기반 배치 전까지)")]
-        public int chordSeed = 1;
     }
 }

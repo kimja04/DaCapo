@@ -17,7 +17,8 @@ namespace Dacapo.V2
     /// | ^ 이후 | 높은 버전 |  | 별·아이템 획득, 아이템 사용 | 효과음 |
     /// | 거부 | 약한 불협화음 |  | 실패 | 강한 불협화음 |
     ///
-    /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F8 칸 위 코드 이름 / F9 팩 / F10 악기 (설정 파일은 바뀌지 않음).
+    /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F7 배치(규칙·직접) / F8 칸 위 코드 이름 / F9 팩 / F10 악기 / F11 시드 다시 뽑기
+    /// (설정 파일은 바뀌지 않음). F12만 지금 시드를 스테이지 에셋에 저장합니다.
     /// </summary>
     public sealed class StarAudio : MonoBehaviour
     {
@@ -34,7 +35,7 @@ namespace Dacapo.V2
         PackBackingPlayer backing;
         PackChordPlayer chords;
         StarSfx sfx;
-        int[,] degrees;
+        ChordBoard board;
 
         public event Action Changed;
         public ChordTiming Timing { get; private set; }
@@ -47,6 +48,7 @@ namespace Dacapo.V2
         public PackChordPlayer Chords { get { return chords; } }
         public PackBackingPlayer BackingPlayer { get { return backing; } }
         public StarSfx Sfx { get { return sfx; } }
+        public ChordBoard Board { get { return board; } }
 
         public bool Init(StarStage starStage)
         {
@@ -55,6 +57,7 @@ namespace Dacapo.V2
             settings = stage.sound;
             if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
             Timing = settings.timing; Backing = settings.backing; ShowLabels = settings.showLabels;
+            board = new ChordBoard(stage);
 
             packs.Clear();
             if (stage.soundPack != null) packs.Add(stage.soundPack);
@@ -92,7 +95,7 @@ namespace Dacapo.V2
             chords = rig.AddComponent<PackChordPlayer>();
             chords.Init(source, backing, pack.chordsGroup, settings.fadeSeconds, settings.patternSeed);
 
-            degrees = TemporaryChordLayout.Build(map, source.DegreeCount, settings.chordSeed);
+            board.Rebuild(source.DegreeCount);
             ApplyBacking();
             backing.Play(pack.startBar);
             Ready = true;
@@ -129,11 +132,7 @@ namespace Dacapo.V2
         // ---------------- 칸 정보 ----------------
 
         /// <summary>칸의 코드 도수. 없으면 0</summary>
-        public int DegreeAt(Vector2Int c)
-        {
-            if (degrees == null || c.x < 0 || c.y < 0 || c.x >= degrees.GetLength(0) || c.y >= degrees.GetLength(1)) return 0;
-            return degrees[c.x, c.y];
-        }
+        public int DegreeAt(Vector2Int c) { return board != null ? board.DegreeAt(c) : 0; }
 
         public string NameAt(Vector2Int c) { return source != null ? source.NameOf(DegreeAt(c)) : ""; }
 
@@ -197,7 +196,7 @@ namespace Dacapo.V2
             string b = Backing == ChordBacking.DrumsOnly ? "드럼만" : "드럼+베이스";
             string t = Timing == ChordTiming.Immediate ? "이동 즉시" : Timing == ChordTiming.NextBeat ? "다음 박" : "다음 마디";
             return "팩: " + pack + " (F9)  ·  악기: " + inst + " (F10)  ·  백킹: " + b + " (F5)  ·  타이밍: " + t + " (F6)  ·  코드 이름 " +
-                (ShowLabels ? "켬" : "끔") + " (F8)  ·  배치: 임시 무작위 (시드 " + settings.chordSeed + ")" + (Ready ? "" : "  ※ 팩 문제로 소리 없음");
+                (ShowLabels ? "켬" : "끔") + " (F8)  ·  " + board.StatusText() + (Ready ? "" : "  ※ 팩 문제로 소리 없음");
         }
 
         void Announce()
@@ -225,6 +224,15 @@ namespace Dacapo.V2
             }
             if (kb.f6Key.wasPressedThisFrame) { Timing = (ChordTiming)(((int)Timing + 1) % 3); Announce(); }
             if (kb.f8Key.wasPressedThisFrame) { ShowLabels = !ShowLabels; Announce(); }
+            if (kb.f7Key.wasPressedThisFrame) { chords.Silence(); board.ToggleMode(); Announce(); }
+            if (kb.f11Key.wasPressedThisFrame) { chords.Silence(); board.Reseed(); Announce(); }
+            if (kb.f12Key.wasPressedThisFrame)
+            {
+                string message;
+                if (board.SaveSeed(out message)) Debug.Log("[V2 배치] " + message);
+                else Debug.LogWarning("[V2 배치] " + message);
+                Changed?.Invoke();
+            }
         }
 
         void OnDestroy() { if (source != null) source.Dispose(); }

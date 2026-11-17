@@ -87,25 +87,4 @@ namespace Dacapo.V2
             created.Clear();
         }
     }
-
-    /// <summary>
-    /// 임시 코드 배치 (5단계의 규칙 기반 배치 전까지): 출발 칸은 1도, 벽은 코드 없음(0), 나머지는 시드로 고정한 무작위.
-    /// 결과는 [x, y] = 도수.
-    /// </summary>
-    public static class TemporaryChordLayout
-    {
-        public static int[,] Build(StarMap map, int degreeCount, int seed)
-        {
-            var cells = new int[Math.Max(1, map.Width), Math.Max(1, map.Height)];
-            if (degreeCount <= 0) return cells;
-            var random = new System.Random(seed);
-            for (int y = 0; y < map.Height; y++)
-                for (int x = 0; x < map.Width; x++)
-                {
-                    var kind = map.KindAt(x, y);
-                    cells[x, y] = kind == CellKind.Wall ? 0 : kind == CellKind.Start ? 1 : random.Next(degreeCount) + 1;
-                }
-            return cells;
-        }
-    }
 }

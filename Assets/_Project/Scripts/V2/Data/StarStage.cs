@@ -51,6 +51,15 @@ namespace Dacapo.V2
         [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/)")]
         public SoundPack soundPack;
 
+        [Header("코드 배치 (docs/prototype-v2.md 5장)")]
+        [Tooltip("규칙 기반 배치의 값 (친화도 표 등). 비우면 문서의 기본값")]
+        public ChordPlacementRules chordRules;
+        [Tooltip("규칙 배치의 시드. 같은 시드는 항상 같은 배치. 플레이 중 F11로 다시 뽑고 F12로 여기에 저장")]
+        public int chordSeed = 1;
+        [Tooltip("직접 적은 배치. 맵과 같은 크기로 칸마다 도수(1~9)를 적습니다 (벽 자리는 아무 글자). 있으면 규칙 배치보다 우선합니다 (F7로 전환).")]
+        [TextArea(7, 14)]
+        public string chordLayout = "";
+
         StarMap map;
         string mapSource;
         int mapBudget, mapMinStars, mapRepeatMax;
@@ -89,6 +98,14 @@ namespace Dacapo.V2
             foreach (var problem in m.Problems) Debug.LogWarning($"[{name}] {problem}", this);
             if (m.StarsTotal < minStarsToFinish)
                 Debug.LogWarning($"[{name}] 별({m.StarsTotal}개)이 minStarsToFinish({minStarsToFinish})보다 적습니다.", this);
+            if (!string.IsNullOrWhiteSpace(chordLayout))
+            {
+                int[,] d; string problem, note;
+                int degrees = soundPack != null && soundPack.DegreeCount > 0 ? soundPack.DegreeCount : 9;
+                if (!ChordPlacement.TryDesigned(m, chordLayout, degrees, out d, out problem, out note))
+                    Debug.LogWarning($"[{name}] 코드 직접 배치: {problem}", this);
+                else if (note != null) Debug.LogWarning($"[{name}] 코드 직접 배치: {note}", this);
+            }
         }
 #endif
     }
