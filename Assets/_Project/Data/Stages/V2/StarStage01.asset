@@ -13,14 +13,25 @@ MonoBehaviour:
   m_Name: StarStage01
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: PROTOTYPE V2
-  title: "경로가 곧 음악"
-  layout: "*#.~>###...#*\n.#.#.###@#.#.\n...#.###.#...\n#D##..S..###D\n..^#.###.#...\n.#.#.###.#.##\n*#N..###.~.#*"
+  title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
+  layout: '*#.~>###...#*
+
+    .#.#.###@#.#.
+
+    ...#.###.#...
+
+    #D##..S..###D
+
+    ..^#.###.#...
+
+    .#.#.###.#.##
+
+    *#N..###.~.#*'
   budget: 36
   minStarsToFinish: 2
-  starRatingThresholds:
-  - 2
-  - 3
-  - 4
+  starRatingThresholds: 020000000300000004000000i
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12
+  theme: {fileID: 11400000, guid: b27efbdf32aaa47afb4923d5c7749b8c, type: 2}
+  sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}

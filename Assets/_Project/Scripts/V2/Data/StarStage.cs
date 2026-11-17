@@ -43,6 +43,12 @@ namespace Dacapo.V2
         [Tooltip("^를 밟은 뒤로 코드를 이만큼 높게 울립니다 (반음). 기본 12 = 한 옥타브")]
         public int pitchUpSemitones = 12;
 
+        [Header("화면과 소리")]
+        [Tooltip("색과 글꼴 (기존 StageTheme을 그대로 씀)")]
+        public StageTheme theme;
+        [Tooltip("소리 설정")]
+        public StarSoundSettings sound;
+
         StarMap map;
         string mapSource;
         int mapBudget, mapMinStars, mapRepeatMax;

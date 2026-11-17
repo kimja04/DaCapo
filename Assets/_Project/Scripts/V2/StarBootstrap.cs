@@ -1,0 +1,64 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+
+namespace Dacapo.V2
+{
+    /// <summary>
+    /// 프로토타입 v2 씬(StarPrototype.unity)의 출발점 (기존 GameBootstrap과 별개).
+    /// 조립 순서: 화면(보드, HUD, 인벤토리, 결과) → 소리(StarAudio) → 규칙(StarPuzzle) → 연결(StarController)
+    /// 씬은 메뉴 Dacapo > V2 > Setup Scene으로 만듭니다.
+    /// </summary>
+    public sealed class StarBootstrap : MonoBehaviour
+    {
+        [Tooltip("보여 줄 스테이지 (StarStage 파일)")]
+        public StarStage stage;
+
+        void Start()
+        {
+            if (stage == null || stage.theme == null)
+            {
+                Debug.LogError("StarBootstrap: stage 또는 stage.theme이 비어 있습니다. 메뉴 Dacapo > V2 > Setup Scene을 먼저 실행하세요.");
+                return;
+            }
+            var map = stage.Map;
+            if (!map.IsUsable) { Debug.LogError("StarBootstrap: 맵을 쓸 수 없습니다. " + string.Join(", ", map.Problems), stage); return; }
+
+            var theme = stage.theme;
+            UiFactory.SetFont(theme);
+            if (Camera.main != null)
+            {
+                Camera.main.clearFlags = CameraClearFlags.SolidColor;
+                Camera.main.backgroundColor = theme.background;
+            }
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem", typeof(EventSystem));
+                es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
+            if (Object.FindAnyObjectByType<AudioListener>() == null && Camera.main != null)
+                Camera.main.gameObject.AddComponent<AudioListener>();
+
+            var canvas = UiFactory.CreateCanvas();
+            var root = (RectTransform)canvas.transform;
+
+            // 보드: 상단 HUD(위 230)와 인벤토리 바(아래 150) 사이
+            var boardArea = UiFactory.Rect("BoardArea", root);
+            boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
+            boardArea.offsetMin = new Vector2(64f, 150f);
+            boardArea.offsetMax = new Vector2(-64f, -230f);
+            var board = StarBoardView.Create(boardArea, map, theme);
+
+            var hud = StarHud.Build(root, stage, theme);
+            var inventory = InventoryBar.Build(root, theme);
+            var result = StarResultPanel.Build(root, theme); // 가장 위에 그려지도록 마지막
+
+            var audioOut = gameObject.AddComponent<StarAudio>();
+            if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
+
+            var puzzle = new StarPuzzle(map);
+            var controller = gameObject.AddComponent<StarController>();
+            controller.Init(puzzle, board, hud, inventory, result, audioOut);
+        }
+    }
+}

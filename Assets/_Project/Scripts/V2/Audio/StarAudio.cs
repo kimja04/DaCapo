@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Dacapo.V2
+{
+    /// <summary>
+    /// 프로토타입 v2 소리 담당 (docs/prototype-v2.md 6-2). 퍼즐 행동을 받아 백킹·코드·효과음으로 바꿉니다.
+    ///
+    /// | 상황 | 소리 |
+    /// | 시작 | 백킹 루프 |
+    /// | 이동, 붙임줄, 당김음, 글리산도 | 도착 칸 코드 (글리산도 연쇄는 6단계) |
+    /// | 다카포 | 출발 칸 코드 |  | 조기 복귀 | 복귀 지점 코드 |
+    /// | 자동 복귀 | 밟은 칸 코드를 울린 뒤 autoReturnTiming에 복귀 지점 코드 |
+    /// | ^ 이후 | 높은 버전 |  | 별·아이템 획득, 아이템 사용 | 효과음 |
+    /// | 거부 | 약한 불협화음 |  | 실패 | 강한 불협화음 |
+    ///
+    /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F8 칸 위 코드 이름 (설정 파일은 바뀌지 않음).
+    /// </summary>
+    public sealed class StarAudio : MonoBehaviour
+    {
+        StarMap map;
+        StarSoundSettings settings;
+        ChordSetSource source;
+        PackBackingPlayer backing;
+        PackChordPlayer chords;
+        StarSfx sfx;
+        int[,] degrees;
+
+        public event Action Changed;
+        public ChordTiming Timing { get; private set; }
+        public ChordBacking Backing { get; private set; }
+        public bool ShowLabels { get; private set; }
+        public PackChordPlayer Chords { get { return chords; } }
+        public PackBackingPlayer BackingPlayer { get { return backing; } }
+        public StarSfx Sfx { get { return sfx; } }
+        public bool Ready { get; private set; }
+
+        public bool Init(StarStage stage)
+        {
+            map = stage.Map;
+            settings = stage.sound;
+            if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
+            Timing = settings.timing; Backing = settings.backing; ShowLabels = settings.showLabels;
+
+            sfx = gameObject.AddComponent<StarSfx>();
+            sfx.Init(settings, settings.sfxGroup);
+
+            var song = settings.backingSong;
+            if (song == null || song.backing == null) { Debug.LogWarning("StarAudio: 백킹 곡이 비어 있습니다.", settings); return false; }
+            var clock = new BarClock(song.bpm, song.beatsPerBar, song.firstBeatSeconds, song.backing.frequency);
+            backing = gameObject.AddComponent<PackBackingPlayer>();
+            if (!backing.Init(song.backing, song.drums, clock, song.loopStartBar, song.loopEndBar, settings.backingGroup)) return false;
+
+            var started = Time.realtimeSinceStartup;
+            source = new ChordSetSource(settings.chords, stage.pitchUpSemitones);
+            if (source.DegreeCount == 0) Debug.LogWarning("StarAudio: 코드 음원이 비어 있습니다.", settings);
+            else Debug.Log("[V2 소리] 코드 " + source.DegreeCount + "개, 높은 버전 생성 " + ((Time.realtimeSinceStartup - started) * 1000f).ToString("F0") + "ms");
+            chords = gameObject.AddComponent<PackChordPlayer>();
+            chords.Init(source, backing, settings.chordsGroup, settings.fadeSeconds, settings.patternSeed);
+
+            degrees = TemporaryChordLayout.Build(map, source.DegreeCount, settings.chordSeed);
+            ApplyBacking();
+            backing.Play(song.startBar);
+            Ready = true;
+            return true;
+        }
+
+        // ---------------- 칸 정보 ----------------
+
+        /// <summary>칸의 코드 도수. 없으면 0</summary>
+        public int DegreeAt(Vector2Int c)
+        {
+            if (degrees == null || c.x < 0 || c.y < 0 || c.x >= degrees.GetLength(0) || c.y >= degrees.GetLength(1)) return 0;
+            return degrees[c.x, c.y];
+        }
+
+        public string NameAt(Vector2Int c) { return source != null ? source.NameOf(DegreeAt(c)) : ""; }
+
+        // ---------------- 퍼즐 이벤트 ----------------
+
+        /// <summary>행동 하나가 끝난 뒤. recordsBefore = 행동 전 기록 수</summary>
+        public void OnAction(StarPuzzle puzzle, int recordsBefore)
+        {
+            if (!Ready) return;
+            var step = puzzle.LastStep;
+            var records = puzzle.Records;
+            for (int i = recordsBefore; i < records.Count; i++)
+            {
+                var r = records[i];
+                ItemKind item;
+                if (StarRules.ItemOf(r.Kind, out item)) sfx.Play(SfxKind.ItemUse);
+                if (r.Kind == ActionKind.RepeatStart) continue; // 제자리: 코드는 그대로 울리게 둔다
+                int last = r.Cells.Length - 1;
+                int degree = DegreeAt(map.CellOf(r.Cells[last]));
+                bool high = r.IsHigh(last);
+                if (r.Auto) chords.PlayAt(degree, high, chords.BoundaryAfterNow(settings.autoReturnTiming));
+                else chords.Play(degree, high, Timing);
+            }
+            if (step.Gained != 0)
+            {
+                bool star = false, item = false;
+                for (int p = 0; p < map.PickupCount; p++)
+                {
+                    if ((step.Gained & (1UL << p)) == 0) continue;
+                    var kind = map.KindAt(map.CellOfPickup(p));
+                    if (kind == CellKind.Star) star = true;
+                    else if (kind != CellKind.PitchUp) item = true;
+                }
+                if (star) sfx.Play(SfxKind.Star);
+                if (item) sfx.Play(SfxKind.Item);
+            }
+        }
+
+        public void OnRejected() { if (sfx != null) sfx.Play(SfxKind.Soft); }
+        public void OnFailed() { if (sfx != null) sfx.Play(SfxKind.Hard); }
+        public void OnUndoOrReset() { if (chords != null) chords.Silence(); }
+
+        // ---------------- 테스트 전환 ----------------
+
+        void ApplyBacking()
+        {
+            if (backing == null) return;
+            if (Backing == ChordBacking.DrumsOnly && !backing.HasDrums)
+            {
+                Debug.LogWarning("StarAudio: 드럼 음원이 없어 드럼+베이스로 재생합니다.");
+                Backing = ChordBacking.DrumsAndBass;
+            }
+            backing.SetDrumsOnly(Backing == ChordBacking.DrumsOnly);
+        }
+
+        public string StatusText()
+        {
+            if (!Ready) return "소리 없음 (StarStage의 Sound 설정 확인)";
+            string b = Backing == ChordBacking.DrumsOnly ? "드럼만" : "드럼+베이스";
+            string t = Timing == ChordTiming.Immediate ? "이동 즉시" : Timing == ChordTiming.NextBeat ? "다음 박" : "다음 마디";
+            return "백킹: " + b + " (F5)  ·  타이밍: " + t + " (F6)  ·  코드 이름 " + (ShowLabels ? "켬" : "끔") + " (F8)  ·  배치: 임시 무작위 (시드 " + settings.chordSeed + ")";
+        }
+
+        void Announce()
+        {
+            Debug.Log("[V2 소리] " + StatusText());
+            Changed?.Invoke();
+        }
+
+        void Update()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || !Ready) return;
+            if (kb.f5Key.wasPressedThisFrame)
+            {
+                Backing = Backing == ChordBacking.DrumsAndBass ? ChordBacking.DrumsOnly : ChordBacking.DrumsAndBass;
+                ApplyBacking(); Announce();
+            }
+            if (kb.f6Key.wasPressedThisFrame) { Timing = (ChordTiming)(((int)Timing + 1) % 3); Announce(); }
+            if (kb.f8Key.wasPressedThisFrame) { ShowLabels = !ShowLabels; Announce(); }
+        }
+
+        void OnDestroy()
+        {
+            if (source != null) source.Dispose();
+        }
+    }
+}

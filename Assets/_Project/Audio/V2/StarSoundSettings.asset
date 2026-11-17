@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 123c2119bfff4dc429e44790ebeffe7a, type: 3}
+  m_Name: StarSoundSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarSoundSettings
+  chords: {fileID: 11400000, guid: 31b05b8cb268473d8cc9890e88a494e1, type: 2}
+  backingSong: {fileID: 11400000, guid: 4e15def42d697a7df189ba796fc48619, type: 2}
+  backingGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  chordsGroup: {fileID: -5012824528245185323, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  fadeSeconds: 0.08
+  timing: 0
+  autoReturnTiming: 1
+  backing: 0
+  patternSeed: 1
+  sfxStar: {fileID: 0}
+  sfxItem: {fileID: 0}
+  sfxItemUse: {fileID: 0}
+  sfxSoft: {fileID: 8300000, guid: 9a4171209a280154d98472dc6dd16f03, type: 3}
+  sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
+  showLabels: 1
+  chordSeed: 1
