@@ -1,0 +1,179 @@
+<!doctype html><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent}svg{display:block}</style>
+<div id="root"></div>
+<script>
+/* 다카포 · 박자 미로 — 꿈속 연습실 아트 부품 생성기
+   전체복구 시안(12x7, 47박) 과 같은 그림을 부품(PNG)으로 잘라 낸다.  사용: parts.html?part=이름 */
+const P=new URLSearchParams(location.search).get('part');
+const S=84,GW=12,GH=7,BW=S*GW,BH=S*GH,FS=24,FF=34,OX=0,OY=0,PAD=16,PADT=72;
+const MAP=["....#.....rG",".##.#.###.#.",".[....#...#.",".#.####.#.#.","....]...#D..",".##.###.#.#.","S...#...r..."];
+const rnd=(a,b)=>{const t=Math.sin(a*127.1+b*311.7)*43758.5453;return t-Math.floor(t)};
+const hx=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*Math.max(0,Math.min(1,t))).toString(16).padStart(2,'0')).join('')};
+const f1=v=>Math.round(v*10)/10;
+const pt=a=>a.map(p=>f1(p[0])+','+f1(p[1])).join(' ');
+const poly=(a,f,x='')=>`<polygon points="${pt(a)}" fill="${f}" ${x}/>`;
+const rect=(x,y,w,h,f,x2='')=>`<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${f}" ${x2}/>`;
+const line=(x1,y1,x2,y2,c,w,op=1)=>`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${c}" stroke-width="${w}" stroke-opacity="${op}"/>`;
+const F='Apple SD Gothic Neo';
+const tx=(x,y,s,size,fill,opt={})=>`<text x="${x}" y="${y}" font-family="${F}, sans-serif" font-size="${size}" font-weight="${opt.w||700}" fill="${fill}" text-anchor="${opt.a||'start'}">${s}</text>`;
+const cx_=c=>OX+c*S,cy_=r=>OY+r*S;
+const comp=Array.from({length:GH},()=>Array(GW).fill(-1));const comps=[];
+for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){if(MAP[r][c]!=='#'||comp[r][c]>=0)continue;const id=comps.length,cells=[],q=[[c,r]];comp[r][c]=id;
+ while(q.length){const [a,b]=q.pop();cells.push([a,b]);[[1,0],[-1,0],[0,1],[0,-1]].forEach(d=>{const na=a+d[0],nb=b+d[1];if(na>=0&&nb>=0&&na<GW&&nb<GH&&MAP[nb][na]==='#'&&comp[nb][na]<0){comp[nb][na]=id;q.push([na,nb]);}});}
+ comps.push(cells);}
+const TYPES=['cabinet','desk','shelf','shelf','stand','desk','cabinet','shelf','case'];
+const same=(c,r,id)=>r>=0&&r<GH&&c>=0&&c<GW&&comp[r][c]===id;
+const DEFS=`<defs>
+<radialGradient id="warm" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffcf88" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf88" stop-opacity="0"/></radialGradient>
+<radialGradient id="lampG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+<linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe09a" stop-opacity=".62"/><stop offset="1" stop-color="#ffe09a" stop-opacity="0"/></linearGradient>
+<linearGradient id="noteG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6dccb"/></linearGradient>
+<linearGradient id="slab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a38"/><stop offset="1" stop-color="#5a3a22"/></linearGradient>
+<linearGradient id="dream" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#010208"/><stop offset=".3" stop-color="#03061a"/><stop offset=".65" stop-color="#0b1a52"/><stop offset="1" stop-color="#14286f"/></linearGradient>
+<radialGradient id="dglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7fa0ff" stop-opacity=".20"/><stop offset="1" stop-color="#7fa0ff" stop-opacity="0"/></radialGradient>
+<filter id="b3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+<filter id="b6" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="b14" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>`;
+const GRAYP=(P==='board_gray'||P==='furn_gray');const SATV=GRAYP?0:1, PROG=GRAYP?0:1;
+const SATDEF=`<defs><filter id="sat" filterUnits="userSpaceOnUse" x="-40" y="-120" width="${BW+80}" height="${BH+FS+200}"><feColorMatrix type="saturate" values="${SATV}"/></filter></defs>`;
+const wrapG=str=>SATV===1?str:`<g filter="url(#sat)">${str}</g>`;
+
+/* ---------- 바닥 ---------- */
+const WOOD=['#bf8a5a','#b58052','#c69262','#ba8556'];
+function floorTile(c,r){const x=cx_(c),y=cy_(r),wall=MAP[r][c]==='#';let s=rect(x,y,S,S,'#4a2c16');
+ for(let p=0;p<3;p++){const py=y+1+p*(S-2)/3,ph=(S-2)/3-1.4;let base=wall?'#7a5236':WOOD[Math.floor(rnd(c*5+p,r*7)*WOOD.length)];
+  s+=rect(x+1,py,S-2,ph,base);
+  const gy=py+ph*(.35+rnd(c+p,r)*.3),gx=x+8+rnd(r+p,c)*30;s+=line(gx,gy,gx+18+rnd(p,c+r)*24,gy,'#6a3e1c',1.2,.32);
+  const jx=x+14+rnd(c*3+p,r*11)*(S-28);s+=line(jx,py,jx,py+ph,'#4a2a12',1.3,.4);}
+ s+=line(x+1,y+1,x+S-1,y+1,'#fff3dc',1.6,.3)+line(x+1,y+1,x+1,y+S-1,'#fff3dc',1.4,.2)+line(x+1,y+S-1,x+S-1,y+S-1,'#2a160a',1.6,.45)+line(x+S-1,y+1,x+S-1,y+S-1,'#2a160a',1.4,.35);
+ return s;}
+const BOOK=['#8e3b36','#2f6f6a','#b88a3a','#5b4b8f','#9b5a69','#3f5f8a','#c9b48a','#6a7a3a'];
+function cubeT(x,y,w,h,d,top,front){return rect(x,y,w,h,top)+rect(x,y+h,w,d,front)+line(x,y+.6,x+w,y+.6,'#fff',1,.35);}
+function topProps(c,r,id,type,x,y,th){if(rnd(c+1,r+id)<.3||th<44)return '';const k=Math.floor(rnd(c*3+r,id+1)*5);const px=x+18+rnd(c,r*3)*(S-56),py=y+12+rnd(r,c*5)*(th-40);let s='';
+ if(type==='desk'){const it=(c+r+id)%4;
+  if(it===0)s+=rect(px-4,py,34,26,'#f3ead6','stroke="#b9a98a"')+[0,1,2].map(q=>line(px+1,py+7+q*6,px+25,py+7+q*6,'#a89878',1)).join('')+rect(px+18,py+6,26,22,'#efe0b8','stroke="#b9a98a"');
+  if(it===1)s+=`<circle cx="${px+14}" cy="${py+14}" r="13" fill="#e8b84a"/><circle cx="${px+14}" cy="${py+14}" r="6" fill="#fff0b8"/><circle cx="${px+14}" cy="${py+14}" r="40" fill="url(#lampG)"/>`;
+  if(it===2)s+=poly([[px,py+30],[px+22,py+30],[px+15,py],[px+7,py]],'#7a4a26')+line(px+11,py+26,px+17,py+4,'#e8c070',2);
+  if(it===3)s+=cubeT(px,py+4,30,12,5,'#e9e0c8','#b6a888')+cubeT(px+2,py-6,26,10,4,'#6a3d70','#4e2c54');
+  return s;}
+ if(k===0)s+=cubeT(px,py+8,30,12,5,'#e9e0c8','#b6a888')+cubeT(px+3,py-2,26,10,5,'#8e3b36','#6e2a26');
+ if(k===1)s+=cubeT(px+6,py+14,18,14,7,'#c06a3a','#9a4e28')+`<circle cx="${px+15}" cy="${py+8}" r="11" fill="#4f8a50"/><circle cx="${px+8}" cy="${py+4}" r="7" fill="#5fa060"/><circle cx="${px+22}" cy="${py+3}" r="6" fill="#3f7a44"/>`;
+ if(k===2)s+=`<circle cx="${px+12}" cy="${py+16}" r="9" fill="#3a2a1a"/><circle cx="${px+12}" cy="${py+14}" r="5" fill="#f3ead6"/><circle cx="${px+12}" cy="${py+13}" r="2.4" fill="#ffd27a"/><circle cx="${px+12}" cy="${py+13}" r="28" fill="url(#lampG)"/>`;
+ if(k===3)s+=rect(px,py+2,30,24,'#f3ead6','stroke="#b9a98a" transform="rotate(-8 '+(px+15)+' '+(py+14)+')"')+rect(px+10,py+6,28,22,'#efe0b8','stroke="#b9a98a" transform="rotate(10 '+(px+24)+' '+(py+17)+')"');
+ if(k===4)s+=cubeT(px+4,py+6,20,16,10,'#5a6a8a','#3e4a66');
+ return s;}
+function furn(c,r,id){const type=TYPES[id],x=cx_(c),y=cy_(r);let s='';
+ if(type==='stand'){const mx=x+S/2,my=y+S/2;return `<ellipse cx="${mx}" cy="${my+30}" rx="30" ry="9" fill="#000" opacity=".3"/>`
+   +line(mx,my+20,mx-24,my+34,'#5a5048',3)+line(mx,my+20,mx+24,my+34,'#5a5048',3)+line(mx,my+20,mx,my+36,'#5a5048',3)+line(mx,my+22,mx,my-12,'#6a6058',4)
+   +rect(mx-34,my-46,68,40,'#3a332c')+rect(mx-31,my-43,62,34,'#f3ead6')+[0,1,2,3].map(q=>line(mx-26,my-37+q*7,mx+26,my-37+q*7,'#a89878',1)).join('')+`<circle cx="${mx-14}" cy="${my-30}" r="3" fill="#2a1a14"/><circle cx="${mx+2}" cy="${my-23}" r="3" fill="#2a1a14"/><circle cx="${mx+16}" cy="${my-33}" r="3" fill="#2a1a14"/>`+rect(mx-36,my-6,72,5,'#5a5048');}
+ if(type==='case'){s+=rect(x+10,y+8,S-20,S-40,'#3e3934')+rect(x+10,y+8,S-20,2,'#6a625a')+rect(x+10,y+S-32,S-20,22,'#24211e')+rect(x+S/2-9,y+S-28,18,10,'#c9a24f')+rect(x+20,y+S-26,10,6,'#c9a24f')+rect(x+S-30,y+S-26,10,6,'#c9a24f')+`<path d="M${x+S/2-14},${y+22}q14,-14 28,0" stroke="#c9a24f" stroke-width="4" fill="none"/>`;return s;}
+ const n=same(c,r-1,id),sth=same(c,r+1,id),w=same(c-1,r,id),e=same(c+1,r,id);
+ const th=sth?S:S-FF;
+ const pal={shelf:['#7a4a2c','#5e3820'],desk:['#c48e58','#a06c40'],cabinet:['#8a6646','#6e4c30']}[type];
+ s+=rect(x,y,S,th,pal[0]);
+ if(!n)s+=line(x+(w?0:2),y+1.5,x+S-(e?0:2),y+1.5,'#ffe8c8',2,.45);
+ if(!w)s+=line(x+1.5,y+2,x+1.5,y+th,'#ffe8c8',1.6,.3);
+ if(!e)s+=line(x+S-1.5,y+2,x+S-1.5,y+th,'#2a160a',1.6,.4);
+ if(n)s+=line(x+6,y,x+S-6,y,'#000',1.2,.16);if(w)s+=line(x,y+6,x,y+th-6,'#000',1.2,.16);
+ for(let k=0;k<2;k++){const gy=y+14+k*20+rnd(c,r+k)*8;if(gy<y+th-6)s+=line(x+10+rnd(r,c+k)*20,gy,x+40+rnd(c+k,r)*40,gy,'#4a2a12',1.1,.22);}
+ if(!sth){const fy=y+S-FF;let f='';
+  if(type==='shelf'){f+=rect(x,fy,S,FF,'#6b4429')+rect(x+(w?0:4),fy+3,S-(w?0:4)-(e?0:4),FF-6,'#24150b');const rows=2,rh=(FF-6)/rows;
+   for(let k=0;k<rows;k++){const y0=fy+3+k*rh,base=y0+rh-1.5;let bx=x+(w?1:6);const end=x+S-(e?1:6);
+    for(let q=0;bx<end-4;q++){const bw=5+Math.floor(rnd(c*9+k,q)*5),bh=rh*(.55+rnd(q,c+r+k)*.35);if(bx+bw>end)break;const col=BOOK[Math.floor(rnd(c*3+k*7,q*5+r)*BOOK.length)];
+     f+=rect(bx,base-bh,bw,bh,col)+rect(bx,base-bh,bw,1.3,mix(col,'#ffffff',.4))+rect(bx,base-bh*.6,bw,1.4,mix(col,'#000000',.35))+rect(bx+bw-1,base-bh,1,bh,mix(col,'#000000',.3));bx+=bw+(rnd(q,k)>.8?2:.8);}
+    f+=rect(x+(w?0:3),base,S-(w?0:3)-(e?0:3),2.4,'#8a5a38');}}
+  if(type==='desk'){f+=rect(x,fy,S,11,'#a06c40')+rect(x,fy,S,1.6,'#d9a46c')+rect(x,fy+11,S,FF-11,'#20140c');if(!w)f+=rect(x+3,fy+9,9,FF-9,'#7e5230');if(!e)f+=rect(x+S-12,fy+9,9,FF-9,'#7e5230');f+=rect(x+S/2-12,fy+3,24,5,'#7e5230')+`<circle cx="${x+S/2}" cy="${fy+5.5}" r="1.6" fill="#e8c070"/>`;}
+  if(type==='cabinet'){f+=rect(x,fy,S,FF,'#7a5638')+rect(x+5,fy+4,S/2-8,FF-8,'#8e6a4a')+rect(x+S/2+3,fy+4,S/2-8,FF-8,'#8e6a4a')+rect(x+5,fy+4,S/2-8,1.5,'#a88464')+rect(x+S/2+3,fy+4,S/2-8,1.5,'#a88464')+`<circle cx="${x+S/2-6}" cy="${fy+FF/2}" r="2.6" fill="#e8c070"/><circle cx="${x+S/2+6}" cy="${fy+FF/2}" r="2.6" fill="#e8c070"/>`;}
+  s+=f+line(x,fy,x+S,fy,'#1a0c04',1.6,.5)+line(x,y+S,x+S,y+S,'#140a04',2,.6);}
+ s+=topProps(c,r,id,type,x,y,th);
+ return s;}
+
+/* ---------- 키 큰 가구: 윗면을 위로 들어 올리고 앞면을 길게 — 위쪽 칸을 살짝 침범한다 ---------- */
+const LIFT={shelf:56,desk:28,cabinet:38};
+function furnT(c,r,id){const type=TYPES[id],x=cx_(c),y=cy_(r);let s='';
+ if(type==='case')return furn(c,r,id);
+ if(type==='stand'){const Lh=30,mx=x+S/2,my=y+S/2;return `<ellipse cx="${mx}" cy="${my+30}" rx="30" ry="9" fill="#000" opacity=".3"/>`
+   +line(mx,my+20,mx-24,my+34,'#5a5048',3)+line(mx,my+20,mx+24,my+34,'#5a5048',3)+line(mx,my+20,mx,my+36,'#5a5048',3)+line(mx,my+22,mx,my-12-Lh,'#6a6058',4)
+   +rect(mx-36,my-48-Lh,72,44,'#3a332c')+rect(mx-33,my-45-Lh,66,38,'#f3ead6')+[0,1,2,3].map(q=>line(mx-28,my-39-Lh+q*8,mx+28,my-39-Lh+q*8,'#a89878',1)).join('')+`<circle cx="${mx-14}" cy="${my-32-Lh}" r="3.2" fill="#2a1a14"/><circle cx="${mx+2}" cy="${my-24-Lh}" r="3.2" fill="#2a1a14"/><circle cx="${mx+16}" cy="${my-35-Lh}" r="3.2" fill="#2a1a14"/>`+rect(mx-38,my-4-Lh,76,5,'#5a5048');}
+ const L=LIFT[type];
+ const n=same(c,r-1,id),sth=same(c,r+1,id),w=same(c-1,r,id),e=same(c+1,r,id);
+ const th=sth?S:S-FF;
+ const pal={shelf:['#7a4a2c','#5e3820'],desk:['#c48e58','#a06c40'],cabinet:['#8a6646','#6e4c30']}[type];
+ let top=rect(x,y,S,th,pal[0]);
+ if(!n)top+=line(x+(w?0:2),y+1.5,x+S-(e?0:2),y+1.5,'#ffe8c8',2,.5);
+ if(!w)top+=line(x+1.5,y+2,x+1.5,y+th,'#ffe8c8',1.6,.3);
+ if(!e)top+=line(x+S-1.5,y+2,x+S-1.5,y+th,'#2a160a',1.6,.4);
+ if(n)top+=line(x+6,y,x+S-6,y,'#000',1.2,.16);if(w)top+=line(x,y+6,x,y+th-6,'#000',1.2,.16);
+ for(let k=0;k<2;k++){const gy=y+14+k*20+rnd(c,r+k)*8;if(gy<y+th-6)top+=line(x+10+rnd(r,c+k)*20,gy,x+40+rnd(c+k,r)*40,gy,'#4a2a12',1.1,.22);}
+ top+=topProps(c,r,id,type,x,y,th);
+ if(sth){return `<g transform="translate(0,${-L})">${top}</g>`;}
+ const fy=y+th-L,FH=S-th+L;let f='';
+ // 윗면이 올라간 만큼 앞면(몸통)이 길어진다
+ if(type==='shelf'){f+=rect(x,fy,S,FH,'#6b4429')+rect(x+(w?0:4),fy+3,S-(w?0:4)-(e?0:4),FH-6,'#24150b');const rows=Math.max(2,Math.round((FH-6)/17)),rh=(FH-6)/rows;
+   for(let k=0;k<rows;k++){const y0=fy+3+k*rh,base=y0+rh-1.5;let bx=x+(w?1:6);const end=x+S-(e?1:6);
+    for(let q=0;bx<end-4;q++){const bw=5+Math.floor(rnd(c*9+k,q)*5),bh=rh*(.55+rnd(q,c+r+k)*.35);if(bx+bw>end)break;const col=BOOK[Math.floor(rnd(c*3+k*7,q*5+r)*BOOK.length)];
+     f+=rect(bx,base-bh,bw,bh,col)+rect(bx,base-bh,bw,1.3,mix(col,'#ffffff',.4))+rect(bx,base-bh*.6,bw,1.4,mix(col,'#000000',.35))+rect(bx+bw-1,base-bh,1,bh,mix(col,'#000000',.3));bx+=bw+(rnd(q,k)>.8?2:.8);}
+    f+=rect(x+(w?0:3),base,S-(w?0:3)-(e?0:3),2.4,'#8a5a38');}}
+ if(type==='desk'){f+=rect(x,fy,S,11,'#a06c40')+rect(x,fy,S,1.6,'#d9a46c')+rect(x,fy+11,S,FH-11,'#20140c');if(!w)f+=rect(x+3,fy+9,9,FH-9,'#7e5230');if(!e)f+=rect(x+S-12,fy+9,9,FH-9,'#7e5230');f+=rect(x+S/2-12,fy+3,24,5,'#7e5230')+`<circle cx="${x+S/2}" cy="${fy+5.5}" r="1.6" fill="#e8c070"/>`;}
+ if(type==='cabinet'){f+=rect(x,fy,S,FH,'#7a5638')+rect(x+5,fy+4,S/2-8,FH-8,'#8e6a4a')+rect(x+S/2+3,fy+4,S/2-8,FH-8,'#8e6a4a')+rect(x+5,fy+4,S/2-8,1.5,'#a88464')+rect(x+S/2+3,fy+4,S/2-8,1.5,'#a88464')+`<circle cx="${x+S/2-6}" cy="${fy+FH/2}" r="2.8" fill="#e8c070"/><circle cx="${x+S/2+6}" cy="${fy+FH/2}" r="2.8" fill="#e8c070"/>`;}
+ f+=line(x,fy,x+S,fy,'#1a0c04',1.6,.5)+line(x,y+S,x+S,y+S,'#140a04',2,.6);
+ return f+`<g transform="translate(0,${-L})">${top}</g>`;}
+const cham=(cx,cy,r,k)=>`M${cx-r+k},${cy-r}H${cx+r-k}L${cx+r},${cy-r+k}V${cy+r-k}L${cx+r-k},${cy+r}H${cx-r+k}L${cx-r},${cy+r-k}V${cy-r+k}Z`;
+function plaque(cx,cy,r,face,rim,light){return `<path d="${cham(cx,cy,r+12,16)}" fill="${face}" opacity=".55" filter="url(#b14)"/><path d="${cham(cx,cy,r+3,13)}" fill="#1a1426"/><path d="${cham(cx,cy,r,12)}" fill="${rim}"/><path d="${cham(cx,cy,r-5,10)}" fill="${face}"/><path d="${cham(cx,cy,r-9,8)}" fill="none" stroke="${light}" stroke-opacity=".5" stroke-width="1.5"/><path d="M${cx-r+16},${cy-r+7}H${cx+r-16}" stroke="#ffffff" stroke-opacity=".55" stroke-width="2.5"/>`;}
+function itemAt(ch){const cx=S/2,cy0=S/2,cy=cy0-12;let s=`<ellipse cx="${cx}" cy="${cy0+30}" rx="26" ry="8" fill="#000" opacity=".32"/>`;
+ if(ch==='r')s+=plaque(cx,cy,30,'#2aa396','#176a61','#bff5ec')+`<path d="M${cx-4},${cy-19}L${cx+7},${cy-8}L${cx-6},${cy+2}L${cx+7},${cy+13}Q${cx-7},${cy+10} ${cx-2},${cy+21}" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+ if(ch==='['||ch===']'){const fl=ch===']',f=fl?-1:1;s+=plaque(cx,cy,30,'#7b5fdc','#4a3596','#ddd3ff')+rect(cx-f*17-(fl?5:0),cy-17,5,34,'#fff')+rect(cx-f*8-(fl?2.5:0),cy-17,2.5,34,'#fff')+`<circle cx="${cx+f*5}" cy="${cy-6}" r="3.4" fill="#fff"/><circle cx="${cx+f*5}" cy="${cy+6}" r="3.4" fill="#fff"/>`;}
+ if(ch==='D')s+=plaque(cx,cy,30,'#d9473f','#8f2a24','#ffc4be')+tx(cx,cy+8,'D.C.',21,'#fff',{a:'middle'});
+ return s;}
+function goalAt(){const cx=S/2,cy0=S/2,cy=cy0-14;return `<ellipse cx="${cx}" cy="${cy0+8}" rx="44" ry="30" fill="#ffe09a" opacity=".45" filter="url(#b6)"/>`
+ +plaque(cx,cy,34,'#f2b632','#9a6208','#fff3c0')+`<ellipse cx="${cx-6}" cy="${cy+10}" rx="9" ry="7" fill="#5a3300" transform="rotate(-20 ${cx-6} ${cy+10})"/><rect x="${cx+1.5}" y="${cy-18}" width="4.5" height="29" fill="#5a3300"/><path d="M${cx+5},${cy-18}Q${cx+20},${cy-12} ${cx+16},${cy+2}Q${cx+12},${cy-7} ${cx+5},${cy-9}Z" fill="#5a3300"/>`
+ +[[-40,-30],[40,-24],[-30,30],[36,30],[0,-54]].map(q=>`<path d="M${cx+q[0]-5},${cy+q[1]}H${cx+q[0]+5}M${cx+q[0]},${cy+q[1]-5}V${cy+q[1]+5}" stroke="#fff6d0" stroke-width="2"/>`).join('');}
+function noteChar(){const cx=S/2,cy0=S/2,cy=cy0-6;return `<ellipse cx="${cx}" cy="${cy0+32}" rx="28" ry="9" fill="#000" opacity=".4"/><circle cx="${cx}" cy="${cy}" r="${S*.98}" fill="url(#warm)"/>`
+ +`<g filter="url(#b3)" opacity=".5"><ellipse cx="${cx-4}" cy="${cy+14}" rx="25" ry="18" fill="#fff6dc" transform="rotate(-24 ${cx-4} ${cy+14})"/></g>`
+ +`<path d="M${cx+9},${cy-46}H${cx+18}V${cy+12}H${cx+9}Z" fill="url(#noteG)" stroke="#1b110b" stroke-width="2.4"/>`
+ +`<path d="M${cx+18},${cy-46}L${cx+42},${cy-30}L${cx+37},${cy-8}L${cx+18},${cy-24}Z" fill="url(#noteG)" stroke="#1b110b" stroke-width="2.4"/>`
+ +`<ellipse cx="${cx-5}" cy="${cy+14}" rx="21" ry="15" transform="rotate(-24 ${cx-5} ${cy+14})" fill="url(#noteG)" stroke="#1b110b" stroke-width="2.4"/><ellipse cx="${cx-12}" cy="${cy+9}" rx="7" ry="3" transform="rotate(-24 ${cx-12} ${cy+9})" fill="#ffffff" opacity=".9"/>`;}
+function noteGlyph(kind){const s=14,col='#fff',hw=s*.62,hh=s*.44;const head=dx=>`<ellipse cx="${dx}" cy="0" rx="${hw}" ry="${hh}" transform="rotate(-22 ${dx} 0)" fill="${col}"/>`;let g=head(0)+`<rect x="${f1(hw*.72)}" y="${f1(-s*2.2)}" width="${f1(s*.16)}" height="${f1(s*2.2)}" fill="${col}"/>`;
+ if(kind===1)g+=`<path d="M${f1(hw*.72+s*.16)},${f1(-s*2.2)}q${f1(s*1.1)},${f1(s*.5)} ${f1(s*.6)},${f1(s*1.5)}q${f1(-s*.1)},${f1(-s*.8)} ${f1(-s*.6)},${f1(-s*.9)}z" fill="${col}"/>`;
+ if(kind===2){const d=s*2.1;g+=head(d)+`<rect x="${f1(d+hw*.72)}" y="${f1(-s*2.2)}" width="${f1(s*.16)}" height="${f1(s*2.2)}" fill="${col}"/><polygon points="${f1(hw*.72)},${f1(-s*2.2)} ${f1(d+hw*.72+s*.16)},${f1(-s*2.2)} ${f1(d+hw*.72+s*.16)},${f1(-s*1.8)} ${f1(hw*.72)},${f1(-s*1.8)}" fill="${col}"/>`;}
+ return g;}
+
+/* ---------- 부품별 그리기 ---------- */
+let vb,body='',defs=DEFS;
+const centered=(cw,ch)=>[S/2-cw/2,S/2-ch/2,cw,ch];
+if(P==='board_color'||P==='board_gray'||P==='furn_color'||P==='furn_gray'){
+ vb=[-PAD,-PADT,BW+2*PAD,BH+FS+PAD+PADT];defs+=SATDEF;
+ if(P.startsWith('board')){
+  let fl='';for(let r=0;r<GH;r++)for(let c=0;c<GW;c++){const x=cx_(c),y=cy_(r);fl+=wrapG(floorTile(c,r));
+   if((c+r)%2)fl+=rect(x,y,S,S,'#aab4d6',`opacity="${f1(.10*(1-PROG))}"`);else fl+=rect(x,y,S,S,'#0a0e33',`opacity="${f1(.06*(1-PROG))}"`);
+   fl+=rect(x+.7,y+.7,S-1.4,S-1.4,'none',`stroke="#1c2040" stroke-opacity="${f1(.5-.3*PROG)}" stroke-width="1.6"`);}
+  body+=fl;
+  let sl='';sl+=rect(OX,OY+BH,BW,FS,'url(#slab)');for(let c=0;c<GW;c++){sl+=line(OX+c*S,OY+BH,OX+c*S,OY+BH+FS,'#2a160a',1.5,.5);const jx=OX+c*S+20+rnd(c,77)*50;sl+=line(jx,OY+BH+3,jx,OY+BH+FS-3,'#3a2210',1,.4);}
+  sl+=line(OX,OY+BH+.5,OX+BW,OY+BH+.5,'#ffe2b8',1.5,.35)+line(OX,OY+BH+FS,OX+BW,OY+BH+FS,'#140a04',2,.7)+rect(OX-3,OY,3,BH+FS,'#3a2414')+rect(OX+BW,OY,3,BH+FS,'#2a180c');
+  body+=wrapG(sl);
+  let sh='';comps.forEach((cells,id)=>{const t=TYPES[id];const off=t==='shelf'?26:t==='desk'?15:t==='cabinet'?19:t==='stand'?12:10;cells.forEach(([c,r])=>{sh+=rect(cx_(c)+off,cy_(r)+off*.8,S,S,'#1a0c04');});});
+  body+=`<g opacity=".4" filter="url(#b6)">${sh}</g>`;
+ }else{
+  for(let r=0;r<GH;r++)for(let c=0;c<GW;c++)if(MAP[r][c]==='#')body+=wrapG(furnT(c,r,comp[r][c]));
+ }
+}else if(P==='bg'){
+ vb=[0,0,1920,1080];
+ body+=rect(0,0,1920,1080,'url(#dream)')+`<ellipse cx="960" cy="560" rx="900" ry="470" fill="url(#dglow)"/>`;
+ const ribbon=(y0,amp,op)=>{let g='';for(let l=0;l<5;l++){const dy=l*10;g+=`<path d="M-80,${y0+dy} C 420,${y0+dy-amp} 980,${y0+dy+amp*1.1} 2000,${y0+dy-amp*.3}" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="${op}"/>`;}return g;};
+ body+=ribbon(230,150,.22)+ribbon(560,-190,.2)+ribbon(880,140,.2);
+ for(let i=0;i<60;i++){const x=rnd(i,1)*1920,y=rnd(i,2)*1080,r=.6+rnd(i,3)*1.4;body+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="#ffffff" opacity="${(.12+rnd(i,4)*.3).toFixed(2)}"/>`;}
+}else if(P&&P.startsWith('item_')){vb=centered(S*1.5,S*1.5);body=itemAt({item_r:'r',item_open:'[',item_close:']',item_dc:'D'}[P]);}
+else if(P==='goal'){vb=centered(S*2,S*2);body=goalAt();}
+else if(P==='beam'){vb=[0,0,S,420];body=`<rect x="${S/2-36}" y="0" width="72" height="420" fill="url(#beam)" filter="url(#b6)"/>`;}
+else if(P==='start'){vb=centered(S,S);body=`<circle cx="${S/2}" cy="${S/2}" r="30" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="4"/><circle cx="${S/2}" cy="${S/2}" r="9" fill="#fff" opacity=".95"/>`;}
+else if(P==='player'){vb=centered(S*2,S*2);body=noteChar();}
+else if(P==='hint_box'){vb=centered(S,S);body=rect(8,8,S-16,S-16,'#ffc24d','fill-opacity=".24" stroke="#ffb21f" stroke-width="3.4" stroke-dasharray="14 8"');}
+else if(P==='hint_arrow'){vb=[-20,-20,40,40];body=`<polygon points="-9,-12 13,0 -9,12" fill="#ffb21f" stroke="#3a2410" stroke-opacity=".5"/>`;}
+else if(P&&P.startsWith('note_')){const k=+P.slice(5);vb=[-20,-50,110,80];body=noteGlyph(k);}
+const [vx,vy,vw,vh]=vb;
+window.SIZE=[vw,vh];
+document.getElementById('root').innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" viewBox="${vx} ${vy} ${vw} ${vh}">${defs}${body}</svg>`;
+document.title=vw+'x'+vh;
+</script>

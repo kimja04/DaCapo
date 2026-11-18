@@ -42,6 +42,9 @@ namespace Dacapo.V2
             var canvas = UiFactory.CreateCanvas();
             var root = (RectTransform)canvas.transform;
 
+            // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
+            if (theme.modernUi) BackgroundView.Build(root, theme);
+
             // 보드: 상단 HUD(위 230)와 인벤토리 바(아래 150) 사이
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;

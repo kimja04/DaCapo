@@ -173,6 +173,15 @@ namespace Dacapo
                     SetButtons("되돌리기", () => Fire(UndoClicked), "처음부터", () => Fire(RetryClicked));
                     break;
                 case Outcome.OutOfBeats:
+                    if (theme.modernUi)
+                    {
+                        // 모던 UI: 도착점이 없으므로 박이 끝나면 모은 별 개수를 보여 준다.
+                        titleText.text = "별 " + ModernHud.StarSummary;
+                        titleText.color = theme.starColor;
+                        messageText.text = "박을 모두 사용했어요.\n처음부터 다시 모아 볼까요?";
+                        SetButtons("되돌리기", () => Fire(UndoClicked), "처음부터", () => Fire(RetryClicked));
+                        break;
+                    }
                     titleText.text = "박이 끝났어요";
                     titleText.color = theme.failColor;
                     messageText.text = "도착점에 닿지 못했어요.\n길을 다시 짜 볼까요?";

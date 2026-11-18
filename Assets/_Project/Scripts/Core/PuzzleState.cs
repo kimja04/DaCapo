@@ -82,7 +82,7 @@ namespace Dacapo
                 else
                 {
                     destination=repeatCell;slice=repeatSlice;HasRepeatMarker=false;jump=ReturnKind.Repeat;
-                    // 첫 기호까지와 두 번째 기호는 방문 상태 유지, 그 사이 경로만 해제.
+                    // 첫 기호까지만 방문 상태로 남기고, 첫 기호 이후부터 두 번째 기호 칸까지 모두 해제한다.
                     path.RemoveRange(repeatPathCount,path.Count-repeatPathCount);
                 }
             }
@@ -91,7 +91,8 @@ namespace Dacapo
             slots.Add(new BeatSlot(destination,BeatKind.Move,slice,PitchSemitones,target,jump));
             int beat=slots.Count;
             if(jump==ReturnKind.DaCapo)path.Add(new PathStep(destination,beat));
-            else {path.Add(new PathStep(target,beat));if(jump==ReturnKind.Repeat)path.Add(new PathStep(destination,beat));}
+            else if(jump==ReturnKind.Repeat)path.Add(new PathStep(destination,beat)); // 두 번째 기호 칸은 길에 남기지 않는다(다시 지나갈 수 있음)
+            else path.Add(new PathStep(target,beat));
             if(firstMarker)repeatPathCount=path.Count;
             nextSlice=NextSlice(slice);
             if(fresh&&kind==TileKind.ItemRest&&BeatsUsed<TotalBeats)

@@ -1,0 +1,396 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace Dacapo
+{
+    /// <summary>
+    /// 모던 UI의 숨김 HUD.
+    ///
+    /// 평소에는 맵과 "남은 박 테두리"만 보입니다.
+    ///  - 남은 박: 맵을 감싸는 테두리 선이 한 박마다 줄어듭니다.
+    ///  - 별 개수: 별을 먹는 순간, 왼쪽 빈 공간에 별들이 모여 "★ 7/12" 글자를 만들었다가 흩어집니다.
+    ///  - 버튼(되돌리기·처음부터·재생): Tab을 누르고 있는 동안 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
+    ///    그 상태에서 아이콘 자리를 클릭해도 되고, 평소처럼 Z / R / Space 키로도 같은 기능을 씁니다.
+    ///  - 처음 한 번만 오른쪽에 TAB 안내가 잠깐 나타납니다.
+    /// </summary>
+    public sealed class ModernHud : MonoBehaviour
+    {
+        /// <summary>검사/캡처 도구가 접근하는 현재 HUD</summary>
+        public static ModernHud Current;
+        /// <summary>"7 / 12" 같은 별 개수 문구 (결과 카드가 가져다 씀)</summary>
+        public static string StarSummary = "";
+
+        static bool introShown;
+
+        // 별이 만드는 글씨: 높이와 점 간격 (간격이 작을수록 점이 많아져 해상도가 높아진다. 별이 모자라면 균등하게 솎아서 쓴다)
+        const float TextHeight = 90f;
+        const float TextSpacing = 6f;
+
+        sealed class FadeLabel
+        {
+            public readonly Text text;
+            public float Target;
+            float current;
+            readonly float baseAlpha;
+            public FadeLabel(Text t) { text = t; baseAlpha = t.color.a; Apply(); }
+            public void Tick(float dt) { current = Mathf.MoveTowards(current, Target, dt * 3.5f); Apply(); }
+            void Apply() { var c = text.color; c.a = baseAlpha * current; text.color = c; }
+        }
+
+        static readonly IconKind[] IconKinds = { IconKind.Undo, IconKind.Restart, IconKind.Play };
+        static readonly string[] KeyNames = { "Z", "R", "Space" };
+
+        HudView hud;
+        StageTheme theme;
+        BackgroundView stars;       // 글씨와 아이콘은 배경에 떠 있는 별을 끌어와서 만든다
+        AudioConductor conductor;
+
+        readonly Image[] bars = new Image[4];
+        readonly Image[] barGlows = new Image[4];
+        // 줄어드는 선의 끝: 빛나는 머리와, 막 타서 사라진 자리에 남는 불씨
+        Image headGlow, headCore;
+        const int EmberCount = 9;
+        readonly Image[] embers = new Image[EmberCount];
+        float ringTarget = 1f, ringShown = 1f;
+
+        bool revealed, overrideReveal;
+        BackgroundView.StarGroup countGroup, introGroup;
+        readonly BackgroundView.StarGroup[] iconGroups = new BackgroundView.StarGroup[3];
+        FadeLabel[] keyLabels;
+        FadeLabel introLabel;
+        CanvasGroup hitGroup;
+        float introAt, introEnd;
+
+        int itemsUsed, itemsTotal;
+        bool itemsReady;
+
+        public static ModernHud Create(RectTransform canvasRoot, HudView owner, StageData stage)
+        {
+            var holder = UiFactory.Rect("ModernHud", canvasRoot);
+            UiFactory.Stretch(holder);
+            var view = holder.gameObject.AddComponent<ModernHud>();
+            view.Build(holder, owner, stage);
+            Current = view;
+            return view;
+        }
+
+        void Build(RectTransform holder, HudView owner, StageData stage)
+        {
+            hud = owner;
+            theme = stage.theme;
+            stars = FindAnyObjectByType<BackgroundView>();   // GameBootstrap이 배경을 먼저 만들어 둔다
+            BuildGrain(holder);
+            BuildRing(holder);
+            BuildHints(holder);
+            introAt = Time.time + 0.9f;
+        }
+
+        static void Center(RectTransform rt, Vector2 position, Vector2 size)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = position;
+            rt.sizeDelta = size;
+        }
+
+        // 필름 질감: 화면 전체에 아주 옅은 흑백 입자를 깔고, 초당 14번쯤 위치를 흔들어 필름처럼 자글거리게 한다.
+        // (맵 위에도 덮이지만 글자·버튼이 읽히는 데 지장이 없을 만큼만)
+        RawImage grain;
+        float grainNext;
+
+        void BuildGrain(RectTransform holder)
+        {
+            const int n = 256;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Point
+            };
+            var rng = new System.Random(7);
+            var px = new Color32[n * n];
+            for (int i = 0; i < px.Length; i++)
+            {
+                float v = (float)rng.NextDouble();
+                byte c = (byte)(v > 0.5f ? 215 : 0);              // 흰 입자도 아주 밝지 않게 (어두운 배경이 뿌옇게 뜨지 않도록)
+                byte a = (byte)(Mathf.Abs(v - 0.5f) * 2f * 255f);
+                px[i] = new Color32(c, c, c, a);
+            }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+
+            var rt = UiFactory.Rect("FilmGrain", holder);
+            UiFactory.Stretch(rt);
+            rt.SetAsFirstSibling();                        // 링과 별 파티클보다는 아래에
+            grain = rt.gameObject.AddComponent<RawImage>();
+            grain.texture = tex;
+            grain.raycastTarget = false;
+            grain.uvRect = new Rect(0f, 0f, 1920f / n, 1080f / n);
+            grain.color = new Color(1f, 1f, 1f, 0.028f * Mathf.Clamp(theme.filmGrain, 0f, 2f));
+        }
+
+        void BuildRing(RectTransform holder)
+        {
+            float side = ModernLayout.RingSide;
+            var track = UiFactory.Img("RingTrack", holder, SpriteFactory.RoundedOutline(22, 2),
+                new Color(theme.dustColor.r, theme.dustColor.g, theme.dustColor.b, 0.12f), Image.Type.Sliced);
+            Center(track.rectTransform, Vector2.zero, new Vector2(side, side));
+            // 번지는 빛을 먼저, 그 위에 밝은 중심선을 그린다 (네온처럼 보이게)
+            for (int i = 0; i < bars.Length; i++)
+            {
+                barGlows[i] = ModernGlow.Line(holder, "RingGlow" + i, theme.ringColor);
+                barGlows[i].rectTransform.anchorMin = barGlows[i].rectTransform.anchorMax = barGlows[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            for (int i = 0; i < bars.Length; i++)
+            {
+                bars[i] = UiFactory.Img("RingBar" + i, holder, null, theme.ringColor);
+                bars[i].rectTransform.anchorMin = bars[i].rectTransform.anchorMax = bars[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            for (int i = 0; i < EmberCount; i++)
+            {
+                embers[i] = UiFactory.Img("Ember" + i, holder, SpriteFactory.SoftCircle(), theme.ringColor);
+                embers[i].rectTransform.anchorMin = embers[i].rectTransform.anchorMax = embers[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            headGlow = UiFactory.Img("RingHeadGlow", holder, SpriteFactory.SoftCircle(), theme.ringColor);
+            headCore = UiFactory.Img("RingHead", holder, SpriteFactory.Circle(), Color.white);
+            foreach (var img in new[] { headGlow, headCore })
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        void BuildHints(RectTransform holder)
+        {
+            keyLabels = new FadeLabel[IconKinds.Length];
+            var hitRoot = UiFactory.Rect("ButtonHits", holder);
+            UiFactory.Stretch(hitRoot);
+            hitGroup = hitRoot.gameObject.AddComponent<CanvasGroup>();
+            hitGroup.blocksRaycasts = false;
+
+            for (int i = 0; i < IconKinds.Length; i++)
+            {
+                var slot = ModernLayout.ButtonSlots[i];
+                var label = UiFactory.Label("Key" + KeyNames[i], holder, KeyNames[i], 26, theme.textMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Center(label.rectTransform, slot + new Vector2(0f, -66f), new Vector2(220f, 40f));
+                keyLabels[i] = new FadeLabel(label);
+
+                // 눈에 보이지 않는 클릭 영역 (아이콘이 모여 있을 때만 받는다)
+                var hit = UiFactory.Rect("Hit" + KeyNames[i], hitRoot);
+                Center(hit, slot, new Vector2(150f, 150f));
+                var img = hit.gameObject.AddComponent<Image>();
+                img.color = new Color(1f, 1f, 1f, 0f);
+                img.raycastTarget = true;
+                img.canvasRenderer.cullTransparentMesh = false;   // 투명해도 클릭은 받는다
+                var button = hit.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;   // 눌러도 색이 변하지 않게(눈에 보이지 않는 영역)
+                button.targetGraphic = img;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                int index = i;
+                button.onClick.AddListener(() => OnIconClicked(index));
+            }
+
+            var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르고 있으면 버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
+            Center(intro.rectTransform, ModernLayout.ButtonsCenter + new Vector2(0f, -64f), new Vector2(470f, 40f));
+            introLabel = new FadeLabel(intro);
+        }
+
+        void OnIconClicked(int index)
+        {
+            if (index == 0) hud.RaiseUndo();
+            else if (index == 1) hud.RaiseReset();
+            else hud.RaisePlay();
+        }
+
+        // ---------------- HudView가 불러 주는 값 ----------------
+
+        public void SetBeats(int used, int total)
+        {
+            ringTarget = total > 0 ? Mathf.Clamp01((total - used) / (float)total) : 0f;
+        }
+
+        public void SetItems(int used, int total)
+        {
+            bool changed = itemsReady && used != itemsUsed;
+            itemsUsed = used;
+            itemsTotal = total;
+            StarSummary = used + " / " + total;
+            if (!itemsReady) { itemsReady = true; return; }
+            if (changed) ShowCount(revealed);
+        }
+
+        /// <summary>Tab을 누른 것과 같은 상태로 만든다 (캡처/검사용)</summary>
+        public void SetRevealOverride(bool on) { overrideReveal = on; }
+
+        // ---------------- 별 파티클 ----------------
+
+        void ShowCount(bool manual)
+        {
+            if (!itemsReady || itemsTotal <= 0) return;
+            var points = ModernGlyphs.Write("* " + itemsUsed + "/" + itemsTotal, TextHeight, TextSpacing);
+            float hold = manual ? -1f : 1.9f;
+            if (countGroup != null && countGroup.IsAlive) { if (stars != null) stars.RegatherStars(countGroup, points, hold); }
+            else countGroup = Gather(points, ModernLayout.CountCenter, hold);
+        }
+
+        BackgroundView.StarGroup Gather(List<Vector2> points, Vector2 center, float hold)
+        {
+            return stars != null ? stars.GatherStars(points, center, hold) : null;
+        }
+
+        void Release(BackgroundView.StarGroup group)
+        {
+            if (stars != null) stars.ReleaseStars(group);
+        }
+
+        void Reveal()
+        {
+            revealed = true;
+            introShown = true;
+            if (introGroup != null) { Release(introGroup); introGroup = null; }
+            introLabel.Target = 0f;
+            ShowCount(true);
+            for (int i = 0; i < IconKinds.Length; i++)
+            {
+                var points = ModernGlyphs.Icon(IconKinds[i], 66f);
+                iconGroups[i] = Gather(points, ModernLayout.ButtonSlots[i], -1f);
+                keyLabels[i].Target = 1f;
+            }
+            hitGroup.blocksRaycasts = true;
+        }
+
+        void Conceal()
+        {
+            revealed = false;
+            Release(countGroup);
+            for (int i = 0; i < IconKinds.Length; i++)
+            {
+                Release(iconGroups[i]);
+                keyLabels[i].Target = 0f;
+            }
+            hitGroup.blocksRaycasts = false;
+        }
+
+        void ShowIntro()
+        {
+            introShown = true;
+            introGroup = Gather(ModernGlyphs.Write("TAB", TextHeight, TextSpacing), ModernLayout.ButtonsCenter + new Vector2(0f, 24f), 4.2f);
+            introLabel.Target = 1f;
+            introEnd = Time.time + 4.2f;
+        }
+
+        // ---------------- 매 프레임 ----------------
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (conductor == null) conductor = FindAnyObjectByType<AudioConductor>();
+            float pulse = conductor != null ? conductor.Pulse : 0f;
+            UpdateRing(dt, pulse);
+            if (grain != null && Time.time >= grainNext)
+            {
+                grainNext = Time.time + 0.07f;
+                grain.uvRect = new Rect(Random.value, Random.value, 1920f / 256f, 1080f / 256f);
+            }
+
+            var kb = Keyboard.current;
+            bool want = overrideReveal || (kb != null && kb.tabKey.isPressed);
+            if (kb != null && kb.spaceKey.wasPressedThisFrame) hud.RaisePlay();
+            if (want && !revealed) Reveal();
+            else if (!want && revealed) Conceal();
+
+            if (!introShown && !revealed && Time.time >= introAt) ShowIntro();
+            if (introEnd > 0f && Time.time >= introEnd) { introLabel.Target = 0f; introEnd = 0f; }
+
+            introLabel.Tick(dt);
+            foreach (var label in keyLabels) label.Tick(dt);
+        }
+
+        // 남은 박 테두리: 맨 위 왼쪽에서 시계 방향으로, 남은 비율만큼 선이 남는다.
+        void UpdateRing(float dt, float pulse)
+        {
+            ringShown = Mathf.Lerp(ringShown, ringTarget, 1f - Mathf.Exp(-dt * 9f));
+            float side = ModernLayout.RingSide, half = side * 0.5f;
+            float remain = Mathf.Clamp01(ringShown) * side * 4f;
+            float th = ModernLayout.RingThickness * (1f + 0.5f * pulse);
+            // 중심선은 밝게(흰빛이 섞인 색), 둘레로 번지는 빛은 테두리 색으로
+            var col = Color.Lerp(theme.ringColor, Color.white, 0.4f);
+            col.a = 0.9f + 0.1f * pulse;
+            var glowCol = theme.ringColor;
+            glowCol.a = Mathf.Clamp01((0.42f + 0.25f * pulse) * theme.glowStrength);
+            float s0 = Mathf.Clamp(remain, 0f, side);
+            float s1 = Mathf.Clamp(remain - side, 0f, side);
+            float s2 = Mathf.Clamp(remain - side * 2f, 0f, side);
+            float s3 = Mathf.Clamp(remain - side * 3f, 0f, side);
+            // 각 변은 시작 쪽을 선 두께의 절반만큼 더 내서, 모서리가 비지 않고 매끈하게 이어지게 한다.
+            float e = th * 0.5f;
+            SetBar(0, s0, true, new Vector2(-half - e, half), th, e, col, glowCol);
+            SetBar(1, s1, false, new Vector2(half, half + e), th, e, col, glowCol);
+            SetBar(2, s2, true, new Vector2(half + e, -half), th, e, col, glowCol, true);
+            SetBar(3, s3, false, new Vector2(-half, -half - e), th, e, col, glowCol, true);
+            UpdateHead(remain, side, half, pulse);
+        }
+
+        // 테두리를 따라 시계 방향으로 remain 만큼 간 지점 (맨 위 왼쪽이 0)
+        static Vector2 PerimeterPoint(float r, float side, float half)
+        {
+            r = Mathf.Clamp(r, 0f, side * 4f);
+            if (r <= side) return new Vector2(-half + r, half);
+            r -= side;
+            if (r <= side) return new Vector2(half, half - r);
+            r -= side;
+            if (r <= side) return new Vector2(half - r, -half);
+            r -= side;
+            return new Vector2(-half, -half + Mathf.Min(r, side));
+        }
+
+        // 선의 끝에 빛나는 머리, 그 앞(이미 지나간 쪽)에는 서서히 꺼지는 불씨
+        void UpdateHead(float remain, float side, float half, float pulse)
+        {
+            float full = side * 4f;
+            bool show = remain > 2f && remain < full - 2f;
+            headGlow.enabled = headCore.enabled = show;
+            for (int i = 0; i < EmberCount; i++) embers[i].enabled = show;
+            if (!show) return;
+
+            float g = theme.glowStrength;
+            var head = PerimeterPoint(remain, side, half);
+            headGlow.rectTransform.anchoredPosition = head;
+            headGlow.rectTransform.sizeDelta = Vector2.one * (46f + 14f * pulse);
+            headGlow.color = WithAlpha(theme.ringColor, (0.65f + 0.2f * pulse) * Mathf.Clamp01(g));
+            headCore.rectTransform.anchoredPosition = head;
+            headCore.rectTransform.sizeDelta = Vector2.one * (9f + 2f * pulse);
+            headCore.color = Color.white;
+
+            for (int i = 0; i < EmberCount; i++)
+            {
+                float k = (i + 1) / (float)(EmberCount + 1);
+                float fade = Mathf.Pow(1f - k, 1.6f);
+                embers[i].rectTransform.anchoredPosition = PerimeterPoint(remain + (i + 1) * 15f, side, half);
+                embers[i].rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(26f, 8f, k);
+                embers[i].color = WithAlpha(theme.ringColor, 0.55f * fade * Mathf.Clamp01(g));
+            }
+        }
+
+        static Color WithAlpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
+
+        // 한 변의 막대. start = 시작점(두께 보정 포함), 가로 변이면 +x(또는 reverse면 -x), 세로 변이면 -y(reverse면 +y)로 뻗는다.
+        void SetBar(int index, float length, bool horizontal, Vector2 start, float thickness, float extra, Color color, Color glowColor, bool reverse = false)
+        {
+            var img = bars[index];
+            var glow = barGlows[index];
+            bool on = length > 0.5f;
+            img.enabled = on;
+            glow.enabled = on;
+            if (!on) return;
+            img.color = color;
+            glow.color = glowColor;
+            float full = length + extra;
+            float dir = horizontal ? (reverse ? -1f : 1f) : (reverse ? 1f : -1f);
+            var center = horizontal ? start + new Vector2(dir * full * 0.5f, 0f) : start + new Vector2(0f, dir * full * 0.5f);
+            var size = horizontal ? new Vector2(full, thickness) : new Vector2(thickness, full);
+            img.rectTransform.anchoredPosition = center;
+            img.rectTransform.sizeDelta = size;
+            // 번지는 빛은 선보다 사방으로 넓게
+            glow.rectTransform.anchoredPosition = center;
+            glow.rectTransform.sizeDelta = size + Vector2.one * 34f;
+        }
+    }
+}

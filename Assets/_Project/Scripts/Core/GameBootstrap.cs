@@ -52,6 +52,19 @@ namespace Dacapo
             boardArea.anchorMax = Vector2.one;
             boardArea.offsetMin = new Vector2(64f, 144f);   // 하단 아이템 안내 영역
             boardArea.offsetMax = new Vector2(-64f, -184f); // 오른쪽 64, 위 184 (상단 바 자리)
+            if (stage.art != null && stage.art.Dream)
+            {
+                // 꿈속 연습실: 섬 두께와 아래 안내 글자까지 여유를 두고 맵을 조금 작게 둔다.
+                boardArea.offsetMin = new Vector2(64f, 190f);
+                boardArea.offsetMax = new Vector2(-64f, -196f);
+            }
+            if (theme.modernUi)
+            {
+                // 모던 UI: 화면 가운데에 정방형 맵 (배치 약속은 ModernLayout)
+                boardArea.anchorMin = boardArea.anchorMax = boardArea.pivot = new Vector2(0.5f, 0.5f);
+                boardArea.sizeDelta = new Vector2(ModernLayout.MapSize, ModernLayout.MapSize);
+                boardArea.anchoredPosition = Vector2.zero;
+            }
             var board = BoardView.Create(boardArea, stage);
 
             var hud = HudView.Build(root, stage);

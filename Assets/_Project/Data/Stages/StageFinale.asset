@@ -36,8 +36,9 @@ MonoBehaviour:
   musicPitchFadeSeconds: 0.22
   musicRestFadeSeconds: 0.12
   pauseMusicOnBeat: 1
+  smoothMusicPause: 1
   pitchUpSemitones: 1
-  song: {fileID: 0}
+  song: {fileID: 8300000, guid: c70469f4a1f8741b2b9e51286600be7e, type: 3}
   stemSong: {fileID: 11400000, guid: 4e15def42d697a7df189ba796fc48619, type: 2}
   chordTest: {fileID: 11400000, guid: 89005edd578d4698bb80d873cee4af92, type: 2}
   chordLayout: 

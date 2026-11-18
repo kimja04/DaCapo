@@ -9,7 +9,7 @@ namespace Dacapo
     /// <summary>모든 합법 상태를 사전 조사한 뒤 완주 가능한 상태만 저장한다. 누락 상태는 완주 불가다.</summary>
     public sealed class RouteMap : ScriptableObject
     {
-        public const string RulesVersion="repeat-release-dc-no-pitch-item-v2";
+        public const string RulesVersion="repeat-release-dc-no-pitch-item-v3-second-marker-free";
         [Serializable] public sealed class Entry
         {
             public string key;
