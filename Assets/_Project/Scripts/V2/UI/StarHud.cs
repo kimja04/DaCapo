@@ -22,12 +22,30 @@ namespace Dacapo.V2
         GameObject finishButton;
         Image finishFill;
         bool finishHighlight;
+        ModernHud modern;   // 모던 UI 테마: 상단 바 대신 숨김 HUD (Tab, 별이 만드는 글씨, 박 테두리)
 
-        public static StarHud Build(RectTransform root, StarStage stage, StageTheme theme)
+        public static StarHud Build(RectTransform root, StarStage stage, StageTheme theme, RectTransform boardGrid = null)
         {
             var hud = new StarHud { theme = theme };
-            hud.Create(root, stage);
+            if (theme.modernUi) hud.CreateModern(root, boardGrid);
+            else hud.Create(root, stage);
             return hud;
+        }
+
+        // 모던 UI: 제목·별·남은 이동·버튼 줄을 만들지 않는다. 남은 이동은 맵 테두리, 별 개수는 별이 만드는 글씨,
+        // 되돌리기·처음부터·완주는 Tab을 누르면 모이는 아이콘(Z / R / Space)이 맡는다. 안내 줄만 남긴다.
+        void CreateModern(RectTransform root, RectTransform boardGrid)
+        {
+            modern = ModernHud.Create(root, theme, () => UndoClicked?.Invoke(), () => ResetClicked?.Invoke(), () => FinishClicked?.Invoke(), boardGrid);
+
+            testInfo = UiFactory.Label("TestInfo", root, "", 20, theme.textMuted, TextAnchor.MiddleLeft);
+            Place(testInfo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1300f, 28f), new Vector2(SideMargin, -TopMargin), new Vector2(0f, 1f));
+
+            message = UiFactory.Label("Message", root, "", 28, theme.textPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
+            message.rectTransform.anchorMin = new Vector2(0f, 1f); message.rectTransform.anchorMax = new Vector2(1f, 1f);
+            message.rectTransform.pivot = new Vector2(0.5f, 1f);
+            message.rectTransform.sizeDelta = new Vector2(-SideMargin * 2f, 36f);
+            message.rectTransform.anchoredPosition = new Vector2(0f, -TopMargin - 60f);
         }
 
         void Create(RectTransform root, StarStage stage)
@@ -114,6 +132,7 @@ namespace Dacapo.V2
 
         public void Render(StarPuzzle p, AimState aim)
         {
+            if (modern != null) { RenderModern(p, aim); return; }
             stars.text = "★ " + p.Stars + " / " + p.StarsTotal;
             string big = ColorUtility.ToHtmlStringRGB(theme.PathColor(p.BudgetUsed / (float)Mathf.Max(1, p.Map.Budget)));
             string small = ColorUtility.ToHtmlStringRGB(theme.textMuted);
@@ -130,6 +149,22 @@ namespace Dacapo.V2
             else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
             else if (p.InExcursion) { text = "도돌이표 나들이: 남은 행동 " + p.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀"; color = StarVisuals.ReturnPoint; }
+            else text = "";
+            message.text = text; message.color = color;
+        }
+
+        void RenderModern(StarPuzzle p, AimState aim)
+        {
+            modern.SetItems(p.Stars, p.StarsTotal);
+            modern.SetBeats(p.BudgetUsed, p.Map.Budget);
+
+            var status = p.Status;
+            string text; Color color = theme.textPrimary;
+            if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
+            else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
+            else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
+            else if (p.InExcursion) { text = "도돌이표 나들이: 남은 행동 " + p.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀"; color = StarVisuals.ReturnPoint; }
+            else if (p.CanFinish) { text = "완주하기 (Enter)"; color = theme.textMuted; }
             else text = "";
             message.text = text; message.color = color;
         }

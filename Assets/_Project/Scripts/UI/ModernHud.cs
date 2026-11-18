@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -25,7 +26,6 @@ namespace Dacapo
         static bool introShown;
 
         // 별이 만드는 글씨: 높이와 점 간격 (간격이 작을수록 점이 많아져 해상도가 높아진다. 별이 모자라면 균등하게 솎아서 쓴다)
-        const float TextHeight = 90f;
         const float TextSpacing = 6f;
 
         sealed class FadeLabel
@@ -42,7 +42,10 @@ namespace Dacapo
         static readonly IconKind[] IconKinds = { IconKind.Undo, IconKind.Restart, IconKind.Play };
         static readonly string[] KeyNames = { "Z", "R", "Space" };
 
-        HudView hud;
+        System.Action onUndo, onReset, onPlay;   // 아이콘 클릭 / Space 키가 부르는 동작 (HudView 또는 v2 StarHud가 연결)
+        RectTransform holderRect;
+        RectTransform frame;        // v2: 맵(직사각형)을 따라가는 박 테두리와 좌우 자리. 비우면 기존 정방형 배치
+        Image ringTrack;
         StageTheme theme;
         BackgroundView stars;       // 글씨와 아이콘은 배경에 떠 있는 별을 끌어와서 만든다
         AudioConductor conductor;
@@ -59,6 +62,7 @@ namespace Dacapo
         BackgroundView.StarGroup countGroup, introGroup;
         readonly BackgroundView.StarGroup[] iconGroups = new BackgroundView.StarGroup[3];
         FadeLabel[] keyLabels;
+        RectTransform[] hitRects;
         FadeLabel introLabel;
         CanvasGroup hitGroup;
         float introAt, introEnd;
@@ -68,23 +72,84 @@ namespace Dacapo
 
         public static ModernHud Create(RectTransform canvasRoot, HudView owner, StageData stage)
         {
+            return Create(canvasRoot, stage.theme, owner.RaiseUndo, owner.RaiseReset, owner.RaisePlay, null);
+        }
+
+        /// <summary>
+        /// 어느 화면에서나 쓰는 생성. frame을 주면 테두리와 좌우 글씨·아이콘 자리가 그 사각형(맵)을 따라간다.
+        /// </summary>
+        public static ModernHud Create(RectTransform canvasRoot, StageTheme theme, Action undo, Action reset, Action play, RectTransform frame)
+        {
             var holder = UiFactory.Rect("ModernHud", canvasRoot);
             UiFactory.Stretch(holder);
             var view = holder.gameObject.AddComponent<ModernHud>();
-            view.Build(holder, owner, stage);
+            view.Build(holder, theme, undo, reset, play, frame);
             Current = view;
             return view;
         }
 
-        void Build(RectTransform holder, HudView owner, StageData stage)
+        void Build(RectTransform holder, StageTheme t, Action undo, Action reset, Action play, RectTransform frameRect)
         {
-            hud = owner;
-            theme = stage.theme;
+            onUndo = undo; onReset = reset; onPlay = play;
+            holderRect = holder;
+            frame = frameRect;
+            theme = t;
             stars = FindAnyObjectByType<BackgroundView>();   // GameBootstrap이 배경을 먼저 만들어 둔다
             BuildGrain(holder);
             BuildRing(holder);
             BuildHints(holder);
             introAt = Time.time + 0.9f;
+        }
+
+        // ---- 배치: frame이 없으면 ModernLayout(정방형 맵), 있으면 그 사각형을 기준으로 계산 ----
+        float TextHeight { get { return frame == null ? 90f : 70f; } }
+
+        Vector2 RingSize()
+        {
+            if (frame == null) return new Vector2(ModernLayout.RingSide, ModernLayout.RingSide);
+            return frame.rect.size + Vector2.one * (ModernLayout.RingGap * 2f);
+        }
+
+        Vector2 RingCenter()
+        {
+            if (frame == null) return Vector2.zero;
+            var p = holderRect.InverseTransformPoint(frame.position);
+            return new Vector2(p.x, p.y);
+        }
+
+        Vector2 CountCenter()
+        {
+            if (frame == null) return ModernLayout.CountCenter;
+            var size = RingSize(); var c = RingCenter();
+            float half = holderRect.rect.width * 0.5f;
+            return new Vector2((-half + (c.x - size.x * 0.5f)) * 0.5f, c.y);
+        }
+
+        Vector2 ButtonsCenter()
+        {
+            if (frame == null) return ModernLayout.ButtonsCenter;
+            var size = RingSize(); var c = RingCenter();
+            float half = holderRect.rect.width * 0.5f;
+            return new Vector2(((c.x + size.x * 0.5f) + half) * 0.5f, c.y);
+        }
+
+        Vector2 ButtonSlot(int i)
+        {
+            if (frame == null) return ModernLayout.ButtonSlots[i];
+            return ButtonsCenter() + new Vector2(0f, ModernLayout.ButtonSlots[i].y);
+        }
+
+        // 아이콘 클릭 영역과 키 글자를 현재 자리로 옮긴다 (보여 줄 때마다)
+        void PlaceHints()
+        {
+            for (int i = 0; i < IconKinds.Length; i++)
+            {
+                var slot = ButtonSlot(i);
+                Center(keyLabels[i].text.rectTransform, slot + new Vector2(0f, -66f), new Vector2(220f, 40f));
+                Center(hitRects[i], slot, new Vector2(150f, 150f));
+            }
+            Center(introLabel.text.rectTransform, ButtonsCenter() + new Vector2(0f, -64f),
+                frame == null ? new Vector2(470f, 40f) : new Vector2(Mathf.Max(200f, holderRect.rect.width * 0.5f - (RingCenter().x + RingSize().x * 0.5f) - 20f), 64f));
         }
 
         static void Center(RectTransform rt, Vector2 position, Vector2 size)
@@ -132,9 +197,9 @@ namespace Dacapo
         void BuildRing(RectTransform holder)
         {
             float side = ModernLayout.RingSide;
-            var track = UiFactory.Img("RingTrack", holder, SpriteFactory.RoundedOutline(22, 2),
+            ringTrack = UiFactory.Img("RingTrack", holder, SpriteFactory.RoundedOutline(22, 2),
                 new Color(theme.dustColor.r, theme.dustColor.g, theme.dustColor.b, 0.12f), Image.Type.Sliced);
-            Center(track.rectTransform, Vector2.zero, new Vector2(side, side));
+            Center(ringTrack.rectTransform, Vector2.zero, new Vector2(side, side));
             // 번지는 빛을 먼저, 그 위에 밝은 중심선을 그린다 (네온처럼 보이게)
             for (int i = 0; i < bars.Length; i++)
             {
@@ -160,6 +225,7 @@ namespace Dacapo
         void BuildHints(RectTransform holder)
         {
             keyLabels = new FadeLabel[IconKinds.Length];
+            hitRects = new RectTransform[IconKinds.Length];
             var hitRoot = UiFactory.Rect("ButtonHits", holder);
             UiFactory.Stretch(hitRoot);
             hitGroup = hitRoot.gameObject.AddComponent<CanvasGroup>();
@@ -167,13 +233,14 @@ namespace Dacapo
 
             for (int i = 0; i < IconKinds.Length; i++)
             {
-                var slot = ModernLayout.ButtonSlots[i];
+                var slot = ButtonSlot(i);
                 var label = UiFactory.Label("Key" + KeyNames[i], holder, KeyNames[i], 26, theme.textMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 Center(label.rectTransform, slot + new Vector2(0f, -66f), new Vector2(220f, 40f));
                 keyLabels[i] = new FadeLabel(label);
 
                 // 눈에 보이지 않는 클릭 영역 (아이콘이 모여 있을 때만 받는다)
                 var hit = UiFactory.Rect("Hit" + KeyNames[i], hitRoot);
+                hitRects[i] = hit;
                 Center(hit, slot, new Vector2(150f, 150f));
                 var img = hit.gameObject.AddComponent<Image>();
                 img.color = new Color(1f, 1f, 1f, 0f);
@@ -188,15 +255,15 @@ namespace Dacapo
             }
 
             var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르고 있으면 버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
-            Center(intro.rectTransform, ModernLayout.ButtonsCenter + new Vector2(0f, -64f), new Vector2(470f, 40f));
+            Center(intro.rectTransform, ButtonsCenter() + new Vector2(0f, -64f), new Vector2(470f, 40f));
             introLabel = new FadeLabel(intro);
         }
 
         void OnIconClicked(int index)
         {
-            if (index == 0) hud.RaiseUndo();
-            else if (index == 1) hud.RaiseReset();
-            else hud.RaisePlay();
+            if (index == 0) { if (onUndo != null) onUndo(); }
+            else if (index == 1) { if (onReset != null) onReset(); }
+            else if (onPlay != null) onPlay();
         }
 
         // ---------------- HudView가 불러 주는 값 ----------------
@@ -227,7 +294,7 @@ namespace Dacapo
             var points = ModernGlyphs.Write("* " + itemsUsed + "/" + itemsTotal, TextHeight, TextSpacing);
             float hold = manual ? -1f : 1.9f;
             if (countGroup != null && countGroup.IsAlive) { if (stars != null) stars.RegatherStars(countGroup, points, hold); }
-            else countGroup = Gather(points, ModernLayout.CountCenter, hold);
+            else countGroup = Gather(points, CountCenter(), hold);
         }
 
         BackgroundView.StarGroup Gather(List<Vector2> points, Vector2 center, float hold)
@@ -244,13 +311,14 @@ namespace Dacapo
         {
             revealed = true;
             introShown = true;
+            PlaceHints();
             if (introGroup != null) { Release(introGroup); introGroup = null; }
             introLabel.Target = 0f;
             ShowCount(true);
             for (int i = 0; i < IconKinds.Length; i++)
             {
                 var points = ModernGlyphs.Icon(IconKinds[i], 66f);
-                iconGroups[i] = Gather(points, ModernLayout.ButtonSlots[i], -1f);
+                iconGroups[i] = Gather(points, ButtonSlot(i), -1f);
                 keyLabels[i].Target = 1f;
             }
             hitGroup.blocksRaycasts = true;
@@ -271,7 +339,8 @@ namespace Dacapo
         void ShowIntro()
         {
             introShown = true;
-            introGroup = Gather(ModernGlyphs.Write("TAB", TextHeight, TextSpacing), ModernLayout.ButtonsCenter + new Vector2(0f, 24f), 4.2f);
+            PlaceHints();
+            introGroup = Gather(ModernGlyphs.Write("TAB", TextHeight, TextSpacing), ButtonsCenter() + new Vector2(0f, 24f), 4.2f);
             introLabel.Target = 1f;
             introEnd = Time.time + 4.2f;
         }
@@ -287,12 +356,12 @@ namespace Dacapo
             if (grain != null && Time.time >= grainNext)
             {
                 grainNext = Time.time + 0.07f;
-                grain.uvRect = new Rect(Random.value, Random.value, 1920f / 256f, 1080f / 256f);
+                grain.uvRect = new Rect(UnityEngine.Random.value, UnityEngine.Random.value, 1920f / 256f, 1080f / 256f);
             }
 
             var kb = Keyboard.current;
             bool want = overrideReveal || (kb != null && kb.tabKey.isPressed);
-            if (kb != null && kb.spaceKey.wasPressedThisFrame) hud.RaisePlay();
+            if (kb != null && kb.spaceKey.wasPressedThisFrame && onPlay != null) onPlay();
             if (want && !revealed) Reveal();
             else if (!want && revealed) Conceal();
 
@@ -303,55 +372,58 @@ namespace Dacapo
             foreach (var label in keyLabels) label.Tick(dt);
         }
 
-        // 남은 박 테두리: 맨 위 왼쪽에서 시계 방향으로, 남은 비율만큼 선이 남는다.
+        // 남은 박 테두리: 맨 위 왼쪽에서 시계 방향으로, 남은 비율만큼 선이 남는다. (가로 w, 세로 h인 사각형. 정방형이면 w == h)
         void UpdateRing(float dt, float pulse)
         {
             ringShown = Mathf.Lerp(ringShown, ringTarget, 1f - Mathf.Exp(-dt * 9f));
-            float side = ModernLayout.RingSide, half = side * 0.5f;
-            float remain = Mathf.Clamp01(ringShown) * side * 4f;
+            var size = RingSize(); var c = RingCenter();
+            float w = size.x, h = size.y, hw = w * 0.5f, hh = h * 0.5f;
+            Center(ringTrack.rectTransform, c, size);
+            float remain = Mathf.Clamp01(ringShown) * (w + h) * 2f;
             float th = ModernLayout.RingThickness * (1f + 0.5f * pulse);
             // 중심선은 밝게(흰빛이 섞인 색), 둘레로 번지는 빛은 테두리 색으로
             var col = Color.Lerp(theme.ringColor, Color.white, 0.4f);
             col.a = 0.9f + 0.1f * pulse;
             var glowCol = theme.ringColor;
             glowCol.a = Mathf.Clamp01((0.42f + 0.25f * pulse) * theme.glowStrength);
-            float s0 = Mathf.Clamp(remain, 0f, side);
-            float s1 = Mathf.Clamp(remain - side, 0f, side);
-            float s2 = Mathf.Clamp(remain - side * 2f, 0f, side);
-            float s3 = Mathf.Clamp(remain - side * 3f, 0f, side);
+            float s0 = Mathf.Clamp(remain, 0f, w);
+            float s1 = Mathf.Clamp(remain - w, 0f, h);
+            float s2 = Mathf.Clamp(remain - w - h, 0f, w);
+            float s3 = Mathf.Clamp(remain - w * 2f - h, 0f, h);
             // 각 변은 시작 쪽을 선 두께의 절반만큼 더 내서, 모서리가 비지 않고 매끈하게 이어지게 한다.
             float e = th * 0.5f;
-            SetBar(0, s0, true, new Vector2(-half - e, half), th, e, col, glowCol);
-            SetBar(1, s1, false, new Vector2(half, half + e), th, e, col, glowCol);
-            SetBar(2, s2, true, new Vector2(half + e, -half), th, e, col, glowCol, true);
-            SetBar(3, s3, false, new Vector2(-half, -half - e), th, e, col, glowCol, true);
-            UpdateHead(remain, side, half, pulse);
+            SetBar(0, s0, true, c + new Vector2(-hw - e, hh), th, e, col, glowCol);
+            SetBar(1, s1, false, c + new Vector2(hw, hh + e), th, e, col, glowCol);
+            SetBar(2, s2, true, c + new Vector2(hw + e, -hh), th, e, col, glowCol, true);
+            SetBar(3, s3, false, c + new Vector2(-hw, -hh - e), th, e, col, glowCol, true);
+            UpdateHead(remain, w, h, c, pulse);
         }
 
-        // 테두리를 따라 시계 방향으로 remain 만큼 간 지점 (맨 위 왼쪽이 0)
-        static Vector2 PerimeterPoint(float r, float side, float half)
+        // 테두리를 따라 시계 방향으로 r 만큼 간 지점 (맨 위 왼쪽이 0)
+        static Vector2 PerimeterPoint(float r, float w, float h)
         {
-            r = Mathf.Clamp(r, 0f, side * 4f);
-            if (r <= side) return new Vector2(-half + r, half);
-            r -= side;
-            if (r <= side) return new Vector2(half, half - r);
-            r -= side;
-            if (r <= side) return new Vector2(half - r, -half);
-            r -= side;
-            return new Vector2(-half, -half + Mathf.Min(r, side));
+            float hw = w * 0.5f, hh = h * 0.5f;
+            r = Mathf.Clamp(r, 0f, (w + h) * 2f);
+            if (r <= w) return new Vector2(-hw + r, hh);
+            r -= w;
+            if (r <= h) return new Vector2(hw, hh - r);
+            r -= h;
+            if (r <= w) return new Vector2(hw - r, -hh);
+            r -= w;
+            return new Vector2(-hw, -hh + Mathf.Min(r, h));
         }
 
         // 선의 끝에 빛나는 머리, 그 앞(이미 지나간 쪽)에는 서서히 꺼지는 불씨
-        void UpdateHead(float remain, float side, float half, float pulse)
+        void UpdateHead(float remain, float w, float h, Vector2 c, float pulse)
         {
-            float full = side * 4f;
+            float full = (w + h) * 2f;
             bool show = remain > 2f && remain < full - 2f;
             headGlow.enabled = headCore.enabled = show;
             for (int i = 0; i < EmberCount; i++) embers[i].enabled = show;
             if (!show) return;
 
             float g = theme.glowStrength;
-            var head = PerimeterPoint(remain, side, half);
+            var head = c + PerimeterPoint(remain, w, h);
             headGlow.rectTransform.anchoredPosition = head;
             headGlow.rectTransform.sizeDelta = Vector2.one * (46f + 14f * pulse);
             headGlow.color = WithAlpha(theme.ringColor, (0.65f + 0.2f * pulse) * Mathf.Clamp01(g));
@@ -363,7 +435,7 @@ namespace Dacapo
             {
                 float k = (i + 1) / (float)(EmberCount + 1);
                 float fade = Mathf.Pow(1f - k, 1.6f);
-                embers[i].rectTransform.anchoredPosition = PerimeterPoint(remain + (i + 1) * 15f, side, half);
+                embers[i].rectTransform.anchoredPosition = c + PerimeterPoint(remain + (i + 1) * 15f, w, h);
                 embers[i].rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(26f, 8f, k);
                 embers[i].color = WithAlpha(theme.ringColor, 0.55f * fade * Mathf.Clamp01(g));
             }

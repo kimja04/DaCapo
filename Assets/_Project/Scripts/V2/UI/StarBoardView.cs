@@ -25,6 +25,9 @@ namespace Dacapo.V2
         Vector2Int[] travelCells;
         float travelProgress;
 
+        /// <summary>칸이 그려지는 사각형 (모던 HUD가 테두리와 좌우 자리를 맞출 때 씀)</summary>
+        public RectTransform GridRect { get { return grid; } }
+
         public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme)
         {
             var view = area.gameObject.AddComponent<StarBoardView>();

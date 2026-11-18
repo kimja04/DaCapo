@@ -52,7 +52,7 @@ namespace Dacapo.V2
             boardArea.offsetMax = new Vector2(-64f, -230f);
             var board = StarBoardView.Create(boardArea, map, theme);
 
-            var hud = StarHud.Build(root, stage, theme);
+            var hud = StarHud.Build(root, stage, theme, board.GridRect);
             var inventory = InventoryBar.Build(root, theme);
             var result = StarResultPanel.Build(root, theme); // 가장 위에 그려지도록 마지막
 
