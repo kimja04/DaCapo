@@ -9,7 +9,7 @@ namespace Dacapo.V2
     /// 조작 (docs/prototype-v2.md 3장)
     ///   이동      : 방향키 / WASD (누르고 있으면 계속), 옆 칸 클릭
     ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키 또는 강조된 칸 클릭. Esc 또는 같은 숫자키로 취소
-    ///               다카포·도돌이표는 고르는 즉시 발동. 나들이 중 도돌이표(5)는 조기 복귀
+    ///               다카포·도돌이표는 고르는 즉시 발동. 나들이 중 도돌이표(5)는 취소 또는 조기 복귀
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
     ///   되돌리기  : Z / Backspace,  처음부터: R  (결과 화면에서도)
     /// </summary>
@@ -79,6 +79,15 @@ namespace Dacapo.V2
             if (status == PlayStatus.Finished)
             {
                 result.Show(puzzle.Stars, puzzle.StarsTotal, puzzle.Rating, puzzle.Map.Settings.starRatingThresholds != null ? puzzle.Map.Settings.starRatingThresholds.Length : 3);
+                if (audioOut != null && audioOut.Ready)
+                {
+                    result.SetProgress("경로 연주 준비 중  ·  Esc 건너뛰기");
+                    audioOut.BeginReplay(puzzle, (beat, total, cell) =>
+                    {
+                        board.PlayEnter(cell);
+                        result.SetProgress($"경로 연주  {beat} / {total}박  ·  Esc 건너뛰기");
+                    }, () => result.SetProgress("경로 연주 완료"));
+                }
                 if (logActions) Debug.Log("[V2] 완주: 별 " + puzzle.Stars + " / " + puzzle.StarsTotal + ", 별점 " + puzzle.Rating + ", 이동 " + puzzle.BudgetUsed + " / " + puzzle.Map.Budget);
             }
             else if (before == PlayStatus.Finished) result.Hide();
@@ -117,12 +126,17 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (syncopationPath != null || result.IsVisible || puzzle.IsFinished) return;
+            if (!inventory.HasSlot(item) || syncopationPath != null || result.IsVisible || puzzle.IsFinished) return;
             heldDir = null;
             if (aim.Active && aim.Item == item) { aim.Cancel(); Render(); return; } // 같은 숫자키 = 취소
             if (!AimState.NeedsTarget(item))
             {
-                // 다카포·도돌이표: 바로 발동 (나들이 중 도돌이표 = 조기 복귀)
+                if (item == ItemKind.Repeat && puzzle.CanCancelRepeat)
+                {
+                    aim.Cancel();
+                    puzzle.TryUse(item);
+                    return;
+                }
                 string label = item == ItemKind.Repeat && puzzle.InExcursion ? "조기 복귀" : StarVisuals.ItemName(item);
                 Act(() => puzzle.TryUse(item), label);
                 return;
@@ -228,7 +242,16 @@ namespace Dacapo.V2
         {
             if (kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame) { Undo(); return; }
             if (kb.rKey.wasPressedThisFrame) { ResetPuzzle(); return; }
-            if (result.IsVisible) { heldDir = null; return; }
+            if (result.IsVisible)
+            {
+                heldDir = null;
+                if (kb.escapeKey.wasPressedThisFrame && audioOut != null && audioOut.IsReplaying)
+                {
+                    audioOut.SkipReplay();
+                    result.SetProgress("경로 연주 건너뜀");
+                }
+                return;
+            }
 
             if (kb.escapeKey.wasPressedThisFrame && aim.Active) { aim.Cancel(); Render(); return; }
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { Finish(); return; }

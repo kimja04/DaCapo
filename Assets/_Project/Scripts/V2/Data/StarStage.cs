@@ -14,6 +14,18 @@ namespace Dacapo.V2
         public string stageLabel = "PROTOTYPE V2";
         public string title = "경로가 곧 음악";
 
+        [TextArea] public string playHint;
+
+        [Header("아이템 연습")]
+        public bool isItemLesson;
+        public ItemKind lessonItem;
+        public string lessonTerm;
+        [TextArea] public string lessonMeaning;
+        [TextArea] public string lessonEffect;
+        [TextArea] public string lessonGoal;
+        [TextArea] public string heldHint;
+        [TextArea] public string usedHint;
+
         [Header("맵: # 벽  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
         [TextArea(7, 14)]
         public string layout =

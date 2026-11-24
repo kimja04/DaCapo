@@ -32,6 +32,7 @@ namespace Dacapo.V2
         GainEnvelope fullMix = new GainEnvelope(1f), drumMix = new GainEnvelope(0f), master = new GainEnvelope(1f);
 
         public BarClock Clock { get { return clock; } }
+        public double SegmentStartDsp => segDsp;
         public bool IsStarted { get { return started; } }
         public bool HasDrums { get { return hasDrums; } }
         public bool DrumsOnly { get { return drumsOnly; } }

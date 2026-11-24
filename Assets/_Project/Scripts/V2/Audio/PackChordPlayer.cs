@@ -117,8 +117,12 @@ namespace Dacapo.V2
         /// <summary>time(dspTime)에 맞춰 예약합니다.</summary>
         public int PlayAt(int degree, bool high, double time)
         {
-            int pattern = ChoosePattern(degree);
-            var clip = pattern >= 0 ? chords.Clip(degree, pattern, high) : null;
+            return PlayPatternAt(degree, ChoosePattern(degree), high, time);
+        }
+
+        public int PlayPatternAt(int degree, int pattern, bool high, double time)
+        {
+            var clip = chords.Clip(degree, pattern, high);
             if (clip == null) return -1;
             double now = AudioSettings.dspTime;
             time = Math.Max(time, now + MinScheduleLead);

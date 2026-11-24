@@ -6,8 +6,29 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Project/Scenes/BrainHub.unity
+    guid: 4c5561f5f4f54dac94e8e46d508a04bc
+  - enabled: 1
     path: Assets/_Project/Scenes/Game.unity
     guid: 03d4300b27dda40d293cf9f0199dfd5a
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainTutorial.unity
+    guid: 11447e5607e048b188e6ce33a636de61
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainStage01.unity
+    guid: 416fba7bfad747a6b1cde8866b1a8295
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainStage02.unity
+    guid: 4b256a20553e4e3b961381910303fdaf
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainStage03.unity
+    guid: 23efe484679345938f7a3f71bddba8e2
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainStage04.unity
+    guid: 00f460655fc3491a984a2596abb58827
+  - enabled: 1
+    path: Assets/_Project/Scenes/Brain/BrainStage05.unity
+    guid: 88c4ee7196604136bd39523f33eaa878
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

@@ -14,15 +14,29 @@ namespace Dacapo.V2
         [Tooltip("보여 줄 스테이지 (StarStage 파일)")]
         public StarStage stage;
 
-        void Start()
+        [HideInInspector] public string hubScene;
+        public Sprite background;
+        [System.NonSerialized] public System.Action onLessonCompleted;
+        [System.NonSerialized] public System.Action startAfterLesson;
+
+        internal static void EnsureEventSystem()
+        {
+            if (Object.FindAnyObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem", typeof(EventSystem));
+                es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+            }
+        }
+
+        System.Collections.IEnumerator Start()
         {
             if (stage == null || stage.theme == null)
             {
                 Debug.LogError("StarBootstrap: stage 또는 stage.theme이 비어 있습니다. 메뉴 Dacapo > V2 > Setup Scene을 먼저 실행하세요.");
-                return;
+                yield break;
             }
             var map = stage.Map;
-            if (!map.IsUsable) { Debug.LogError("StarBootstrap: 맵을 쓸 수 없습니다. " + string.Join(", ", map.Problems), stage); return; }
+            if (!map.IsUsable) { Debug.LogError("StarBootstrap: 맵을 쓸 수 없습니다. " + string.Join(", ", map.Problems), stage); yield break; }
 
             var theme = stage.theme;
             UiFactory.SetFont(theme);
@@ -31,19 +45,37 @@ namespace Dacapo.V2
                 Camera.main.clearFlags = CameraClearFlags.SolidColor;
                 Camera.main.backgroundColor = theme.background;
             }
-            if (Object.FindAnyObjectByType<EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem", typeof(EventSystem));
-                es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-            }
+            EnsureEventSystem();
             if (Object.FindAnyObjectByType<AudioListener>() == null && Camera.main != null)
                 Camera.main.gameObject.AddComponent<AudioListener>();
 
             var canvas = UiFactory.CreateCanvas();
+            canvas.transform.SetParent(transform, false);
             var root = (RectTransform)canvas.transform;
 
             // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
-            if (theme.modernUi) BackgroundView.Build(root, theme);
+            var backdrop = theme.modernUi ? BackgroundView.Build(root, theme) : null;
+            if (background != null)
+            {
+                var art = UiFactory.Img("StageBackground", backdrop != null ? backdrop.transform : root, background, Color.white);
+                UiFactory.Stretch(art.rectTransform);
+                art.rectTransform.SetSiblingIndex(1);
+            }
+
+            if (stage.isItemLesson)
+            {
+                bool ready = false;
+                var intro = StarHud.CreateLessonIntro(root, stage, () => ready = true, out var advance);
+                while (!ready)
+                {
+                    yield return null;
+                    var keyboard = UnityEngine.InputSystem.Keyboard.current;
+                    if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+                        advance();
+                }
+                Destroy(intro);
+                yield return null;
+            }
 
             // 보드: 상단 HUD(위 230)와 인벤토리 바(아래 150) 사이
             var boardArea = UiFactory.Rect("BoardArea", root);
@@ -53,13 +85,29 @@ namespace Dacapo.V2
             var board = StarBoardView.Create(boardArea, map, theme);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
-            var inventory = InventoryBar.Build(root, theme);
-            var result = StarResultPanel.Build(root, theme); // 가장 위에 그려지도록 마지막
+            var inventory = InventoryBar.Build(root, theme, map);
+            System.Action returnToMap = null;
+            if (!string.IsNullOrEmpty(hubScene))
+            {
+                returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(hubScene);
+                BrainHub.AddReturnButton(root, theme, returnToMap);
+            }
+            var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson);
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
 
             var puzzle = new StarPuzzle(map);
+            if (onLessonCompleted != null)
+            {
+                void SaveWhenFinished()
+                {
+                    if (!puzzle.IsFinished) return;
+                    puzzle.Changed -= SaveWhenFinished;
+                    onLessonCompleted();
+                }
+                puzzle.Changed += SaveWhenFinished;
+            }
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
         }

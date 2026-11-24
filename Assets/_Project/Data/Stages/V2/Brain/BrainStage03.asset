@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
+  m_Name: BrainStage03
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
+  stageLabel: BRAIN 03
+  title: 기억의 분기
+  playHint: "당김음을 주운 뒤 3을 누르고 ㄱ자 경로를 세 걸음으로 지정하세요."
+  layout: "#########\n.*.###.*.\n.#D###.#.\n*#~NS..#.\n####.#.#.\n##...#*..\n#########"
+  budget: 22
+  minStarsToFinish: 2
+  autoFinishAtStars: 4
+  starRatingThresholds: 020000000300000004000000i
+  repeatMaxMoves: 8
+  repeatClearsExcursion: 0
+  pitchUpSemitones: 12
+  theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
+  sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
+  soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
+  chordSeed: 86810
+  chordLayout: 

@@ -12,13 +12,15 @@ namespace Dacapo.V2
 
     /// <summary>
     /// 경로 기록 한 줄 (docs/prototype-v2.md 6-3). 행동 1번마다 1개, 자동 복귀는 따로 1개.
-    /// 코드 도수와 패턴은 6단계에서 소리 쪽이 같은 순서로 따로 기록합니다.
+    /// 소리 담당이 칸별 도수와 연주한 패턴을 기록합니다.
     /// </summary>
     public sealed class ActionRecord
     {
         public ActionKind Kind;
         public int From;          // 행동 전 칸
         public int[] Cells;       // 들어간 칸 순서 (글리산도는 지나간 칸 전부, 마지막이 멈춘 칸)
+        public int[] Degrees;
+        public int LandingPattern;
         public int HighFrom;      // Cells 중 이 위치부터 높은 버전으로 울림 (Cells.Length면 전부 낮음)
         public bool Auto;         // 자동 복귀
         public int Cell { get { return Cells[Cells.Length - 1]; } }
@@ -71,6 +73,7 @@ namespace Dacapo.V2
         public int Count(ItemKind item) { return state.Count(item); }
         public bool PitchUp { get { return state.PitchUp; } }
         public bool InExcursion { get { return state.InExcursion; } }
+        public bool CanCancelRepeat => StarRules.CanCancelRepeat(map, state);
         public int ExcursionLeft { get { return state.InExcursion ? state.ExcursionLeft : 0; } }
         public Vector2Int? ReturnPoint { get { return state.InExcursion ? map.CellOf(state.ReturnPos) : (Vector2Int?)null; } }
         public bool IsFinished { get { return state.Finished; } }
@@ -162,7 +165,7 @@ namespace Dacapo.V2
             return TryAct(StarRules.ActionOf(item), target);
         }
 
-        /// <summary>방향이 필요 없는 아이템 (다카포, 도돌이표). 나들이 중 도돌이표는 조기 복귀</summary>
+        /// <summary>방향이 필요 없는 아이템 (다카포, 도돌이표). 나들이 중 도돌이표는 취소 또는 조기 복귀</summary>
         public bool TryUse(ItemKind item)
         {
             if (item == ItemKind.Repeat && state.InExcursion) return TryReturn();
@@ -172,10 +175,12 @@ namespace Dacapo.V2
             return false;
         }
 
-        /// <summary>도돌이표 조기 복귀 (예산 0)</summary>
+        /// <summary>이동 전에는 도돌이표 발동을 취소하고, 이동 후에는 조기 복귀합니다.</summary>
         public bool TryReturn()
         {
             if (!state.InExcursion) { Reject(state.Finished ? RejectReason.Finished : RejectReason.NotInExcursion); return false; }
+            // 이동 전에는 도돌이표 시작이 마지막 행동이므로 시작 직전 상태와 기록을 복원한다.
+            if (CanCancelRepeat) return Undo();
             return TryAct(ActionKind.RepeatReturn, map.CellOf(state.ReturnPos));
         }
 

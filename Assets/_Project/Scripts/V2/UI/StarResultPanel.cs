@@ -18,14 +18,14 @@ namespace Dacapo.V2
 
         public bool IsVisible { get { return root != null && root.activeSelf; } }
 
-        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme)
+        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null)
         {
             var panel = new StarResultPanel { theme = theme };
-            panel.Create(canvasRoot);
+            panel.Create(canvasRoot, returnToMap, startStage);
             return panel;
         }
 
-        void Create(RectTransform canvasRoot)
+        void Create(RectTransform canvasRoot, Action returnToMap, Action startStage)
         {
             var dim = UiFactory.Img("ResultDim", canvasRoot, null, theme.resultDim);
             UiFactory.Stretch(dim.rectTransform);
@@ -33,7 +33,7 @@ namespace Dacapo.V2
             root = dim.gameObject;
 
             var card = UiFactory.Img("Card", dim.rectTransform, SpriteFactory.RoundedRect(36), theme.resultCard, Image.Type.Sliced);
-            card.rectTransform.sizeDelta = new Vector2(760f, 520f);
+            card.rectTransform.sizeDelta = new Vector2(760f, startStage == null ? 520f : 710f);
             var border = UiFactory.Img("Border", card.rectTransform, SpriteFactory.RoundedOutline(36, 4), theme.resultBorder, Image.Type.Sliced);
             UiFactory.Stretch(border.rectTransform);
 
@@ -42,8 +42,15 @@ namespace Dacapo.V2
             rating = Line(card.rectTransform, "Rating", "", 84, theme.starOn, 0f, FontStyle.Bold);
             progress = Line(card.rectTransform, "Progress", "", 24, theme.textMuted, -80f, FontStyle.Normal);
 
-            Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(-170f, -180f), theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
-            Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(170f, -180f), theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
+            float width = returnToMap == null ? 300f : 220f;
+            float undoX = returnToMap == null ? -170f : -236f;
+            float retryX = returnToMap == null ? 170f : 0f;
+            Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(undoX, -180f), width, theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
+            Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(retryX, -180f), width, theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
+            if (returnToMap != null)
+                Button(card.rectTransform, "MapSelectButton", "맵 선택", new Vector2(236f, -180f), width, theme.buttonFill, theme.textPrimary, returnToMap);
+            if (startStage != null)
+                Button(card.rectTransform, "StartStage", "본 스테이지 시작", new Vector2(0f, -280f), 380f, theme.playFill, theme.playIcon, startStage);
             root.SetActive(false);
         }
 
@@ -55,11 +62,11 @@ namespace Dacapo.V2
             return t;
         }
 
-        void Button(RectTransform parent, string name, string text, Vector2 pos, Color fill, Color textColor, Action onClick)
+        void Button(RectTransform parent, string name, string text, Vector2 pos, float width, Color fill, Color textColor, Action onClick)
         {
             var bg = UiFactory.Img(name, parent, SpriteFactory.RoundedRect(26), fill, Image.Type.Sliced);
             bg.raycastTarget = true;
-            bg.rectTransform.sizeDelta = new Vector2(300f, 84f);
+            bg.rectTransform.sizeDelta = new Vector2(width, 84f);
             bg.rectTransform.anchoredPosition = pos;
             var label = UiFactory.Label("Label", bg.rectTransform, text, 30, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(label.rectTransform);
@@ -77,7 +84,7 @@ namespace Dacapo.V2
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < maxRating; i++) sb.Append("<color=#").Append(i < ratingStars ? on : off).Append(">★</color>");
             rating.text = sb.ToString();
-            progress.text = "경로 재생은 6단계에서 추가됩니다";
+            progress.text = "";
             root.SetActive(true);
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -35,12 +36,16 @@ namespace Dacapo.V2
         PackBackingPlayer backing;
         PackChordPlayer chords;
         StarSfx sfx;
+        Coroutine replay;
+        bool resultAudio;
+        const double ReplayFade = 0.25;
         ChordBoard board;
 
         public event Action Changed;
         public ChordTiming Timing { get; private set; }
         public ChordBacking Backing { get; private set; }
         public bool ShowLabels { get; private set; }
+        public bool IsReplaying => replay != null;
         public bool Ready { get; private set; }
         public SoundPack Pack { get { return packs.Count > 0 ? packs[packIndex] : null; } }
         public string Instrument { get { return source != null ? source.Instrument : ""; } }
@@ -149,12 +154,15 @@ namespace Dacapo.V2
                 var r = records[i];
                 ItemKind used;
                 if (StarRules.ItemOf(r.Kind, out used)) sfx.Play(SfxKind.ItemUse);
+                r.Degrees = new int[r.Cells.Length];
+                for (int cell = 0; cell < r.Cells.Length; cell++)
+                    r.Degrees[cell] = DegreeAt(map.CellOf(r.Cells[cell]));
                 if (r.Kind == ActionKind.RepeatStart) continue; // 제자리: 코드는 그대로 울리게 둔다
                 int last = r.Cells.Length - 1;
-                int degree = DegreeAt(map.CellOf(r.Cells[last]));
+                int degree = r.Degrees[last];
                 bool high = r.IsHigh(last);
-                if (r.Auto) chords.PlayAt(degree, high, chords.BoundaryAfterNow(settings.autoReturnTiming));
-                else chords.Play(degree, high, Timing);
+                r.LandingPattern = r.Auto ? chords.PlayAt(degree, high, chords.BoundaryAfterNow(settings.autoReturnTiming))
+                    : chords.Play(degree, high, Timing);
             }
             if (step.Gained != 0)
             {
@@ -173,7 +181,66 @@ namespace Dacapo.V2
 
         public void OnRejected() { if (sfx != null) sfx.Play(SfxKind.Soft); }
         public void OnFailed() { if (sfx != null) sfx.Play(SfxKind.Hard); }
-        public void OnUndoOrReset() { if (chords != null) chords.Silence(); }
+        public void BeginReplay(StarPuzzle puzzle, Action<int, int, Vector2Int> onCell, Action onEnd)
+        {
+            if (!Ready || resultAudio) return;
+            resultAudio = true;
+            replay = StartCoroutine(ReplayRoute(puzzle.Records, onCell, onEnd));
+        }
+
+        IEnumerator ReplayRoute(IReadOnlyList<ActionRecord> records, Action<int, int, Vector2Int> onCell, Action onEnd)
+        {
+            // 자동 완주는 마지막 이동의 OnAction보다 먼저 통지된다.
+            yield return null;
+            chords.Silence();
+            backing.Play(backing.LoopStartBar);
+            while (!backing.IsStarted) yield return null;
+            double start = backing.SegmentStartDsp;
+            double beat = backing.Clock.BeatSeconds;
+            for (int i = 0; i < records.Count; i++)
+            {
+                var record = records[i];
+                double interval = Math.Min(beat / 4, beat / record.Cells.Length);
+                for (int j = 0; j < record.Cells.Length; j++)
+                {
+                    double when = start + i * beat + j * interval;
+                    while (AudioSettings.dspTime < when - 0.09) yield return null;
+                    var cell = map.CellOf(record.Cells[j]);
+                    int degree = record.Degrees != null ? record.Degrees[j] : DegreeAt(cell);
+                    int pattern = j == record.Cells.Length - 1 ? record.LandingPattern : 0;
+                    if (pattern < 0 || pattern >= source.PatternCount(degree)) pattern = 0;
+                    chords.PlayPatternAt(degree, pattern, record.IsHigh(j), when);
+                    while (AudioSettings.dspTime < when) yield return null;
+                    onCell(i + 1, records.Count, cell);
+                }
+            }
+            double end = start + records.Count * beat;
+            backing.FadeOut(end, ReplayFade);
+            while (AudioSettings.dspTime < end) yield return null;
+            chords.Silence();
+            while (AudioSettings.dspTime < end + ReplayFade) yield return null;
+            backing.Stop();
+            replay = null;
+            onEnd();
+        }
+
+        public void SkipReplay()
+        {
+            if (replay == null) return;
+            StopCoroutine(replay);
+            replay = null;
+            chords.Silence();
+            backing.FadeOut(backing.EarliestTime, ReplayFade);
+        }
+
+        public void OnUndoOrReset()
+        {
+            if (chords != null) chords.Silence();
+            if (!resultAudio) return;
+            SkipReplay();
+            resultAudio = false;
+            backing.Play(Pack.startBar);
+        }
 
         // ---------------- 테스트 전환 ----------------
 
@@ -207,6 +274,7 @@ namespace Dacapo.V2
 
         void Update()
         {
+            if (resultAudio) return;
             var kb = Keyboard.current;
             if (kb == null || settings == null || packs.Count == 0) return;
             if (kb.f9Key.wasPressedThisFrame)

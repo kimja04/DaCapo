@@ -24,29 +24,39 @@ namespace Dacapo.V2
         StageTheme theme;
         readonly Slot[] slots = new Slot[StarMap.ItemTypes];
 
-        public static InventoryBar Build(RectTransform root, StageTheme theme)
+        public bool HasSlot(ItemKind item) => slots[(int)item] != null;
+
+        public static InventoryBar Build(RectTransform root, StageTheme theme, StarMap map = null)
         {
             var bar = new InventoryBar { theme = theme };
-            bar.Create(root);
+            bar.Create(root, map);
             return bar;
         }
 
-        void Create(RectTransform root)
+        void Create(RectTransform root, StarMap map)
         {
             var panel = UiFactory.Rect("InventoryBar", root);
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0f);
             panel.pivot = new Vector2(0.5f, 0f);
-            float width = StarMap.ItemTypes * SlotWidth + (StarMap.ItemTypes - 1) * Gap;
+            var available = new bool[StarMap.ItemTypes];
+            if (map == null) Array.Fill(available, true);
+            else for (int cell = 0; cell < map.CellCount; cell++)
+                if (StarMap.TryItemOf(map.KindAt(cell), out var kind)) available[(int)kind] = true;
+            int count = Array.FindAll(available, present => present).Length;
+            if (count == 0) return;
+            float width = count * SlotWidth + (count - 1) * Gap;
+            int column = 0;
             panel.sizeDelta = new Vector2(width, SlotHeight);
             panel.anchoredPosition = new Vector2(0f, Bottom);
             for (int i = 0; i < StarMap.ItemTypes; i++)
             {
                 var item = (ItemKind)i;
+                if (!available[i]) continue;
                 var rt = UiFactory.Rect("Slot" + (i + 1), panel);
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
                 rt.pivot = new Vector2(0f, 0.5f);
                 rt.sizeDelta = new Vector2(SlotWidth, SlotHeight);
-                rt.anchoredPosition = new Vector2(i * (SlotWidth + Gap), 0f);
+                rt.anchoredPosition = new Vector2(column++ * (SlotWidth + Gap), 0f);
                 var s = new Slot();
                 s.bg = rt.gameObject.AddComponent<Image>();
                 s.bg.sprite = SpriteFactory.RoundedRect(22); s.bg.type = Image.Type.Sliced; s.bg.color = theme.buttonFill;
@@ -74,12 +84,14 @@ namespace Dacapo.V2
             {
                 var item = (ItemKind)i;
                 var s = slots[i];
+                if (s == null) continue;
                 bool returnSlot = item == ItemKind.Repeat && p.InExcursion;
                 int count = p.Count(item);
                 bool available = returnSlot || count > 0;
                 bool isSelected = selected.HasValue && selected.Value == item;
                 s.count.text = returnSlot ? "" : "×" + count;
-                s.name.text = returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : StarVisuals.ItemName(item);
+                s.name.text = p.CanCancelRepeat && returnSlot ? "취소" :
+                    returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : StarVisuals.ItemName(item);
                 float alpha = available ? 1f : 0.35f;
                 var c = StarVisuals.ItemColor(item);
                 s.icon.color = new Color(c.r, c.g, c.b, alpha);

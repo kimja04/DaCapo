@@ -18,6 +18,7 @@ namespace Dacapo.V2
         const float BarHeight = 112f, SideMargin = 64f, TopMargin = 40f;
 
         StageTheme theme;
+        StarStage stage;
         Text stars, moves, message, testInfo, finishLabel;
         GameObject finishButton;
         Image finishFill;
@@ -26,17 +27,96 @@ namespace Dacapo.V2
 
         public static StarHud Build(RectTransform root, StarStage stage, StageTheme theme, RectTransform boardGrid = null)
         {
-            var hud = new StarHud { theme = theme };
+            var hud = new StarHud { theme = theme, stage = stage };
             if (theme.modernUi) hud.CreateModern(root, boardGrid);
             else hud.Create(root, stage);
             return hud;
         }
 
-        // 모던 UI: 제목·별·남은 이동·버튼 줄을 만들지 않는다. 남은 이동은 맵 테두리, 별 개수는 별이 만드는 글씨,
+        internal static GameObject CreateLessonIntro(RectTransform root, StarStage stage, Action begin, out Action advance)
+        {
+            var theme = stage.theme;
+            var dim = UiFactory.Img("LessonIntro", root, null, theme.resultDim);
+            UiFactory.Stretch(dim.rectTransform);
+            dim.raycastTarget = true;
+
+            var card = UiFactory.Img("LessonCard", dim.transform, SpriteFactory.RoundedRect(36), theme.resultCard, Image.Type.Sliced);
+            card.rectTransform.anchorMin = new Vector2(0.08f, 0.5f);
+            card.rectTransform.anchorMax = new Vector2(0.92f, 0.5f);
+            card.rectTransform.sizeDelta = new Vector2(0f, 520f);
+            Text Line(string name, int size, float y, float height, Color color, FontStyle style)
+            {
+                var label = UiFactory.Label(name, card.transform, "", size, color, TextAnchor.MiddleCenter, style);
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+                label.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+                label.rectTransform.sizeDelta = new Vector2(-72f, height);
+                label.rectTransform.anchoredPosition = new Vector2(0f, y);
+                return label;
+            }
+
+            Image LessonButton(string name, float width, float x, Color fill, Color ink, out Text caption)
+            {
+                var button = UiFactory.Img(name, card.transform, SpriteFactory.RoundedRect(24), fill, Image.Type.Sliced);
+                button.rectTransform.sizeDelta = new Vector2(width, 72f);
+                button.rectTransform.anchoredPosition = new Vector2(x, -185f);
+                button.raycastTarget = true;
+                caption = UiFactory.Label("Label", button.transform, "", 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                UiFactory.Stretch(caption.rectTransform);
+                return button;
+            }
+
+            var title = Line("Title", 52, 173f, 74f, theme.textPrimary, FontStyle.Bold);
+            var detail = Line("Detail", 32, 66f, 120f, theme.textPrimary, FontStyle.Normal);
+            var instruction = Line("Instruction", 28, -65f, 118f, theme.textMuted, FontStyle.Normal);
+            var nextButton = LessonButton("LessonNext", 340f, 0f, theme.playFill, theme.playIcon, out var next);
+            var backButton = LessonButton("LessonBack", 172f, -280f, theme.buttonFill, theme.textPrimary, out var back);
+            back.text = "이전";
+            bool hasMeaning = !string.IsNullOrWhiteSpace(stage.lessonMeaning);
+            bool practice = false;
+            int advancedFrame = -1;
+
+            void ShowPage(bool showPractice)
+            {
+                practice = showPractice;
+                title.text = practice ? stage.title + " 연습" : stage.title;
+                detail.text = practice ? stage.lessonEffect : stage.lessonTerm;
+                instruction.text = practice
+                    ? (string.IsNullOrEmpty(stage.lessonGoal) ? stage.playHint : stage.lessonGoal)
+                    : stage.lessonMeaning;
+                next.text = practice ? "연습 시작 (Enter)" : "다음 (Enter)";
+                backButton.gameObject.SetActive(practice && hasMeaning);
+            }
+
+            void Advance()
+            {
+                if (advancedFrame == Time.frameCount) return;
+                advancedFrame = Time.frameCount;
+                if (practice) begin();
+                else ShowPage(true);
+            }
+
+            AddButton(nextButton.gameObject, nextButton, Advance);
+            AddButton(backButton.gameObject, backButton, () => ShowPage(false));
+            ShowPage(!hasMeaning);
+            advance = Advance;
+            return dim.gameObject;
+        }
+
+        // 모던 UI: 제목·별·남은 이동·버튼 줄을 만들지 않는다. 남은 박은 맵 테두리와 우측 상단 숫자, 별 개수는 별이 만드는 글씨,
         // 되돌리기·처음부터·완주는 Tab을 누르면 모이는 아이콘(Z / R / Space)이 맡는다. 안내 줄만 남긴다.
         void CreateModern(RectTransform root, RectTransform boardGrid)
         {
             modern = ModernHud.Create(root, theme, () => UndoClicked?.Invoke(), () => ResetClicked?.Invoke(), () => FinishClicked?.Invoke(), boardGrid);
+
+            moves = UiFactory.Label("RemainingBeats", boardGrid != null ? boardGrid : root, "", 36,
+                theme.textPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
+            if (boardGrid != null)
+                Place(moves.rectTransform, Vector2.one, Vector2.right, new Vector2(360f, 54f),
+                    new Vector2(ModernLayout.RingGap, ModernLayout.RingGap + 8f));
+            else
+                Place(moves.rectTransform, Vector2.one, Vector2.one, new Vector2(360f, 54f),
+                    new Vector2(-SideMargin, -TopMargin));
 
             testInfo = UiFactory.Label("TestInfo", root, "", 20, theme.textMuted, TextAnchor.MiddleLeft);
             Place(testInfo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1300f, 28f), new Vector2(SideMargin, -TopMargin), new Vector2(0f, 1f));
@@ -148,14 +228,15 @@ namespace Dacapo.V2
             if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
             else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
-            else if (p.InExcursion) { text = "도돌이표 나들이: 남은 행동 " + p.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀"; color = StarVisuals.ReturnPoint; }
-            else text = "";
+            else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
+            else text = Guidance(p);
             message.text = text; message.color = color;
         }
 
         void RenderModern(StarPuzzle p, AimState aim)
         {
             modern.SetItems(p.Stars, p.StarsTotal);
+            moves.text = $"{p.BudgetLeft} / {p.Map.Budget}";
             modern.SetBeats(p.BudgetUsed, p.Map.Budget);
 
             var status = p.Status;
@@ -163,10 +244,27 @@ namespace Dacapo.V2
             if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
             else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
-            else if (p.InExcursion) { text = "도돌이표 나들이: 남은 행동 " + p.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀"; color = StarVisuals.ReturnPoint; }
+            else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
             else if (p.CanFinish) { text = "완주하기 (Enter)"; color = theme.textMuted; }
-            else text = "";
+            else text = Guidance(p);
             message.text = text; message.color = color;
+        }
+
+        static string RepeatHint(StarPuzzle puzzle)
+        {
+            return puzzle.CanCancelRepeat
+                ? "도돌이표 복귀점을 정했어요. 이동 전에는 5 또는 슬롯 클릭으로 취소할 수 있어요."
+                : "도돌이표 나들이: 남은 행동 " + puzzle.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀";
+        }
+
+        string Guidance(StarPuzzle puzzle)
+        {
+            if (!stage.isItemLesson) return stage.playHint;
+            if (puzzle.Count(stage.lessonItem) > 0) return stage.heldHint;
+            var action = StarRules.ActionOf(stage.lessonItem);
+            foreach (var record in puzzle.Records)
+                if (record.Kind == action) return stage.usedHint;
+            return stage.playHint;
         }
 
         public void SetTestInfo(string text) { testInfo.text = text ?? ""; }

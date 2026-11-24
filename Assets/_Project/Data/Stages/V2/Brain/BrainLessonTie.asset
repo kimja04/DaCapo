@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
+  m_Name: BrainLessonTie
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
+  stageLabel: ITEM LESSON 02
+  title: 붙임줄
+  playHint: "붙임줄은 벽이나 이미 밟은 칸 하나를 건너요. 오른쪽에서 붙임줄을 주우세요."
+  isItemLesson: 1
+  lessonItem: 1
+  lessonTerm: "Tie"
+  lessonMeaning: "실제 음악에서의 붙임줄은 높이가 같은 두 음을 잇는 곡선이에요. 두 음의 길이를 합쳐 한 음처럼 길게 연주해요."
+  lessonEffect: "붙임줄은 바로 앞의 벽이나 이미 밟은 한 칸을 건너뛰게 해요. 그 너머의 빈 길에 착지해요."
+  lessonGoal: "오른쪽에서 붙임줄을 주운 뒤 2를 누르고 오른쪽을 선택하세요. 벽 너머의 별에 닿으면 성공이에요."
+  heldHint: "2 또는 붙임줄 슬롯을 누르고 오른쪽을 선택해 벽 너머 별에 착지하세요."
+  usedHint: "벽을 건너 별에 도착했어요."
+  layout: "#########\n####S~#*#\n#########"
+  budget: 2
+  minStarsToFinish: 1
+  autoFinishAtStars: 1
+  starRatingThresholds: 01000000
+  repeatMaxMoves: 8
+  repeatClearsExcursion: 0
+  pitchUpSemitones: 12
+  theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
+  sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
+  soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
+  chordSeed: 86808
+  chordLayout: ""
