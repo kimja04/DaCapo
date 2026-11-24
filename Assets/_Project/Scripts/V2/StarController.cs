@@ -25,6 +25,8 @@ namespace Dacapo.V2
         [Range(0.15f, 0.8f)] public float syncopationTravelSeconds = 0.42f;
         [Header("디버그")]
         public bool logActions = true;
+        [Tooltip("칸에 코드 이름(Ebmaj7 등)을 보여 줄지. 실제 게임에서는 끄고, 소리 점검할 때만 켭니다.")]
+        public bool showChordNames = false;
 
         StarPuzzle puzzle;
         StarBoardView board;
@@ -62,7 +64,7 @@ namespace Dacapo.V2
         void Render()
         {
             if (puzzle == null) return;
-            bool labels = audioOut != null && audioOut.Ready && audioOut.ShowLabels;
+            bool labels = showChordNames && audioOut != null && audioOut.Ready && audioOut.ShowLabels;
             board.Render(puzzle, aim, labels ? (System.Func<Vector2Int, string>)audioOut.NameAt : null);
             hud.Render(puzzle, aim);
             hud.SetTestInfo(audioOut != null ? audioOut.StatusText() : "소리 없음");

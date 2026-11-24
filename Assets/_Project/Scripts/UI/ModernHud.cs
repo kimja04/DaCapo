@@ -14,6 +14,7 @@ namespace Dacapo
     ///  - 별 개수: 별을 먹는 순간, 왼쪽 빈 공간에 별들이 모여 "★ 7/12" 글자를 만들었다가 흩어집니다.
     ///  - 버튼(되돌리기·처음부터·재생): Tab을 누르고 있는 동안 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
     ///    그 상태에서 아이콘 자리를 클릭해도 되고, 평소처럼 Z / R / Space 키로도 같은 기능을 씁니다.
+    ///  - 남은 이동(박): 별 개수 아래에 같은 방식으로 숫자가 나타납니다 (Tab을 누르는 동안, 시작할 때, 남은 이동이 5 이하일 때).
     ///  - 처음 한 번만 오른쪽에 TAB 안내가 잠깐 나타납니다.
     /// </summary>
     public sealed class ModernHud : MonoBehaviour
@@ -59,7 +60,7 @@ namespace Dacapo
         float ringTarget = 1f, ringShown = 1f;
 
         bool revealed, overrideReveal;
-        BackgroundView.StarGroup countGroup, introGroup;
+        BackgroundView.StarGroup countGroup, movesGroup, introGroup;
         readonly BackgroundView.StarGroup[] iconGroups = new BackgroundView.StarGroup[3];
         FadeLabel[] keyLabels;
         RectTransform[] hitRects;
@@ -69,6 +70,9 @@ namespace Dacapo
 
         int itemsUsed, itemsTotal;
         bool itemsReady;
+        int beatsLeft = -1;
+        bool beatsReady;
+        const int LowBeats = 5;   // 남은 이동이 이만큼 이하가 되면 Tab 없이도 숫자가 나타난다
 
         public static ModernHud Create(RectTransform canvasRoot, HudView owner, StageData stage)
         {
@@ -149,7 +153,7 @@ namespace Dacapo
                 Center(hitRects[i], slot, new Vector2(150f, 150f));
             }
             Center(introLabel.text.rectTransform, ButtonsCenter() + new Vector2(0f, -64f),
-                frame == null ? new Vector2(470f, 40f) : new Vector2(Mathf.Max(200f, holderRect.rect.width * 0.5f - (RingCenter().x + RingSize().x * 0.5f) - 20f), 64f));
+                frame == null ? new Vector2(470f, 64f) : new Vector2(Mathf.Max(200f, holderRect.rect.width * 0.5f - (RingCenter().x + RingSize().x * 0.5f) - 20f), 64f));
         }
 
         static void Center(RectTransform rt, Vector2 position, Vector2 size)
@@ -254,7 +258,7 @@ namespace Dacapo
                 button.onClick.AddListener(() => OnIconClicked(index));
             }
 
-            var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르고 있으면 버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
+            var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르고 있으면\n버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
             Center(intro.rectTransform, ButtonsCenter() + new Vector2(0f, -64f), new Vector2(470f, 40f));
             introLabel = new FadeLabel(intro);
         }
@@ -271,6 +275,13 @@ namespace Dacapo
         public void SetBeats(int used, int total)
         {
             ringTarget = total > 0 ? Mathf.Clamp01((total - used) / (float)total) : 0f;
+            int left = Mathf.Max(0, total - used);
+            bool changed = beatsReady && left != beatsLeft;
+            beatsLeft = left;
+            if (!beatsReady) { beatsReady = true; return; }
+            if (!changed) return;
+            if (revealed) ShowMoves(true);
+            else if (left <= LowBeats) ShowMoves(false);   // 얼마 안 남았다는 알림: 줄어들 때마다 잠깐 나타난다
         }
 
         public void SetItems(int used, int total)
@@ -288,13 +299,25 @@ namespace Dacapo
 
         // ---------------- 별 파티클 ----------------
 
-        void ShowCount(bool manual)
+        // 왼쪽 자리에는 두 줄이 들어간다: 위는 별 개수, 아래는 남은 이동. 가운데(맵 중심 높이)를 기준으로 위아래 같은 거리.
+        float LineOffset { get { return TextHeight * 0.9f; } }
+
+        void ShowCount(bool manual, float autoHold = 1.9f)
         {
             if (!itemsReady || itemsTotal <= 0) return;
             var points = ModernGlyphs.Write("* " + itemsUsed + "/" + itemsTotal, TextHeight, TextSpacing);
-            float hold = manual ? -1f : 1.9f;
+            float hold = manual ? -1f : autoHold;
             if (countGroup != null && countGroup.IsAlive) { if (stars != null) stars.RegatherStars(countGroup, points, hold); }
-            else countGroup = Gather(points, CountCenter(), hold);
+            else countGroup = Gather(points, CountCenter() + new Vector2(0f, LineOffset), hold);
+        }
+
+        void ShowMoves(bool manual, float autoHold = 1.9f)
+        {
+            if (!beatsReady) return;
+            var points = ModernGlyphs.Write("o " + beatsLeft, TextHeight, TextSpacing);
+            float hold = manual ? -1f : autoHold;
+            if (movesGroup != null && movesGroup.IsAlive) { if (stars != null) stars.RegatherStars(movesGroup, points, hold); }
+            else movesGroup = Gather(points, CountCenter() - new Vector2(0f, LineOffset), hold);
         }
 
         BackgroundView.StarGroup Gather(List<Vector2> points, Vector2 center, float hold)
@@ -315,6 +338,7 @@ namespace Dacapo
             if (introGroup != null) { Release(introGroup); introGroup = null; }
             introLabel.Target = 0f;
             ShowCount(true);
+            ShowMoves(true);
             for (int i = 0; i < IconKinds.Length; i++)
             {
                 var points = ModernGlyphs.Icon(IconKinds[i], 66f);
@@ -328,6 +352,7 @@ namespace Dacapo
         {
             revealed = false;
             Release(countGroup);
+            Release(movesGroup);
             for (int i = 0; i < IconKinds.Length; i++)
             {
                 Release(iconGroups[i]);
@@ -343,6 +368,8 @@ namespace Dacapo
             introGroup = Gather(ModernGlyphs.Write("TAB", TextHeight, TextSpacing), ButtonsCenter() + new Vector2(0f, 24f), 4.2f);
             introLabel.Target = 1f;
             introEnd = Time.time + 4.2f;
+            ShowCount(false, 4.2f);   // 시작할 때는 왼쪽에도 별 개수와 남은 이동을 잠깐 보여 준다
+            ShowMoves(false, 4.2f);
         }
 
         // ---------------- 매 프레임 ----------------

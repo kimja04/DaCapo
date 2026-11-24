@@ -5,30 +5,33 @@ using UnityEngine.UI;
 namespace Dacapo.V2
 {
     /// <summary>
-    /// 인벤토리 바 (docs/prototype-v2.md 7장). 화면 아래, 아이템 종류마다 고정 슬롯 5개.
+    /// 인벤토리 바 (docs/prototype-v2.md 7장). 화면 아래, 스테이지에서 사용할 수 있는 아이템 슬롯.
     /// 슬롯: 숫자키, 임시 아이콘(글자), 이름, 개수. 고른 슬롯은 강조, 없는 아이템은 흐리게.
-    /// 나들이 중에는 도돌이표 슬롯이 "복귀"로 바뀝니다.
+    /// 나들이 중에는 도돌이표 슬롯이 이동 전 "취소", 이동 후 "복귀"로 바뀝니다.
     /// </summary>
     public sealed class InventoryBar
     {
         public event Action<ItemKind> SlotClicked;
 
         const float SlotWidth = 230f, SlotHeight = 104f, Gap = 18f, Bottom = 24f;
+        // 모던 UI: 꽉 찬 상자 대신 가는 테두리만 있는 낮은 슬롯. 고른 슬롯은 조준 색(민트)으로 빛난다.
+        const float ModernWidth = 204f, ModernHeight = 86f, ModernGap = 12f, ModernBottom = 34f;
 
         sealed class Slot
         {
-            public Image bg, border;
+            public Image bg, border, glow;
             public Text key, icon, name, count;
         }
 
         StageTheme theme;
+        bool modern;
         readonly Slot[] slots = new Slot[StarMap.ItemTypes];
 
         public bool HasSlot(ItemKind item) => slots[(int)item] != null;
 
         public static InventoryBar Build(RectTransform root, StageTheme theme, StarMap map = null)
         {
-            var bar = new InventoryBar { theme = theme };
+            var bar = new InventoryBar { theme = theme, modern = theme.modernUi };
             bar.Create(root, map);
             return bar;
         }
@@ -44,6 +47,7 @@ namespace Dacapo.V2
                 if (StarMap.TryItemOf(map.KindAt(cell), out var kind)) available[(int)kind] = true;
             int count = Array.FindAll(available, present => present).Length;
             if (count == 0) return;
+            if (modern) { CreateModern(panel, available, count); return; }
             float width = count * SlotWidth + (count - 1) * Gap;
             int column = 0;
             panel.sizeDelta = new Vector2(width, SlotHeight);
@@ -78,8 +82,92 @@ namespace Dacapo.V2
             }
         }
 
+        void CreateModern(RectTransform panel, bool[] available, int count)
+        {
+            float width = count * ModernWidth + (count - 1) * ModernGap;
+            int column = 0;
+            panel.sizeDelta = new Vector2(width, ModernHeight);
+            panel.anchoredPosition = new Vector2(0f, ModernBottom);
+            for (int i = 0; i < StarMap.ItemTypes; i++)
+            {
+                if (!available[i]) continue;
+                var item = (ItemKind)i;
+                var s = new Slot();
+                float x = column++ * (ModernWidth + ModernGap);
+                // 고른 슬롯 둘레로 번지는 빛 (평소엔 투명). 슬롯 뒤에 그려야 안쪽 글자가 가려지지 않으므로 슬롯과 형제로 먼저 만든다.
+                s.glow = UiFactory.Img("Glow" + (i + 1), panel, ModernGlow.SoftRect(), Color.clear, Image.Type.Sliced);
+                var g = s.glow.rectTransform;
+                g.anchorMin = g.anchorMax = new Vector2(0f, 0.5f);
+                g.pivot = new Vector2(0f, 0.5f);
+                g.sizeDelta = new Vector2(ModernWidth + 32f, ModernHeight + 32f);
+                g.anchoredPosition = new Vector2(x - 16f, 0f);
+                var rt = UiFactory.Rect("Slot" + (i + 1), panel);
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.sizeDelta = new Vector2(ModernWidth, ModernHeight);
+                rt.anchoredPosition = new Vector2(x, 0f);
+                s.bg = rt.gameObject.AddComponent<Image>();
+                s.bg.sprite = SpriteFactory.RoundedRect(20); s.bg.type = Image.Type.Sliced;
+                s.border = UiFactory.Img("Border", rt, SpriteFactory.RoundedOutline(20, 2), theme.dustColor, Image.Type.Sliced);
+                UiFactory.Stretch(s.border.rectTransform);
+                s.border.raycastTarget = false;
+                s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 18, theme.textMuted, TextAnchor.UpperLeft);
+                UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(14f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
+                s.icon = UiFactory.Label("Icon", rt, StarVisuals.ItemGlyph(item), 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(38f, 10f);
+                s.name = UiFactory.Label("Name", rt, StarVisuals.ItemName(item), 18, theme.textMuted, TextAnchor.LowerLeft);
+                UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(38f, 9f);
+                s.count = UiFactory.Label("Count", rt, "", 32, theme.textPrimary, TextAnchor.MiddleRight);
+                UiFactory.Stretch(s.count.rectTransform); s.count.rectTransform.offsetMax = new Vector2(-18f, 0f);
+                var button = rt.gameObject.AddComponent<Button>();
+                button.transition = Selectable.Transition.None;
+                button.targetGraphic = s.bg;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                button.onClick.AddListener(() => SlotClicked?.Invoke(item));
+                slots[i] = s;
+            }
+        }
+
+        void RenderModern(StarPuzzle p, ItemKind? selected)
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var item = (ItemKind)i;
+                var s = slots[i];
+                if (s == null) continue;
+                bool returnSlot = item == ItemKind.Repeat && p.InExcursion;
+                int count = p.Count(item);
+                bool available = returnSlot || count > 0;
+                bool isSelected = selected.HasValue && selected.Value == item;
+                s.count.text = returnSlot ? "" : "×" + count;
+                s.name.text = p.CanCancelRepeat && returnSlot ? "취소" :
+                    returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : StarVisuals.ItemName(item);
+                float alpha = available ? 1f : 0.3f;
+                var c = StarVisuals.ItemColor(item);
+                s.icon.color = new Color(c.r, c.g, c.b, alpha);
+                s.count.color = new Color(theme.textPrimary.r, theme.textPrimary.g, theme.textPrimary.b, available ? 1f : 0.35f);
+                s.name.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 1f : 0.45f);
+                s.key.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 0.8f : 0.35f);
+
+                var dust = theme.dustColor;
+                Color border = new Color(dust.r, dust.g, dust.b, available ? 0.34f : 0.14f);
+                Color fill = new Color(0f, 0f, 0f, available ? 0.30f : 0.16f);
+                Color glow = Color.clear;
+                if (returnSlot) { var r = StarVisuals.ReturnPoint; border = new Color(r.r, r.g, r.b, 0.9f); fill = new Color(r.r, r.g, r.b, 0.10f); }
+                if (isSelected)
+                {
+                    var a = StarVisuals.AimTarget;
+                    border = new Color(a.r, a.g, a.b, 1f);
+                    fill = new Color(a.r * 0.18f, a.g * 0.18f, a.b * 0.18f, 0.88f);   // 안쪽은 어둡게 눌러 글자가 읽히게, 빛은 바깥으로만 번지게
+                    glow = new Color(a.r, a.g, a.b, 0.38f * theme.glowStrength);
+                }
+                s.border.color = border; s.bg.color = fill; s.glow.color = glow;
+            }
+        }
+
         public void Render(StarPuzzle p, ItemKind? selected)
         {
+            if (modern) { RenderModern(p, selected); return; }
             for (int i = 0; i < slots.Length; i++)
             {
                 var item = (ItemKind)i;

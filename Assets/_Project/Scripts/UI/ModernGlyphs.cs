@@ -43,6 +43,8 @@ namespace Dacapo
             f['B'] = G(0.6f,
                 Join(new[] { V(0.04f, 0f), V(0.04f, 1f), V(0.30f, 1f) }, Arc(0.30f, 0.76f, 0.24f, 0.24f, 90f, -90f, 14), new[] { V(0.04f, 0.52f) }),
                 Join(new[] { V(0.04f, 0.52f), V(0.32f, 0.52f) }, Arc(0.32f, 0.26f, 0.28f, 0.26f, 90f, -90f, 14), new[] { V(0.04f, 0f) }));
+            // 남은 이동(박) 표시: 테두리 끝의 빛나는 머리를 닮은 작은 고리와 가운데 점
+            f['o'] = G(0.5f, Arc(0.25f, 0.5f, 0.22f, 0.22f, 90f, 450f, 20), new[] { V(0.25f, 0.5f) });
             // 별 모양(윤곽선)
             var star = new Vector2[11];
             for (int i = 0; i < 10; i++)
@@ -57,7 +59,7 @@ namespace Dacapo
         }
 
         /// <summary>
-        /// 글자(숫자, '/', '*'(별), TAB)를 점으로 바꿉니다.
+        /// 글자(숫자, '/', '*'(별), 'o'(남은 이동 표시), TAB)를 점으로 바꿉니다.
         /// height = 글자 높이(화면 단위), spacing = 점 사이 간격(작을수록 점이 많아져 해상도가 높아짐)
         /// </summary>
         public static List<Vector2> Write(string text, float height, float spacing)
@@ -67,7 +69,7 @@ namespace Dacapo
             float x = 0f;
             foreach (char ch in text)
             {
-                if (ch == ' ') { x += 0.45f; continue; }
+                if (ch == ' ') { x += 0.15f; continue; }   // 별과 숫자 사이처럼 글자 사이 띄어쓰기는 좁게
                 if (!Font.TryGetValue(ch, out var glyph)) continue;
                 foreach (var stroke in glyph.strokes)
                 {
