@@ -45,11 +45,11 @@ namespace Dacapo.V2
             // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
             if (theme.modernUi) BackgroundView.Build(root, theme);
 
-            // 보드: 상단 HUD(위 230)와 인벤토리 바(아래 150) 사이
+            // 보드: 상단 HUD와 인벤토리 바 사이. 모던 UI는 위 바가 없어 맵을 살짝 위로 올려(위 190, 아래 190) 인벤토리 바와 여유를 둔다. 기존 테마는 위 230, 아래 150
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(64f, 150f);
-            boardArea.offsetMax = new Vector2(-64f, -230f);
+            boardArea.offsetMin = new Vector2(64f, theme.modernUi ? 190f : 150f);
+            boardArea.offsetMax = new Vector2(-64f, theme.modernUi ? -190f : -230f);
             var board = StarBoardView.Create(boardArea, map, theme);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
