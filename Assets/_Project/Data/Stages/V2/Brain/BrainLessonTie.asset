@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
   m_Name: BrainLessonTie
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
-  stageLabel: ITEM LESSON 02
+  stageLabel: ITEM LESSON 01
   title: 붙임줄
   playHint: "붙임줄은 벽이나 이미 밟은 칸 하나를 건너요. 오른쪽에서 붙임줄을 주우세요."
   isItemLesson: 1

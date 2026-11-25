@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 03
   title: 기억의 분기
-  playHint: "당김음을 주운 뒤 3을 누르고 ㄱ자 경로를 세 걸음으로 지정하세요."
-  layout: "#########\n.*.###.*.\n.#D###.#.\n*#~NS..#.\n####.#.#.\n##...#*..\n#########"
+  playHint: "당김음을 주운 뒤 3으로 조준하고, 착지할 칸을 클릭하거나 3을 다시 눌러 이동하세요."
+  layout: "#########\n.*.###.*.\n.#>###.#.\n*#~NS..#.\n##.#.#.#.\n##...#*..\n#########"
   budget: 22
   minStarsToFinish: 2
   autoFinishAtStars: 4

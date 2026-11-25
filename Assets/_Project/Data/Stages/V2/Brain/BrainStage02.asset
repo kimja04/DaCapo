@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 02
   title: 끊어진 연결
-  playHint: "붙임줄을 주운 뒤 2와 방향키로 막힌 한 칸을 건너세요."
-  layout: ".*.###.##\n#..#...##\n*#~DS#*##\n.#####.##\n..*....##"
+  playHint: "글리산도를 주운 뒤 4로 조준하고, 도착 칸을 클릭하거나 4를 다시 눌러 미끄러지세요."
+  layout: ".*.###.##\n#..#...##\n*#~>S#*##\n.#####.##\n..*....##"
   budget: 18
   minStarsToFinish: 2
   autoFinishAtStars: 4

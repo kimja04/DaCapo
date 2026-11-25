@@ -243,7 +243,7 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
   brainImage: {fileID: 0}
   tutorial:
-    stage: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
+    stage: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
     sceneName: BrainTutorial
     nodeImage: {fileID: 0}
     stageBackground: {fileID: 0}
@@ -251,13 +251,13 @@ MonoBehaviour:
   nodes:
   - stage: {fileID: 11400000, guid: 6911803b7bcf47a3a207044a5443f176, type: 2}
     sceneName: BrainStage01
-    itemLesson: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
+    itemLesson: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
     nodeImage: {fileID: 0}
     stageBackground: {fileID: 0}
     anchor: {x: 0.17, y: 0.48}
   - stage: {fileID: 11400000, guid: f80294bb5093415fb5ca07deb88ca427, type: 2}
     sceneName: BrainStage02
-    itemLesson: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
+    itemLesson: {fileID: 11400000, guid: b28477de086545f8af61a5be35b59f90, type: 2}
     nodeImage: {fileID: 0}
     stageBackground: {fileID: 0}
     anchor: {x: 0.32, y: 0.7}
@@ -269,13 +269,13 @@ MonoBehaviour:
     anchor: {x: 0.5, y: 0.42}
   - stage: {fileID: 11400000, guid: 68c395e3e7854b8e96095a4dd895acc5, type: 2}
     sceneName: BrainStage04
-    itemLesson: {fileID: 11400000, guid: b28477de086545f8af61a5be35b59f90, type: 2}
+    itemLesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
     nodeImage: {fileID: 0}
     stageBackground: {fileID: 0}
     anchor: {x: 0.68, y: 0.66}
   - stage: {fileID: 11400000, guid: 50db3436b4244f97b7968d02d679714d, type: 2}
     sceneName: BrainStage05
-    itemLesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
+    itemLesson: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
     nodeImage: {fileID: 0}
     stageBackground: {fileID: 0}
     anchor: {x: 0.83, y: 0.4}

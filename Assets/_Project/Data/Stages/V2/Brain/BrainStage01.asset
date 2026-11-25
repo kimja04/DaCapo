@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 01
   title: 첫 신호
-  playHint: "다카포를 주운 뒤 1을 누르면 출발점으로 돌아가 지나온 길을 다시 밟을 수 있어요."
-  layout: "###.###\n#*.D#*#\n#.#S#.#\n#*....#\n####.*#"
+  playHint: "붙임줄을 주운 뒤 2로 조준하고, 착지할 칸을 클릭하거나 2를 다시 눌러 건너세요."
+  layout: "###.###\n#*.~#*#\n#.#S#.#\n#*....#\n####.*#"
   budget: 15
   minStarsToFinish: 2
   autoFinishAtStars: 4

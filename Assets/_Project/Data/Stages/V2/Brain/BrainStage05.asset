@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 05
   title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
-  playHint: "도돌이표를 주운 뒤 5로 복귀점을 정하세요. 다시 5를 누르면 돌아와요."
+  playHint: "다카포를 주운 뒤 1을 누르면 출발점으로 돌아가 지나온 길을 다시 밟을 수 있어요."
   layout: '*#.~>###...#*
 
     .#.#.###@#.#.

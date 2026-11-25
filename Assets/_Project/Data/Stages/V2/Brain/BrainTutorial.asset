@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
   m_Name: BrainTutorial
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
-  stageLabel: ITEM LESSON 01
+  stageLabel: ITEM LESSON 05
   title: 다카포
   playHint: "다카포는 출발점으로 돌아가는 아이템이에요. 오른쪽으로 세 칸 가서 별과 다카포를 주우세요."
   isItemLesson: 1

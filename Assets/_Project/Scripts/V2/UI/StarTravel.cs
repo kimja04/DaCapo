@@ -110,9 +110,9 @@ namespace Dacapo.V2
 
     public static class StarTravel
     {
-        // 글리산도: 5칸 이하는 8분음표, 그보다 길면 16분음표 간격으로 칸마다 소리
-        const int GlideSlowestCells = 5;
-        const double HopMinSeconds = 0.20, GlideFirstMinSeconds = 0.10;
+        // 글리산도: 경로 길이와 관계없이 3/16박 간격으로 칸마다 소리
+        const int GlideGridDivisions = 16, ShortGlideMaxCells = 5;
+        const double HopMinSeconds = 0.20, ShortGlideFirstMinSeconds = 0.04, GlideFirstMinSeconds = 0.10;
 
         /// <summary>
         /// item을 target으로 쓸 때의 연출 계획. 쓸 수 없으면 null.
@@ -256,13 +256,15 @@ namespace Dacapo.V2
                 }
                 case TravelStyle.Glide:
                 {
-                    int divisions = steps <= GlideSlowestCells ? 2 : 4;
-                    double interval = tm.BeatSeconds / divisions;
-                    double at = Grid(tm, t0 + tm.Lead + GlideFirstMinSeconds, divisions);
+                    double gridStep = tm.BeatSeconds / GlideGridDivisions;
+                    double interval = 3 * gridStep;
+                    double nextOffset = tm.Grid == null ? interval * 0.5 : interval - gridStep * 0.5;
+                    double firstMin = steps <= ShortGlideMaxCells ? ShortGlideFirstMinSeconds : GlideFirstMinSeconds;
+                    double at = Grid(tm, t0 + tm.Lead + firstMin, GlideGridDivisions);
                     plan.Times[start + 1] = at;
                     for (int i = 2; i <= steps; i++)
                     {
-                        at = Grid(tm, at + interval * 0.5, divisions);   // 박 위에 정확히 얹기 위해 매번 경계로 다시 계산
+                        at = Grid(tm, at + nextOffset, GlideGridDivisions);   // 세 번째 분할 경계에 정확히 맞춘다.
                         plan.Times[start + i] = at;
                     }
                     break;

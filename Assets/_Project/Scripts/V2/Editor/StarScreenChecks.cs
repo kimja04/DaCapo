@@ -246,14 +246,25 @@ namespace Dacapo.V2.EditorTools
             Require(plan != null && plan.Cells.Length == 6 && plan.Sounds.Count == 5, "글리산도: 5칸, 소리 5번 (" + (plan != null ? plan.Sounds.Count : -1) + ")");
             for (int i = 0; i < plan.Sounds.Count; i++)
             {
-                Require(plan.Sounds[i].Cell == new Vector2Int(2 + i, 0) && OnGrid(plan.Sounds[i].Time, 2), "글리산도 소리 " + i + ": 칸과 박 경계");
-                if (i > 0) Require(Math.Abs(plan.Sounds[i].Time - plan.Sounds[i - 1].Time - 0.25) < 1e-6, "글리산도: 8분음표 간격");
+                Require(plan.Sounds[i].Cell == new Vector2Int(2 + i, 0) && OnGrid(plan.Sounds[i].Time, 16), "글리산도 소리 " + i + ": 칸과 박 경계");
+                if (i > 0) Require(Math.Abs(plan.Sounds[i].Time - plan.Sounds[i - 1].Time - 0.09375) < 1e-6, "짧은 글리산도도 3/16박 간격");
             }
             Require(plan.Flash[1] && plan.Flash[5] && plan.Styles[2] == TravelStyle.Glide, "글리산도: 칸마다 번쩍");
+            var singleGlide = new StarPuzzle(Map("S>."));
+            Require(singleGlide.TryMove(Direction.Right), "한 칸 글리산도 줍기");
+            plan = StarTravel.Plan(singleGlide, ItemKind.Glissando, new Vector2Int(2, 0), FakeTiming(10.0), FakeSettings);
+            Require(plan != null && plan.Sounds.Count == 1 && OnGrid(plan.EndTime, 16) &&
+                plan.EndTime - plan.StartTime <= 0.132, "한 칸도 바로 미끄러지고 도착에 소리가 맞음");
             var longGlide = new StarPuzzle(Map("S>............|..............", 40));
             Require(longGlide.TryMove(Direction.Right), "긴 글리산도 줍기");
             plan = StarTravel.Plan(longGlide, ItemKind.Glissando, new Vector2Int(13, 0), FakeTiming(10.0), FakeSettings);
-            Require(plan != null && plan.Sounds.Count == 12 && Math.Abs(plan.Sounds[1].Time - plan.Sounds[0].Time - 0.125) < 1e-6, "긴 글리산도: 16분음표 간격");
+            Require(plan != null && plan.Sounds.Count == 12 && OnGrid(plan.Sounds[1].Time, 16) &&
+                Math.Abs(plan.Sounds[1].Time - plan.Sounds[0].Time - 0.09375) < 1e-6, "긴 글리산도: 3/16박 간격");
+
+            var noGrid = FakeTiming(10.0);
+            noGrid.Grid = null;
+            plan = StarTravel.Plan(g, ItemKind.Glissando, new Vector2Int(6, 0), noGrid, FakeSettings);
+            Require(Math.Abs(plan.Times[2] - plan.Times[1] - 0.046875) < 1e-6, "백킹 없이도 짧은 칸 이동 간격을 단축");
 
             // 붙임줄: 건너뛰는 한 구간, 도착 때 소리 한 번
             var tp = new StarPuzzle(Map("S~#..|....."));

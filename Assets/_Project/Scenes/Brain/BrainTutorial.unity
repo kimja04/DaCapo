@@ -240,7 +240,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7d8eb6fb274d0974fb05e47086f9a2f0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarBootstrap
-  stage: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
+  stage: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
   hubScene: BrainHub
 --- !u!4 &2103352346
 Transform:
