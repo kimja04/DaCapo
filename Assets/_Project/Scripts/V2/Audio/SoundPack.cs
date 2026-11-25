@@ -50,9 +50,9 @@ namespace Dacapo.V2
         [Min(0f)] public float firstBeatSeconds = 0f;
         [Tooltip("백킹을 시작할 마디")]
         [Min(1)] public int startBar = 1;
-        [Tooltip("루프가 돌아가는 마디의 시작 (완주 재생도 여기서 시작)")]
+        [Tooltip("루프가 돌아가는 마디의 시작 (완주 재생도 여기서 시작). 드럼 루프 팩은 완주 재생을 시작하는 마디 번호로만 씁니다.")]
         [Min(1)] public int loopStartBar = 9;
-        [Tooltip("이 마디의 시작에 도달하면 loopStartBar로 이어짐")]
+        [Tooltip("이 마디의 시작에 도달하면 loopStartBar로 이어짐 (backing_full만. 드럼 루프 팩은 쓰지 않음)")]
         [Min(2)] public int loopEndBar = 71;
         [Tooltip("도수와 코드 이름의 대응. 첫 줄이 1도. 예: Ebmaj7, Fm7, Gm7, Abmaj7, Bb7, Cm7")]
         public List<string> degreeChords = new List<string>();
@@ -64,6 +64,12 @@ namespace Dacapo.V2
         [Min(0f)] public float fillLengthBeats = 0f;
         [Tooltip("코드 하나가 차지하는 길이(박) = 이동 간격, 완주 재생의 기록 1개 길이, \"다음 2박\" 타이밍의 기준. HomeJazz: 4 (1마디)")]
         [Min(0.25f)] public float chordStepBeats = 4f;
+        [Tooltip("main 시작에서 fill까지(박). fill 파일의 0초가 이 시각에 맞춰집니다.")]
+        [Min(0f)] public float fillOffsetBeats = 1f;
+        [Tooltip("fill을 넣지 않을 확률 (0~1). fill 파일이 없는 팩에서는 쓰지 않습니다.")]
+        [Range(0f, 1f)] public float fillSkipChance = 0.3f;
+        [Tooltip("이 팩의 기본 코드 타이밍. 팩을 불러오거나 F9로 바꿀 때 이 값으로 시작하고, 플레이 중 F6으로 바꿀 수 있습니다. 다음 코드 박 = chordStepBeats 경계")]
+        public StarChordTiming chordTiming = StarChordTiming.Immediate;
         [Tooltip("악기가 여러 개일 때 쓸 악기 (플레이 중 F10으로 전환)")]
         public string defaultInstrument = "piano";
         [Tooltip("이 팩의 코드 배치 친화도 표. 비우면 스테이지의 Chord Rules (그것도 비면 문서 기본값)")]
@@ -102,6 +108,9 @@ namespace Dacapo.V2
 
         /// <summary>집 코드의 도수. homeChord가 비었거나 대응표에 없으면 1</summary>
         public int HomeDegree { get { int d = DegreeOf(homeChord); return d > 0 ? d : 1; } }
+
+        /// <summary>드럼 루프(backing_drums_main_*)로 백킹하는 팩인지 (있으면 backing_full보다 우선)</summary>
+        public bool UsesDrumLoops { get { foreach (var d in drumLoops) if (d != null && d.clip != null) return true; return false; } }
 
         /// <summary>main/fill로 나뉜 코드 파일을 쓰는 팩인지</summary>
         public bool UsesChordParts { get { foreach (var c in chordClips) if (c != null && c.part != ChordPart.Whole) return true; return false; } }

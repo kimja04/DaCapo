@@ -30,6 +30,9 @@ MonoBehaviour:
   chordLengthBeats: 2
   fillLengthBeats: 2
   chordStepBeats: 2
+  fillOffsetBeats: 1
+  fillSkipChance: 0.5
+  chordTiming: 3
   defaultInstrument: piano
   chordRules: {fileID: 11400000, guid: 4d63fe26bd3f4b1bad1449b45b05ffe6, type: 2}
   drumLoopBars: 4

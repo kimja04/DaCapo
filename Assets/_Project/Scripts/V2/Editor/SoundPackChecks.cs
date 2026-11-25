@@ -49,6 +49,8 @@ namespace Dacapo.V2.EditorTools
             Check("Dominant7 친화도 표: 5도권 이웃 3.0, 나머지 1.0, 같은 코드 0.1, 도수 순서 D7~Eb7", Dominant7Rules);
             Check("Dominant7 팩: 대응표, 집 코드 Bb7, main·fill 2박, 코드 간격 2박, 친화도 표 연결", Dominant7Pack);
             Check("집 코드 고정과 분포: 모든 StarStage에서 출발·별 칸 = 집 코드, 팩의 코드가 모두 나옴", HomePlacement);
+            Check("코드 재생 음원: Dominant7 main 4개·fill 5개씩, HomeJazz fill 없음, fill 설정, 팩 기본 타이밍", ChordSourcesWithFills);
+            Check("드럼 루프: Dominant7 루프 2개·필인 1개, 같은 루프가 2번 넘게 이어지지 않음", DrumLoops);
 
             int passed = results.FindAll(s => s.StartsWith("PASS")).Count;
             var report = new Report { utc = DateTime.UtcNow.ToString("o"), passed = passed, total = results.Count, results = results.ToArray() };
@@ -320,6 +322,54 @@ namespace Dacapo.V2.EditorTools
                 }
             }
             Require(stages > 0, "StarStage가 없음");
+        }
+
+        // ---------------- 3·4단계(코드 재생, 드럼 루프) ----------------
+
+        static void ChordSourcesWithFills()
+        {
+            var dom = AssetDatabase.LoadAssetAtPath<SoundPack>(Dominant7PackPath);
+            Require(dom != null, "Dominant7 팩 없음");
+            var s = new SoundPackSource(dom, "piano", 0);
+            try
+            {
+                Require(s.DegreeCount == 6, "도수 6개");
+                for (int d = 1; d <= 6; d++)
+                {
+                    Require(s.PatternCount(d) == 4 && s.FillCount(d) == 5, s.NameOf(d) + ": main " + s.PatternCount(d) + ", fill " + s.FillCount(d) + " (Rebuild Sound Packs 필요?)");
+                    Require(s.Clip(d, 0, false) != null && s.FillClip(d, 4, false) != null && s.FillClip(d, 5, false) == null, s.NameOf(d) + " 음원");
+                    Require(s.PatternName(d, 0) == "a" && s.FillName(d, 4) == "e", s.NameOf(d) + " 패턴 이름");
+                }
+            }
+            finally { s.Dispose(); }
+            Require(Mathf.Approximately(dom.fillOffsetBeats, 1f) && Mathf.Approximately(dom.fillSkipChance, 0.5f), "fill 1박 뒤, 넣지 않을 확률 50%");
+            Require(dom.chordTiming == StarChordTiming.NextChord && Pack().chordTiming == StarChordTiming.Immediate, "기본 타이밍: Dominant7 다음 2박, HomeJazz 이동 즉시");
+            var home = new SoundPackSource(Pack(), "piano", 0);
+            try { for (int d = 1; d <= 6; d++) Require(home.FillCount(d) == 0 && home.PatternCount(d) == 1, "HomeJazz " + d + "도"); }
+            finally { home.Dispose(); }
+            Require((int)StarChordTiming.Immediate == 0 && (int)StarChordTiming.NextBeat == 1 && (int)StarChordTiming.NextBar == 2, "저장된 타이밍 값 0~2의 의미 유지");
+        }
+
+        static void DrumLoops()
+        {
+            var dom = AssetDatabase.LoadAssetAtPath<SoundPack>(Dominant7PackPath);
+            Require(dom != null && dom.UsesDrumLoops && dom.drumLoops.Count == 2 && dom.drumFills.Count == 1, "Dominant7 루프 2개·필인 1개");
+            Require(!Pack().UsesDrumLoops, "HomeJazz는 backing_full 그대로");
+            foreach (int count in new[] { 1, 2, 3 })
+            {
+                var random = new System.Random(count);
+                int last = -1, run = 0, maxRun = 0;
+                var seen = new HashSet<int>();
+                for (int i = 0; i < 5000; i++)
+                {
+                    int pick = PackBackingPlayer.PickLoop(random, count, last, run);
+                    Require(pick >= 0 && pick < count, "범위");
+                    run = pick == last ? run + 1 : 1; last = pick;
+                    maxRun = Math.Max(maxRun, run); seen.Add(pick);
+                }
+                Require(seen.Count == count, count + "개 중 " + seen.Count + "개만 나옴");
+                if (count > 1) Require(maxRun <= 2, count + "개일 때 같은 루프 " + maxRun + "번 연속");
+            }
         }
 
         static void Links()
