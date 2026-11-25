@@ -138,13 +138,34 @@ namespace Dacapo.V2
 
         // ---------------- 퍼즐 이벤트 ----------------
 
-        /// <summary>행동 하나가 끝난 뒤. recordsBefore = 행동 전 기록 수</summary>
-        public void OnAction(StarPuzzle puzzle, int recordsBefore)
+        // ---------------- 이동 연출용 (박에 맞춘 시각과 코드 예약) ----------------
+
+        /// <summary>박 단위 시각을 쓸 수 있는지 (소리 준비됨 + 백킹 재생 중)</summary>
+        public bool GridReady { get { return Ready && backing != null && backing.IsStarted; } }
+        public double BeatSeconds { get { return backing != null && backing.Clock != null ? backing.Clock.BeatSeconds : 60.0 / 110.0; } }
+        /// <summary>after 이후 처음 오는 박 분할 경계 (divisions: 1 박, 2 8분음표, 4 16분음표)</summary>
+        public double GridTime(double after, int divisions) { return backing != null ? backing.NextGridTime(after, divisions) : after; }
+
+        /// <summary>그 칸의 코드를 time(dspTime)에 울리도록 예약합니다.</summary>
+        public void PlayChordAt(Vector2Int cell, bool high, double time)
+        {
+            if (!Ready) return;
+            chords.PlayAt(DegreeAt(cell), high, time);
+        }
+
+        /// <summary>이동 연출이 시작될 때의 아이템 사용 효과음</summary>
+        public void OnItemUsed() { if (Ready) sfx.Play(SfxKind.ItemUse); }
+
+        /// <summary>
+        /// 행동 하나가 끝난 뒤. recordsBefore = 행동 전 기록 수.
+        /// travelPlayed = 이동 연출이 이미 코드와 아이템 효과음을 박에 맞춰 냈으면 true (별·아이템 획득 효과음만 냄)
+        /// </summary>
+        public void OnAction(StarPuzzle puzzle, int recordsBefore, bool travelPlayed = false)
         {
             if (!Ready) return;
             var step = puzzle.LastStep;
             var records = puzzle.Records;
-            for (int i = recordsBefore; i < records.Count; i++)
+            for (int i = recordsBefore; i < records.Count && !travelPlayed; i++)
             {
                 var r = records[i];
                 ItemKind used;

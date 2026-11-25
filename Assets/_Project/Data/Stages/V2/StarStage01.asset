@@ -32,7 +32,7 @@ MonoBehaviour:
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000i
   repeatMaxMoves: 8
-  repeatClearsExcursion: 0
+  repeatClearsExcursion: 1
   pitchUpSemitones: 12
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
   sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}

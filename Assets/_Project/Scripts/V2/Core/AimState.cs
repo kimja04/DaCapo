@@ -6,24 +6,26 @@ namespace Dacapo.V2
     /// <summary>
     /// 조준 모드 (docs/prototype-v2.md 3장 조작). 붙임줄·당김음·글리산도를 고른 뒤 도착 칸을 정하는 동안의 상태입니다.
     /// 다카포·도돌이표는 방향이 필요 없으므로 조준 모드에 들어가지 않습니다 (StarController가 바로 발동).
-    ///  - 붙임줄·글리산도: 방향키 하나로 확정
-    ///  - 당김음: 방향키 세 번으로 한 칸씩 경로를 정함. 끝점은 나이트 이동 후보 중 하나
-    ///  - 강조된 칸 클릭으로도 확정
+    ///  - 조준을 시작하면 도착 후보 중 하나가 이미 골라져 있다 (진하게), 나머지 후보는 연하게 보인다
+    ///  - 방향키: 그 방향에 있는 후보로 선택을 옮긴다
+    ///  - 같은 숫자키를 한 번 더 누르면 고른 칸으로 사용, Esc로 취소
+    ///  - 후보 칸을 클릭하면 바로 사용 (마우스 보조)
     /// </summary>
     public sealed class AimState
     {
         public ItemKind? Item { get; private set; }
-        /// <summary>도착할 수 있는 칸</summary>
+        /// <summary>도착할 수 있는 칸 (후보)</summary>
         public readonly List<Vector2Int> Targets = new List<Vector2Int>();
-        /// <summary>글리산도 경로 또는 당김음에서 입력한 칸을 순서대로 저장</summary>
+        /// <summary>글리산도에서 고른 도착 칸까지 지나가는 경로 (강조용). 다른 아이템은 비어 있음</summary>
         public readonly List<Vector2Int> Path = new List<Vector2Int>();
-        public const int SyncopationSteps = 3;
-        Vector2Int syncopationOrigin;
-        readonly List<Vector2Int> knightTargets = new List<Vector2Int>();
+        Vector2Int current;
+        Vector2Int? chosen;
         readonly List<Vector2Int> scratch = new List<Vector2Int>();
 
         public bool Active { get { return Item.HasValue; } }
-        public IReadOnlyList<Vector2Int> VisibleTargets => Item == ItemKind.Syncopation ? knightTargets : Targets;
+        /// <summary>지금 사용하면 가는 도착 칸. 조준 중에는 항상 있음</summary>
+        public Vector2Int? Selected { get { return chosen; } }
+        public IReadOnlyList<Vector2Int> VisibleTargets => Targets;
 
         public static bool NeedsTarget(ItemKind item) { return item == ItemKind.Tie || item == ItemKind.Syncopation || item == ItemKind.Glissando; }
 
@@ -32,80 +34,69 @@ namespace Dacapo.V2
         {
             Cancel();
             if (!NeedsTarget(item) || !puzzle.CanUse(item)) return false;
-            Item = item;
             puzzle.GetTargets(item, Targets);
-            if (item == ItemKind.Syncopation)
-            {
-                syncopationOrigin = puzzle.Current;
-                knightTargets.AddRange(Targets);
-            }
-            if (item == ItemKind.Glissando)
-                foreach (var t in Targets)
-                {
-                    puzzle.GetGlidePath(t, scratch);
-                    Path.AddRange(scratch);
-                }
-            return Targets.Count > 0;
+            if (Targets.Count == 0) { Cancel(); return false; }
+            Item = item;
+            current = puzzle.Current;
+            chosen = Targets[0];
+            ShowGlidePath(puzzle);
+            return true;
         }
 
         public void Cancel()
         {
-            Item = null;
-            Targets.Clear(); Path.Clear(); knightTargets.Clear();
+            Item = null; chosen = null;
+            Targets.Clear(); Path.Clear();
+        }
+
+        // 글리산도: 고른 도착 칸까지 지나가는 경로를 강조한다
+        void ShowGlidePath(StarPuzzle puzzle)
+        {
+            Path.Clear();
+            if (Item != ItemKind.Glissando || !chosen.HasValue) return;
+            puzzle.GetGlidePath(chosen.Value, scratch);
+            Path.AddRange(scratch);
         }
 
         /// <summary>
-        /// 방향키 입력. 확정되면 도착 칸, 아직이면 null.
-        /// rejected = 그 방향으로는 갈 수 없음 (약한 효과음용)
+        /// 방향키 입력. 그 방향에 있는 후보로 선택을 옮긴다 (사용은 하지 않음).
+        /// false = 그 방향에는 옮길 후보가 없음 (약한 효과음용)
         /// </summary>
-        public Vector2Int? OnDirection(StarPuzzle puzzle, Direction d, out bool rejected)
+        public bool OnDirection(StarPuzzle puzzle, Direction d)
         {
-            rejected = false;
-            if (!Item.HasValue) return null;
+            if (!Item.HasValue || !chosen.HasValue) return false;
             var item = Item.Value;
-            if (item == ItemKind.Tie || item == ItemKind.Glissando)
-            {
-                var t = puzzle.TargetInDirection(item, d);
-                rejected = !t.HasValue;
-                return t;
-            }
-            if (Path.Count >= SyncopationSteps) return null;
-            var next = SyncopationCursor + PuzzleState.ToVector(d);
-            int remaining = SyncopationSteps - 1 - Path.Count;
-            scratch.Clear();
-            foreach (var target in knightTargets)
-            {
-                var delta = target - next;
-                if (Mathf.Abs(delta.x) + Mathf.Abs(delta.y) == remaining) scratch.Add(target);
-            }
-            if (scratch.Count == 0) { rejected = true; return null; }
-            knightTargets.Clear();
-            knightTargets.AddRange(scratch);
-            Path.Add(next);
-            return remaining == 0 ? next : (Vector2Int?)null;
+            Vector2Int? next = item == ItemKind.Syncopation
+                ? NearestInDirection(chosen.Value, PuzzleState.ToVector(d))
+                : puzzle.TargetInDirection(item, d);
+            if (!next.HasValue) return false;
+            chosen = next;
+            ShowGlidePath(puzzle);
+            return true;
         }
 
-        Vector2Int SyncopationCursor => Path.Count == 0 ? syncopationOrigin : Path[Path.Count - 1];
+        // 후보가 여럿(최대 8곳)인 당김음: 고른 칸에서 dir 쪽에 있는 후보 중 가장 가까운 것.
+        // 정면에 가까운 후보(옆으로 벌어진 정도가 앞으로 간 거리 이하)를 먼저 보고, 없으면 그 쪽에 있는 아무 후보나 본다.
+        Vector2Int? NearestInDirection(Vector2Int from, Vector2Int dir)
+        {
+            Vector2Int? best = null; float bestScore = float.MaxValue;
+            for (int pass = 0; pass < 2 && !best.HasValue; pass++)
+                foreach (var t in Targets)
+                {
+                    var delta = t - from;
+                    int along = delta.x * dir.x + delta.y * dir.y;
+                    int sideways = Mathf.Abs(delta.x * dir.y - delta.y * dir.x);
+                    if (along <= 0 || (pass == 0 && sideways > along)) continue;
+                    float score = along * along + sideways * sideways;
+                    if (score < bestScore) { bestScore = score; best = t; }
+                }
+            return best;
+        }
 
-        /// <summary>칸 클릭. 강조된 칸이면 그 칸</summary>
+        /// <summary>칸 클릭. 후보 칸이면 그 칸 (바로 사용)</summary>
         public Vector2Int? OnClick(Vector2Int cell)
         {
-            var targets = Item == ItemKind.Syncopation ? knightTargets : Targets;
-            if (!Item.HasValue || !targets.Contains(cell)) return null;
-            if (Item == ItemKind.Syncopation)
-            {
-                var cursor = SyncopationCursor;
-                // 클릭은 이미 입력한 구간을 유지하고 남은 칸만 채운다.
-                while (cursor != cell)
-                {
-                    var delta = cell - cursor;
-                    if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y))
-                        cursor.x += System.Math.Sign(delta.x);
-                    else
-                        cursor.y += System.Math.Sign(delta.y);
-                    Path.Add(cursor);
-                }
-            }
+            if (!Item.HasValue || !Targets.Contains(cell)) return null;
             return cell;
         }
 
@@ -113,11 +104,7 @@ namespace Dacapo.V2
         public string Hint()
         {
             if (!Item.HasValue) return "";
-            string name = StarVisuals.ItemName(Item.Value);
-            if (Item.Value == ItemKind.Syncopation)
-                return name + " " + Path.Count + "/" + SyncopationSteps +
-                    "  ·  방향키로 한 칸씩 또는 강조된 칸 클릭  ·  Esc 취소";
-            return name + ": 방향키 또는 강조된 칸 클릭  ·  Esc 또는 같은 숫자키로 취소";
+            return StarVisuals.ItemName(Item.Value) + ": 방향키로 도착 칸 고르기  ·  " + ((int)Item.Value + 1) + " 한 번 더 누르면 사용  ·  Esc 취소";
         }
     }
 }

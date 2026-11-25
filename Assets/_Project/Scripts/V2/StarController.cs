@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,8 +9,10 @@ namespace Dacapo.V2
     ///
     /// 조작 (docs/prototype-v2.md 3장)
     ///   이동      : 방향키 / WASD (누르고 있으면 계속), 옆 칸 클릭
-    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키 또는 강조된 칸 클릭. Esc 또는 같은 숫자키로 취소
+    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키로 도착 칸 고르기(바꿀 수 있음) → 같은 숫자키를 한 번 더 눌러 사용.
+    ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 조준을 시작하면 후보 하나가 이미 골라져 있고(진하게) 나머지는 연하게 보임
     ///               다카포·도돌이표는 고르는 즉시 발동. 나들이 중 도돌이표(5)는 조기 복귀
+    ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중 Z·Esc는 취소, R은 처음부터
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
     ///   되돌리기  : Z / Backspace,  처음부터: R  (결과 화면에서도)
     /// </summary>
@@ -20,9 +23,15 @@ namespace Dacapo.V2
         public float repeatDelay = 0.25f;
         [Tooltip("반복 이동 간격(초)")]
         public float repeatInterval = 0.12f;
-        [Header("당김음")]
-        [Tooltip("세 칸 경로를 따라 이동하는 시간(초)")]
-        [Range(0.15f, 0.8f)] public float syncopationTravelSeconds = 0.42f;
+        [Header("아이템 이동 연출 (박에 맞춰 움직임)")]
+        [Tooltip("다카포·도돌이표 복귀: 지나온 길을 되감을 때 첫 칸 걸리는 시간(초). 갈수록 빨라집니다.")]
+        [Range(0.05f, 0.4f)] public float rewindFirstStepSeconds = 0.16f;
+        [Tooltip("되감기 마지막 칸 걸리는 시간(초)")]
+        [Range(0.02f, 0.2f)] public float rewindLastStepSeconds = 0.045f;
+        [Tooltip("되감기 전체 시간 상한(초). 박 경계에 맞추느라 이보다 조금 길어질 수 있습니다.")]
+        [Range(0.4f, 3f)] public float rewindMaxSeconds = 1.1f;
+        [Tooltip("연출 시각을 소리보다 이만큼 늦게 그립니다(초). 소리가 스피커에서 나오는 지연에 맞춥니다.")]
+        [Range(0f, 0.15f)] public float visualDelaySeconds = 0.04f;
         [Header("디버그")]
         public bool logActions = true;
         [Tooltip("칸에 코드 이름(Ebmaj7 등)을 보여 줄지. 실제 게임에서는 끄고, 소리 점검할 때만 켭니다.")]
@@ -35,8 +44,12 @@ namespace Dacapo.V2
         StarResultPanel result;
         StarAudio audioOut;
         readonly AimState aim = new AimState();
-        Vector2Int[] syncopationPath;
-        float syncopationElapsed;
+        TravelPlan travel;          // 아이템 이동 연출 중이면 그 계획 (끝나면 퍼즐 행동을 실제로 적용)
+        string travelLabel;
+        double smoothDsp;
+        bool smoothReady;
+        const double SoundLookahead = 0.2;   // 코드를 이만큼 앞서 예약한다 (한꺼번에 예약하면 목소리가 모자람)
+        const double TravelLead = 0.06;
         Direction? heldDir;
         float holdTimer;
         PlayStatus shownStatus = PlayStatus.Playing;
@@ -95,14 +108,14 @@ namespace Dacapo.V2
         // ---------------- 행동 ----------------
 
         /// <summary>퍼즐 행동 하나를 실행하고 성공하면 효과와 소리를 냅니다.</summary>
-        bool Act(System.Func<bool> action, string label)
+        bool Act(System.Func<bool> action, string label, bool travelPlayed = false)
         {
             int recordsBefore = puzzle.Records.Count;
             aim.Cancel();
             bool ok = action();
             if (!ok) { Render(); return false; }
             board.PlayEnter(puzzle.Current);
-            if (audioOut != null) audioOut.OnAction(puzzle, recordsBefore);
+            if (audioOut != null) audioOut.OnAction(puzzle, recordsBefore, travelPlayed);
             if (logActions)
                 Debug.Log("[V2] " + label + " → " + puzzle.Current + "  남은 이동 " + puzzle.BudgetLeft + ", 별 " + puzzle.Stars +
                     (puzzle.LastStep.AutoReturned ? "  (자동 복귀)" : "") + (puzzle.InExcursion ? "  (나들이 남은 행동 " + puzzle.ExcursionLeft + ")" : ""));
@@ -119,14 +132,24 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (syncopationPath != null || result.IsVisible || puzzle.IsFinished) return;
+            if (travel != null || result.IsVisible || puzzle.IsFinished) return;
             heldDir = null;
-            if (aim.Active && aim.Item == item) { aim.Cancel(); Render(); return; } // 같은 숫자키 = 취소
+            if (aim.Active && aim.Item == item)
+            {
+                // 같은 숫자키를 한 번 더 = 고른 칸으로 사용
+                var chosen = aim.Selected;
+                if (chosen.HasValue) UseAimed(chosen.Value);
+                return;
+            }
             if (!AimState.NeedsTarget(item))
             {
                 // 다카포·도돌이표: 바로 발동 (나들이 중 도돌이표 = 조기 복귀)
-                string label = item == ItemKind.Repeat && puzzle.InExcursion ? "조기 복귀" : StarVisuals.ItemName(item);
-                Act(() => puzzle.TryUse(item), label);
+                bool earlyReturn = item == ItemKind.Repeat && puzzle.InExcursion;
+                string label = earlyReturn ? "조기 복귀" : StarVisuals.ItemName(item);
+                if (item == ItemKind.DaCapo && BeginTravel(item, puzzle.Map.CellOf(puzzle.Map.StartIndex), label)) { Render(); return; }
+                if (earlyReturn && puzzle.ReturnPoint.HasValue && BeginTravel(item, puzzle.ReturnPoint.Value, label)) { Render(); return; }
+                bool placed = item == ItemKind.Repeat && !earlyReturn;
+                if (Act(() => puzzle.TryUse(item), label) && placed) board.PlayPulse(puzzle.Current, StarVisuals.ItemColor(ItemKind.Repeat));
                 return;
             }
             if (!aim.Begin(puzzle, item))
@@ -141,47 +164,99 @@ namespace Dacapo.V2
         void UseAimed(Vector2Int target)
         {
             var item = aim.Item.Value;
-            if (item == ItemKind.Syncopation)
-            {
-                syncopationPath = new Vector2Int[aim.Path.Count + 1];
-                syncopationPath[0] = puzzle.Current;
-                aim.Path.CopyTo(syncopationPath, 1);
-                syncopationElapsed = 0f;
-                heldDir = null;
-                aim.Cancel();
-                board.BeginSyncopationTravel(syncopationPath);
-                Render();
-                return;
-            }
-            Act(() => puzzle.TryUse(item, target), StarVisuals.ItemName(item));
+            aim.Cancel();
+            string label = StarVisuals.ItemName(item);
+            if (BeginTravel(item, target, label)) { Render(); return; }
+            Act(() => puzzle.TryUse(item, target), label);
         }
 
-        void AdvanceSyncopation(float deltaTime)
+        // ---------------- 아이템 이동 연출 ----------------
+
+        // 연출 시계: 소리가 준비되면 오디오 dspTime(부드럽게 보정), 아니면 Time
+        bool TravelOnDsp { get { return audioOut != null && audioOut.GridReady; } }
+
+        void UpdateTravelClock(float deltaTime)
         {
-            float duration = Mathf.Max(0.01f, syncopationTravelSeconds);
-            if (syncopationElapsed >= duration)
-            {
-                var target = syncopationPath[syncopationPath.Length - 1];
-                StopSyncopationTravel();
-                Act(() => puzzle.TryUse(ItemKind.Syncopation, target), StarVisuals.ItemName(ItemKind.Syncopation));
-                return;
-            }
-            syncopationElapsed = Mathf.Min(duration, syncopationElapsed + deltaTime);
-            board.SetSyncopationProgress(Mathf.SmoothStep(0f, 1f, syncopationElapsed / duration));
+            double dsp = AudioSettings.dspTime;
+            if (!smoothReady || System.Math.Abs(smoothDsp - dsp) > 0.1) { smoothDsp = dsp; smoothReady = true; }
+            else smoothDsp += deltaTime + (dsp - smoothDsp - deltaTime) * 0.15;
         }
 
-        void StopSyncopationTravel()
+        double TravelNow() { return TravelOnDsp ? smoothDsp : Time.timeAsDouble; }
+
+        TravelTiming MakeTiming()
         {
-            if (syncopationPath == null) return;
-            syncopationPath = null;
-            if (board != null) board.EndSyncopationTravel();
+            var tm = new TravelTiming { UseDsp = TravelOnDsp, Now = TravelNow(), Lead = TravelLead, BeatSeconds = 60.0 / 110.0 };
+            if (TravelOnDsp)
+            {
+                tm.BeatSeconds = audioOut.BeatSeconds;
+                tm.Grid = audioOut.GridTime;
+            }
+            return tm;
         }
 
-        void OnDisable() => StopSyncopationTravel();
+        /// <summary>이동 연출을 시작합니다. 연출이 끝난 뒤에 퍼즐 행동을 적용합니다. 연출할 수 없으면 false (바로 적용하세요).</summary>
+        bool BeginTravel(ItemKind item, Vector2Int target, string label)
+        {
+            var settings = new TravelSettings { RewindFirstStep = rewindFirstStepSeconds, RewindLastStep = rewindLastStepSeconds, RewindMaxSeconds = rewindMaxSeconds };
+            var plan = StarTravel.Plan(puzzle, item, target, MakeTiming(), settings);
+            if (plan == null) return false;
+            heldDir = null;
+            aim.Cancel();
+            travel = plan;
+            travelLabel = label;
+            board.BeginTravel(plan);
+            if (audioOut != null) audioOut.OnItemUsed();
+            AdvanceTravel(TravelNow());
+            return true;
+        }
+
+        /// <summary>연출을 now 시각까지 진행합니다. 코드 예약, 그리기, 끝나면 퍼즐 행동 적용.</summary>
+        void AdvanceTravel(double now)
+        {
+            var plan = travel;
+            if (plan == null) return;
+            while (plan.SoundsPlayed < plan.Sounds.Count && plan.Sounds[plan.SoundsPlayed].Time - now <= SoundLookahead)
+            {
+                var sound = plan.Sounds[plan.SoundsPlayed++];
+                if (audioOut != null && plan.Times != null && TravelOnDsp) audioOut.PlayChordAt(sound.Cell, sound.High, sound.Time);
+            }
+            double visual = now - visualDelaySeconds;
+            board.SetTravelTime(visual);
+            if (visual >= plan.EndTime) FinishTravel();
+        }
+
+        void FinishTravel()
+        {
+            var plan = travel;
+            string label = travelLabel;
+            StopTravel(false);
+            board.PlayArrival(plan);
+            bool soundDone = TravelOnDsp;
+            Act(() => ApplyTravel(plan), label, soundDone);
+        }
+
+        bool ApplyTravel(TravelPlan plan)
+        {
+            if (plan.Item == ItemKind.DaCapo) return puzzle.TryUse(ItemKind.DaCapo);
+            if (plan.Item == ItemKind.Repeat) return puzzle.TryReturn();
+            return puzzle.TryUse(plan.Item, plan.Target);
+        }
+
+        /// <summary>연출을 멈춥니다. silence = 아직 울리지 않은 예약 코드도 끊습니다 (되돌리기·처음부터)</summary>
+        void StopTravel(bool silence)
+        {
+            if (travel == null) return;
+            travel = null;
+            if (board != null) board.EndTravel();
+            if (silence && audioOut != null) audioOut.OnUndoOrReset();
+        }
+
+        void OnDisable() => StopTravel(false);
 
         void Finish()
         {
-            if (syncopationPath != null || result.IsVisible) return;
+            if (travel != null || result.IsVisible) return;
             aim.Cancel();
             puzzle.Finish();
         }
@@ -189,9 +264,9 @@ namespace Dacapo.V2
         void Undo()
         {
             heldDir = null; aim.Cancel();
-            if (syncopationPath != null)
+            if (travel != null)
             {
-                StopSyncopationTravel();
+                StopTravel(true);
                 Render();
                 return;
             }
@@ -202,7 +277,7 @@ namespace Dacapo.V2
         void ResetPuzzle()
         {
             heldDir = null; aim.Cancel();
-            StopSyncopationTravel();
+            StopTravel(false);
             if (audioOut != null) audioOut.OnUndoOrReset();
             puzzle.Reset();
         }
@@ -213,17 +288,18 @@ namespace Dacapo.V2
         {
             if (puzzle == null) return;
             hud.Tick();
+            UpdateTravelClock(Time.unscaledDeltaTime);
             var kb = Keyboard.current;
-            if (syncopationPath != null)
+            if (travel != null)
             {
                 if (kb != null && kb.rKey.wasPressedThisFrame) ResetPuzzle();
                 else if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
                     Undo();
-                else AdvanceSyncopation(Time.deltaTime);
+                else AdvanceTravel(TravelNow());
                 return;
             }
             if (kb != null) UpdateKeyboard(kb);
-            if (syncopationPath == null) UpdateMouse();
+            if (travel == null) UpdateMouse();
         }
 
         void UpdateKeyboard(Keyboard kb)
@@ -242,14 +318,8 @@ namespace Dacapo.V2
             {
                 heldDir = null;
                 if (!pressed.HasValue) return;
-                bool rejected;
-                var target = aim.OnDirection(puzzle, pressed.Value, out rejected);
-                if (target.HasValue) UseAimed(target.Value);
-                else
-                {
-                    if (rejected) { board.PlayReject(puzzle.Current); if (audioOut != null) audioOut.OnRejected(); }
-                    Render(); // 당김음 입력 경로와 남은 착지 후보 갱신
-                }
+                if (!aim.OnDirection(puzzle, pressed.Value)) { board.PlayReject(puzzle.Current); if (audioOut != null) audioOut.OnRejected(); }
+                Render(); // 고른 칸 표시 갱신
                 return;
             }
 
