@@ -155,11 +155,39 @@ namespace Dacapo.V2
         public void PlayChordAt(Vector2Int cell, bool high, double time)
         {
             if (!Ready) return;
-            chords.PlayAt(DegreeAt(cell), high, time);
+            int degree = DegreeAt(cell);
+            int pattern = chords.PlayAt(degree, high, time);
+            travelNotes.Add(new TravelNote { Cell = cell, Degree = degree, Pattern = pattern });
         }
 
+        // 이동 연출이 낸 코드 (OnAction(travelPlayed)에서 경로 기록에 옮긴다). 연출 시작·되돌리기·처음부터에 비운다.
+        struct TravelNote { public Vector2Int Cell; public int Degree; public int Pattern; }
+        readonly List<TravelNote> travelNotes = new List<TravelNote>();
+
         /// <summary>이동 연출이 시작될 때의 아이템 사용 효과음</summary>
-        public void OnItemUsed() { if (Ready) sfx.Play(SfxKind.ItemUse); }
+        public void OnItemUsed() { travelNotes.Clear(); if (Ready) sfx.Play(SfxKind.ItemUse); }
+
+        // 행동 기록에 칸별 도수와 착지 패턴을 남긴다. 이동 연출이 이미 울렸으면 그때 쓴 도수·패턴을 그대로 옮긴다.
+        void RecordTravel(ActionRecord r, ref int noteCursor)
+        {
+            r.Degrees = new int[r.Cells.Length];
+            int last = r.Cells.Length - 1;
+            for (int c = 0; c < r.Cells.Length; c++)
+            {
+                var cell = map.CellOf(r.Cells[c]);
+                r.Degrees[c] = DegreeAt(cell);
+                if (r.Kind == ActionKind.RepeatStart) continue;
+                // 연출의 소리는 기록의 칸 순서대로 나 있다 (글리산도는 지나간 칸마다, 나머지는 착지 칸 하나)
+                for (int n = noteCursor; n < travelNotes.Count; n++)
+                {
+                    if (travelNotes[n].Cell != cell) continue;
+                    r.Degrees[c] = travelNotes[n].Degree;
+                    if (c == last && travelNotes[n].Pattern >= 0) r.LandingPattern = travelNotes[n].Pattern;
+                    noteCursor = n + 1;
+                    break;
+                }
+            }
+        }
 
         /// <summary>
         /// 행동 하나가 끝난 뒤. recordsBefore = 행동 전 기록 수.
@@ -170,6 +198,13 @@ namespace Dacapo.V2
             if (!Ready) return;
             var step = puzzle.LastStep;
             var records = puzzle.Records;
+            if (travelPlayed)
+            {
+                // 소리는 이미 났다. 기록만 남긴다 (완주 재생이 같은 도수·패턴을 쓰도록)
+                int cursor = 0;
+                for (int i = recordsBefore; i < records.Count; i++) RecordTravel(records[i], ref cursor);
+                travelNotes.Clear();
+            }
             for (int i = recordsBefore; i < records.Count && !travelPlayed; i++)
             {
                 var r = records[i];
@@ -257,6 +292,7 @@ namespace Dacapo.V2
         public void OnUndoOrReset()
         {
             if (chords != null) chords.Silence();
+            travelNotes.Clear();
             if (!resultAudio) return;
             SkipReplay();
             resultAudio = false;

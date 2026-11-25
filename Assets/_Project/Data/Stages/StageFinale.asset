@@ -39,8 +39,8 @@ MonoBehaviour:
   smoothMusicPause: 1
   pitchUpSemitones: 1
   song: {fileID: 8300000, guid: c70469f4a1f8741b2b9e51286600be7e, type: 3}
-  stemSong: {fileID: 11400000, guid: 4e15def42d697a7df189ba796fc48619, type: 2}
-  chordTest: {fileID: 11400000, guid: 89005edd578d4698bb80d873cee4af92, type: 2}
+  stemSong: {fileID: 0}
+  chordTest: {fileID: 0}
   chordLayout: 
   theme: {fileID: 11400000, guid: cb889d7d39d42dc4bbc1b08bbd10f0ef, type: 2}
   art: {fileID: 11400000, guid: 9c69188f211a45a42a652217d362e61e, type: 2}
