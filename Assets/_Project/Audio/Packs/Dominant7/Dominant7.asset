@@ -1,0 +1,379 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12d16c674d7aded40b307c781f5b6db0, type: 3}
+  m_Name: Dominant7
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.SoundPack
+  packName: Dominant7
+  bpm: 110
+  beatsPerBar: 4
+  firstBeatSeconds: 0
+  startBar: 1
+  loopStartBar: 1
+  loopEndBar: 2
+  degreeChords:
+  - D7
+  - G7
+  - C7
+  - F7
+  - Bb7
+  - Eb7
+  homeChord: Bb7
+  chordLengthBeats: 2
+  fillLengthBeats: 2
+  chordStepBeats: 2
+  defaultInstrument: piano
+  chordRules: {fileID: 11400000, guid: 4d63fe26bd3f4b1bad1449b45b05ffe6, type: 2}
+  drumLoopBars: 4
+  drumFillBars: 1
+  backingGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  chordsGroup: {fileID: -5012824528245185323, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  sfxStar: {fileID: 0}
+  sfxItem: {fileID: 0}
+  sfxItemUse: {fileID: 0}
+  sfxSoft: {fileID: 8300000, guid: 9a4171209a280154d98472dc6dd16f03, type: 3}
+  sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
+  backingFull: {fileID: 0}
+  backingDrums: {fileID: 0}
+  drumLoops:
+  - pattern: a
+    clip: {fileID: 8300000, guid: 14bc2260b351ede4f8ca059df1a27645, type: 3}
+  - pattern: b
+    clip: {fileID: 8300000, guid: 4323b7483d2db974b837370f1cd09490, type: 3}
+  drumFills:
+  - pattern: a
+    clip: {fileID: 8300000, guid: e1fd5fe584ce20c4383fd35ec73172f1, type: 3}
+  chordClips:
+  - instrument: piano
+    chord: Bb7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 378db46079b2935409f9a239e490658f, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 712e1472431200b4f8bcf27e91c9fb8b, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: e42ae761b9775894fbc3a0bd7f3d7836, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 3806175b8a206ff4b938a783007124f6, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 1d09766a44e555d44b79727706ae2ace, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 73f41e18d5ae9664aa536434e1bc519f, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: f683a2d693e2a2e4e95a417fdfc9433d, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 2924911669059ee43a67e5b51bce4190, type: 3}
+  - instrument: piano
+    chord: Bb7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: f68bc82dbf2b4e04dbedfe1de008b4e9, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: cf3de77cd3bc2834ab1d907be5b9ec20, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: b84c46793eeccf5498312469a8e3099b, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 84c36cbd13f12b84583450e67400aadd, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: f1990211266dddc45ae85a3c5d1956b8, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 5b76e2a261c19c14398c9c074aa45efb, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 1ea482dfcc9a44c48b38f9b268ee82f0, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 1cebf24cbdf8e6b4ab13da211ccad0d1, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 8551de21380d30a4da64af2f73b8fb8a, type: 3}
+  - instrument: piano
+    chord: C7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: b9d2efc98528f66469f9e725f970bc92, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 391baaffd8df4af4494588c24c201569, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 1f6bb26ad0bcbfa4abd9228d67536a2d, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 989a0c82b4a691044a3ad133cf025343, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: ee66f1236612dc24e85c5b089cb20bf7, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: d2c9d670d21234449821013df2cf5983, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 07fcc6bf9086a2049a2cb7b0da8383e8, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 5c6f8cb230a441f44814f20318904f6a, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 40eeec6ce1ce953469ffee4839ebc263, type: 3}
+  - instrument: piano
+    chord: D7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 7d1b31b37c01b2a469d83e8856b1b694, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: e503538261dae9d419d04920c0c414b4, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 5d4ef40550e6c1a43a025b09c28ac773, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 44da6bd353acef54c8d10fe30c4bbfcc, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 305bc4d2f67b1fd4686e452fb3849fad, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 2a0ecba891e118049a5d65a170db1f3b, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 61e0acb2e31b4e5499084c224771be93, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: f4cf3d81adccc624ba32318208345c7c, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: bdaf4fd1ba58c284ca18b34bed09ad9f, type: 3}
+  - instrument: piano
+    chord: Eb7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 28fc3130061ccd14a931d5402844c019, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: ece424b0d0fe7cf439259483a7d848e4, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: c3a4e0d82d17e5449929a78d9965fdcd, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: d9ce92de1d940be46913d79e7b056c78, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: ac0dbd72577041344be0605296b5f193, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: d7ba27b4304c73e4693a2d6d2fe2efb1, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 76523173ad1c033498ccfc6713ab8995, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: b898145898a6f7845819a38dd272ebf4, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 6222ea168598b0f40b3ea90007afe4b9, type: 3}
+  - instrument: piano
+    chord: F7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 779486b943296cf45be82fb59da3550d, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: a
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 03013fb0b09f5a840a219e76a4c29043, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: b
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: c17868c09911009428caebae73a04e3f, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: c
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: d208e3a59fa898c47a7146adf9397e4f, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: d
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: 6b775d33374c6da40a9755e380c52f19, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: e
+    high: 0
+    part: 2
+    clip: {fileID: 8300000, guid: f40b72aeb22b2794c8f80e369e040d87, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: a
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: f294b9c9643b78146b194de2300e0e25, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: b
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 9c8c08a359214a44ab127f8f1b6f1c0b, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: c
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 055c96cff21713a478f23425c0c4f3b0, type: 3}
+  - instrument: piano
+    chord: G7
+    pattern: d
+    high: 0
+    part: 1
+    clip: {fileID: 8300000, guid: 47a0e6c969f5aa2449622f0809b5ffe7, type: 3}

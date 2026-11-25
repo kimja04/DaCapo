@@ -100,7 +100,7 @@ namespace Dacapo.V2
             chords = rig.AddComponent<PackChordPlayer>();
             chords.Init(source, backing, pack.chordsGroup, settings.fadeSeconds, settings.patternSeed);
 
-            board.Rebuild(source.DegreeCount);
+            board.Rebuild(source.DegreeCount, pack.chordRules, pack.HomeDegree);
             ApplyBacking();
             backing.Play(pack.startBar);
             Ready = true;
