@@ -174,6 +174,19 @@ namespace Dacapo.V2
             return started ? clock.NextBarDsp(segDsp, segSample, after) : after;
         }
 
+        /// <summary>
+        /// after(dspTime) 이후(같은 시각 포함) 처음 오는 박 분할 경계. divisions=1 박, 2 8분음표, 4 16분음표.
+        /// 재생 전이면 after 그대로입니다.
+        /// </summary>
+        public double NextGridTime(double after, int divisions)
+        {
+            if (!started) return after;
+            double beat = clock.NextBeatDsp(segDsp, segSample, after);
+            double step = clock.BeatSeconds / System.Math.Max(1, divisions);
+            int k = (int)System.Math.Floor((beat - after) / step + 1e-6);
+            return beat - k * step;
+        }
+
         // ---------------- 루프 ----------------
 
         void Update()

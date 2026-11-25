@@ -202,19 +202,72 @@ namespace Dacapo.V2
             return true;
         }
 
-        void AddRecords(ActionKind kind, StarState before)
+        void AddRecords(ActionKind kind, StarState before) { MakeRecords(kind, before, state, step, records); }
+
+        // 행동 하나가 남기는 기록 (자동 복귀가 있으면 하나 더). after = 행동 뒤 상태
+        static void MakeRecords(ActionKind kind, in StarState before, in StarState after, StepInfo info, List<ActionRecord> output)
         {
-            int main = step.EnteredBeforeReturn;
+            int main = info.EnteredBeforeReturn;
             var cells = new int[main];
-            for (int i = 0; i < main; i++) cells[i] = step.Entered[i];
-            int highFrom = before.PitchUp ? 0 : step.PitchIndex >= 0 && step.PitchIndex < main ? step.PitchIndex : main;
-            records.Add(new ActionRecord { Kind = kind, From = before.Pos, Cells = cells, HighFrom = highFrom });
-            if (step.AutoReturned)
-                records.Add(new ActionRecord
+            for (int i = 0; i < main; i++) cells[i] = info.Entered[i];
+            int highFrom = before.PitchUp ? 0 : info.PitchIndex >= 0 && info.PitchIndex < main ? info.PitchIndex : main;
+            output.Add(new ActionRecord { Kind = kind, From = before.Pos, Cells = cells, HighFrom = highFrom });
+            if (info.AutoReturned)
+                output.Add(new ActionRecord
                 {
                     Kind = ActionKind.RepeatReturn, From = cells.Length > 0 ? cells[cells.Length - 1] : before.Pos,
-                    Cells = new[] { state.ReturnPos }, HighFrom = state.PitchUp ? 0 : 1, Auto = true,
+                    Cells = new[] { after.ReturnPos }, HighFrom = after.PitchUp ? 0 : 1, Auto = true,
                 });
+        }
+
+        /// <summary>
+        /// 행동을 실제로 바꾸지 않고 해 봅니다 (이동 연출용). 성공하면 그 행동이 남길 기록을 output에 채웁니다.
+        /// 거부될 행동이면 false이고, 거부 이벤트도 일으키지 않습니다.
+        /// </summary>
+        public bool Preview(ActionKind kind, Vector2Int target, List<ActionRecord> output)
+        {
+            output.Clear();
+            if (!map.InBounds(target.x, target.y)) return false;
+            var after = state;
+            var info = new StepInfo();
+            if (!StarRules.TryApply(map, ref after, new StarAction(kind, map.Index(target)), info)) return false;
+            MakeRecords(kind, state, after, info, output);
+            return true;
+        }
+
+        /// <summary>
+        /// 지금까지 걸어온 길 (출발 칸부터, 맨 끝이 지금 칸). 나들이에서 돌아온 구간과 다카포 이전 구간은 빠집니다.
+        /// 반환값 = 나들이 중이면 복귀 지점이 trail에서 차지하는 번호 + 1 (없으면 -1).
+        /// extra를 주면 이 기록들이 뒤에 이어진 것으로 계산합니다 (아직 적용하지 않은 행동의 미리보기용).
+        /// </summary>
+        public int BuildTrail(List<int> trail, IReadOnlyList<ActionRecord> extra = null)
+        {
+            trail.Clear();
+            trail.Add(map.StartIndex);
+            int mark = -1;
+            for (int i = 0; i < records.Count; i++) TrailStep(trail, ref mark, records[i]);
+            if (extra != null) for (int i = 0; i < extra.Count; i++) TrailStep(trail, ref mark, extra[i]);
+            return mark;
+        }
+
+        void TrailStep(List<int> trail, ref int mark, ActionRecord r)
+        {
+            switch (r.Kind)
+            {
+                case ActionKind.DaCapo:
+                    trail.Clear(); trail.Add(map.StartIndex); mark = -1;
+                    break;
+                case ActionKind.RepeatStart:
+                    mark = trail.Count;
+                    break;
+                case ActionKind.RepeatReturn:
+                    if (mark >= 1 && mark <= trail.Count) trail.RemoveRange(mark, trail.Count - mark);
+                    mark = -1;
+                    break;
+                default:
+                    foreach (var c in r.Cells) if (trail.Count == 0 || trail[trail.Count - 1] != c) trail.Add(c);
+                    break;
+            }
         }
 
         RejectReason ReasonFor(ActionKind kind)

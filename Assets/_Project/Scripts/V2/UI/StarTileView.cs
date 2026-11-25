@@ -11,17 +11,20 @@ namespace Dacapo.V2
     /// </summary>
     public sealed class StarTileView : MonoBehaviour
     {
-        const float PopDuration = 0.2f, ShakeDuration = 0.28f;
+        const float PopDuration = 0.2f, ShakeDuration = 0.28f, FlashDuration = 0.38f;
 
         public RectTransform Rect { get; private set; }
         public CellKind Kind { get; private set; }
 
         StageTheme theme;
-        Image fill, outline, aim, startRing, returnRing, player, playerShine;
+        Image fill, outline, aim, flash, startRing, returnRing, player, playerShine;
         Text glyph, chordLabel;
         float size;
         Vector2 basePos;
-        float popTime = -1f, shakeTime = -1f;
+        float popTime = -1f, shakeTime = -1f, flashTime = -1f, popDelay = -1f, popFrom = 0.82f;
+        Image[] repeatMark;   // 도돌이표 복귀 지점에 겹쳐 그리는 "||:" 모양 (굵은 막대, 가는 막대, 점 둘)
+        Color flashColor;
+        bool rewound;   // 이동 연출 중 되감겨서 "지나온 칸" 표시가 꺼진 칸
 
         bool visited, current, picked, returnPoint, hidePlayer;
         Color pathColor;
@@ -43,8 +46,13 @@ namespace Dacapo.V2
             fill = UiFactory.Img("Fill", rt, null, Color.white, Image.Type.Sliced); UiFactory.Stretch(fill.rectTransform);
             outline = UiFactory.Img("Outline", rt, null, Color.white, Image.Type.Sliced); UiFactory.Stretch(outline.rectTransform);
             aim = UiFactory.Img("Aim", rt, null, Color.clear, Image.Type.Sliced); UiFactory.Stretch(aim.rectTransform);
+            flash = UiFactory.Img("Flash", rt, null, Color.clear, Image.Type.Sliced); UiFactory.Stretch(flash.rectTransform);
+            flash.enabled = false;
             startRing = UiFactory.Img("StartRing", rt, SpriteFactory.Ring(0.09f), theme.pathStart);
             returnRing = UiFactory.Img("ReturnRing", rt, SpriteFactory.Ring(0.08f, 8), StarVisuals.ReturnPoint);
+            repeatMark = new Image[4];
+            for (int i = 0; i < repeatMark.Length; i++)
+                repeatMark[i] = UiFactory.Img("RepeatMark" + i, rt, i < 2 ? null : SpriteFactory.Circle(), StarVisuals.ReturnPoint);
             glyph = UiFactory.Label("Glyph", rt, "", 24, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(glyph.rectTransform);
             player = UiFactory.Img("Player", rt, SpriteFactory.Circle(), theme.playerBody);
@@ -76,18 +84,56 @@ namespace Dacapo.V2
 
         public void SetChordLabel(string text) { if (chordLabel.text != (text ?? "")) chordLabel.text = text ?? ""; }
 
-        public void PlayEnter() { popTime = 0f; transform.SetAsLastSibling(); }
+        public void PlayEnter() { popTime = 0f; popFrom = 0.82f; popDelay = -1f; transform.SetAsLastSibling(); }
+
+        /// <summary>충격파가 지나갈 때 delay초 뒤에 살짝 눌렸다 올라온다 (도착 지점에서 퍼지는 물결)</summary>
+        public void Ripple(float delay)
+        {
+            if (popTime >= 0f) return;                 // 이미 튀는 중인 칸은 건드리지 않는다
+            popDelay = Mathf.Max(0.001f, delay); popFrom = 0.9f;
+        }
+
+        /// <summary>지나가는 순간 칸 테두리가 color로 번쩍였다가 사라진다 (글리산도, 도돌이표 놓기)</summary>
+        public void Flash(Color color)
+        {
+            flashColor = color; flashTime = 0f;
+            int radius = Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
+            flash.sprite = SpriteFactory.RoundedOutline(radius, Mathf.Max(3, Mathf.RoundToInt(size * 0.10f)));
+            flash.enabled = size > 0f;
+            popTime = 0f;
+        }
+
+        /// <summary>되감기 연출 중 이 칸의 "지나온 칸" 표시를 끄거나(true) 되돌린다(false)</summary>
+        public void SetRewound(bool on)
+        {
+            if (rewound == on) return;
+            rewound = on;
+            Refresh();
+        }
         public void Shake() { shakeTime = 0f; }
 
         void Update()
         {
+            if (popDelay > 0f)
+            {
+                popDelay -= Time.deltaTime;
+                if (popDelay <= 0f) { popDelay = -1f; popTime = 0f; }
+            }
             if (popTime >= 0f)
             {
                 popTime += Time.deltaTime;
                 float t = Mathf.Clamp01(popTime / PopDuration);
-                float s = Mathf.Lerp(0.82f, 1f, 1f - (1f - t) * (1f - t));
+                float s = Mathf.Lerp(popFrom, 1f, 1f - (1f - t) * (1f - t));
                 Rect.localScale = new Vector3(s, s, 1f);
                 if (t >= 1f) { popTime = -1f; Rect.localScale = Vector3.one; }
+            }
+            if (flashTime >= 0f)
+            {
+                flashTime += Time.deltaTime;
+                float t = Mathf.Clamp01(flashTime / FlashDuration);
+                var c = flashColor; c.a = (1f - t) * (1f - t);
+                flash.color = c;
+                if (t >= 1f) { flashTime = -1f; flash.enabled = false; }
             }
             if (shakeTime >= 0f)
             {
@@ -108,7 +154,7 @@ namespace Dacapo.V2
             Color fillColor = wall ? theme.wallFill : theme.floorFill;
             Color border = theme.floorBorder;
             float stroke = wall ? 0f : 0.022f;
-            if (visited) { fillColor = Color.Lerp(theme.floorFill, pathColor, current ? theme.currentBlend : theme.visitedBlend); border = pathColor; stroke = 0.043f; }
+            if (visited && !rewound) { fillColor = Color.Lerp(theme.floorFill, pathColor, current ? theme.currentBlend : theme.visitedBlend); border = pathColor; stroke = 0.043f; }
             fill.color = fillColor;
 
             outline.enabled = stroke > 0f && size > 0f;
@@ -136,12 +182,31 @@ namespace Dacapo.V2
 
             Mark(startRing, Kind == CellKind.Start && !current, size * 0.5f);
             Mark(returnRing, returnPoint, size * 0.86f);
+            LayoutRepeatMark(returnPoint && !current);
             Mark(player, current && !hidePlayer, size * 0.43f);
             Mark(playerShine, current && !hidePlayer, size * 0.13f);
             playerShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
             chordLabel.enabled = !wall;
             chordLabel.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));
             chordLabel.rectTransform.offsetMin = new Vector2(0f, size * 0.04f);
+        }
+
+        // "||:" 모양: 굵은 막대 · 가는 막대 · 위아래 점. 칸 가운데에서 살짝 위에 둔다.
+        void LayoutRepeatMark(bool visible)
+        {
+            for (int i = 0; i < repeatMark.Length; i++) repeatMark[i].enabled = visible && size > 0f;
+            if (!visible || size <= 0f) return;
+            float h = size * 0.34f;
+            SetMarkPiece(repeatMark[0], new Vector2(-0.115f, 0f) * size, new Vector2(size * 0.065f, h));
+            SetMarkPiece(repeatMark[1], new Vector2(-0.035f, 0f) * size, new Vector2(size * 0.025f, h));
+            SetMarkPiece(repeatMark[2], new Vector2(0.060f, 0.075f) * size, Vector2.one * size * 0.055f);
+            SetMarkPiece(repeatMark[3], new Vector2(0.060f, -0.075f) * size, Vector2.one * size * 0.055f);
+        }
+
+        static void SetMarkPiece(Image img, Vector2 offset, Vector2 dims)
+        {
+            img.rectTransform.anchoredPosition = offset + new Vector2(0f, 0f);
+            img.rectTransform.sizeDelta = dims;
         }
 
         static void Mark(Image img, bool visible, float diameter)

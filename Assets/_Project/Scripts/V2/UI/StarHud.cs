@@ -259,7 +259,7 @@ namespace Dacapo.V2
 
         string Guidance(StarPuzzle puzzle)
         {
-            if (!stage.isItemLesson) return stage.playHint;
+            if (!stage.isItemLesson) return "";
             if (puzzle.Count(stage.lessonItem) > 0) return stage.heldHint;
             var action = StarRules.ActionOf(stage.lessonItem);
             foreach (var record in puzzle.Records)
