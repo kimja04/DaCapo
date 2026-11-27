@@ -13,7 +13,7 @@ namespace Dacapo.EditorTools
         public const string ScenePath="Assets/_Project/Scenes/Finale.unity";
         public const string Solution="UUUURRDDRRRRRRUURRRRDDDDUURRRRRRRDDRRUUUUUURR";
         public const string Layout="....#.....rG\n.##.#.###.#.\n.[....#...#.\n.#.####.#.#.\n....]...#D..\n.##.###.#.#.\nS...#...r...";
-        [InitializeOnLoadMethod] static void ScheduleAssets(){EditorApplication.delayCall+=PrepareIfMissing;}
+        // 스테이지는 아이템 확인판 하나만 쓰기로 해서, 피날레 스테이지를 자동으로 다시 만들지 않는다 (필요하면 메뉴에서 직접 실행)
         static void PrepareIfMissing(){if(!EditorApplication.isCompiling&&!EditorApplication.isPlayingOrWillChangePlaymode)Prepare();}
         static Color C(string hex){ColorUtility.TryParseHtmlString(hex,out var c);return c;}
         public static StageData Prepare()

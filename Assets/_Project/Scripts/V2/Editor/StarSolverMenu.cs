@@ -14,7 +14,7 @@ namespace Dacapo.V2.EditorTools
     /// </summary>
     public static class StarSolverMenu
     {
-        public const string DefaultStagePath = "Assets/_Project/Data/Stages/V2/StarStage01.asset";
+        public const string DefaultStagePath = "Assets/_Project/Data/Stages/V2/ItemShowcase.asset";
 
         [MenuItem("Dacapo/V2/Run Solver")]
         public static void RunSolver()

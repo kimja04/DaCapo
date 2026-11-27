@@ -10,27 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
-  m_Name: StarStage01
+  m_Name: ItemShowcase
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
-  stageLabel: PROTOTYPE V2
-  title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
-  layout: '*#.~>###...#*
-
-    .#.#.###@#.#.
-
-    ...#.###.#...
-
-    #D##..S..###D
-
-    ..^#.###.#...
-
-    .#.#.###.#.##
-
-    *#N..###.~.#*'
-  budget: 36
+  stageLabel: ITEM TEST
+  title: "\uC544\uC774\uD15C \uD655\uC778\uD310"
+  squareGrid: 1
+  layout: "..*...#...*...\n..............\n...~#...N.....\n..............\n..*..>S@..*...\n..............\n....#.........\n..............\n..*...D...*..."
+  budget: 40
   minStarsToFinish: 2
-  autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000i
+  autoFinishAtStars: 0
+  starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 1
   pitchUpSemitones: 12

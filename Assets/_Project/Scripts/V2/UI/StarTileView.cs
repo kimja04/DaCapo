@@ -18,6 +18,13 @@ namespace Dacapo.V2
 
         StageTheme theme;
         Image fill, outline, aim, flash, startRing, returnRing, player, playerShine;
+        Image gem;      // 정방형 맵 모양에서 별을 글자 대신 보석 별 그림으로 그린다
+        bool flat;      // 정방형 맵 모양 (모던 1차 화면처럼 칸 사이 틈 없이, 격자선 위에 지나온 길만 은은한 면으로)
+        Image flare;    // 정방형 맵: 별이 가끔 십자로 반짝이는 빛
+        float phase;    // 별마다 다른 반짝임·둥실거림 시점
+        float afterglow; // 정방형 맵: 새로 지나간 칸이 밝게 번쩍였다가 1.4초에 걸쳐 가라앉는 잔상 (1 → 0)
+        /// <summary>박마다 1에서 0으로 줄어드는 값 (보드가 매 프레임 넣어 줌)</summary>
+        public static float Pulse;
         Text glyph, chordLabel;
         float size;
         Vector2 basePos;
@@ -30,10 +37,11 @@ namespace Dacapo.V2
         Color pathColor;
         AimMark aimMark;
 
-        public static StarTileView Create(Transform parent, string name, CellKind kind, StageTheme theme)
+        public static StarTileView Create(Transform parent, string name, CellKind kind, StageTheme theme, bool flat = false)
         {
             var rt = UiFactory.Rect(name, parent);
             var view = rt.gameObject.AddComponent<StarTileView>();
+            view.flat = flat;
             view.Init(rt, kind, theme);
             return view;
         }
@@ -53,6 +61,12 @@ namespace Dacapo.V2
             repeatMark = new Image[4];
             for (int i = 0; i < repeatMark.Length; i++)
                 repeatMark[i] = UiFactory.Img("RepeatMark" + i, rt, i < 2 ? null : SpriteFactory.Circle(), StarVisuals.ReturnPoint);
+            if (flat)
+            {
+                gem = UiFactory.Img("GemStar", rt, ModernGlow.GemStar(), Color.Lerp(StarVisuals.StarColor, Color.white, 0.2f));
+                flare = UiFactory.Img("Flare", rt, ModernGlow.Sparkle(), Color.clear);
+                phase = Random.value * 6.28f;
+            }
             glyph = UiFactory.Label("Glyph", rt, "", 24, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(glyph.rectTransform);
             player = UiFactory.Img("Player", rt, SpriteFactory.Circle(), theme.playerBody);
@@ -76,6 +90,8 @@ namespace Dacapo.V2
         {
             if (isVisited == visited && isCurrent == current && isPicked == picked && path == pathColor &&
                 mark == aimMark && isReturnPoint == returnPoint && isPlayerInTransit == hidePlayer) return;
+            if (flat && isVisited && !visited) afterglow = 1f;
+            else if (flat && !isVisited) afterglow = 0f;
             visited = isVisited; current = isCurrent; picked = isPicked; pathColor = path; aimMark = mark; returnPoint = isReturnPoint;
             hidePlayer = isPlayerInTransit;
             if (current) transform.SetAsLastSibling();
@@ -112,8 +128,44 @@ namespace Dacapo.V2
         }
         public void Shake() { shakeTime = 0f; }
 
+        // 정방형 맵 칸의 바닥색: 비어 있으면 투명(격자선이 보임), 지나온 칸은 은은한 길 색, 새로 지나간 칸은 잠깐 밝게
+        Color FlatFill()
+        {
+            if (Kind == CellKind.Wall) return theme.wallFill;
+            if (!visited || rewound) return Color.clear;
+            float fl = afterglow * afterglow;
+            var c = Color.Lerp(pathColor, Color.white, fl * 0.55f);
+            c.a = Mathf.Clamp01((current ? 0.30f : 0.20f) + 0.38f * fl);
+            return c;
+        }
+
+        void UpdateFlat()
+        {
+            if (afterglow > 0f)
+            {
+                afterglow = Mathf.Max(0f, afterglow - Time.deltaTime / 1.4f);
+                fill.color = FlatFill();
+            }
+            if (gem == null || !gem.enabled) return;
+            // 먹을 별은 박마다 살짝 커지며 제자리에서 둥실 떠 있고, 가끔 십자로 반짝인다 (별마다 시점이 다름)
+            float motion = Time.time * theme.motion;
+            float s = 1f + 0.10f * Pulse + 0.04f * Mathf.Sin(Time.time * 2f + phase);
+            var bob = new Vector2(0f, Mathf.Sin(motion * 1.3f + phase) * size * 0.035f);
+            gem.rectTransform.localScale = new Vector3(s, s, 1f);
+            gem.rectTransform.anchoredPosition = bob;
+            float peak = Mathf.Max(0f, Mathf.Sin(Time.time * 0.8f + phase * 1.7f));
+            peak = peak * peak * peak * peak * peak * peak;
+            var fc = Color.Lerp(StarVisuals.StarColor, Color.white, 0.5f); fc.a = peak * 0.95f * Mathf.Clamp01(theme.glowStrength);
+            flare.color = fc;
+            float fs = 0.7f + 0.5f * peak;
+            flare.rectTransform.localScale = new Vector3(fs, fs, 1f);
+            flare.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(motion * 0.5f + phase) * 12f);
+            flare.rectTransform.anchoredPosition = bob;
+        }
+
         void Update()
         {
+            if (flat) UpdateFlat();
             if (popDelay > 0f)
             {
                 popDelay -= Time.deltaTime;
@@ -147,7 +199,7 @@ namespace Dacapo.V2
         void Refresh()
         {
             if (theme == null) return;
-            int radius = Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
+            int radius = flat ? 8 : Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
             fill.sprite = SpriteFactory.RoundedRect(radius);
             bool wall = Kind == CellKind.Wall;
 
@@ -155,6 +207,12 @@ namespace Dacapo.V2
             Color border = theme.floorBorder;
             float stroke = wall ? 0f : 0.022f;
             if (visited && !rewound) { fillColor = Color.Lerp(theme.floorFill, pathColor, current ? theme.currentBlend : theme.visitedBlend); border = pathColor; stroke = 0.043f; }
+            if (flat)
+            {
+                // 바닥은 비워 두어 격자선이 보이게 하고, 지나온 길만 은은한 색 면으로 (1차 모던 맵과 같은 값)
+                fillColor = FlatFill();
+                stroke = 0f;
+            }
             fill.color = fillColor;
 
             outline.enabled = stroke > 0f && size > 0f;
@@ -173,6 +231,18 @@ namespace Dacapo.V2
 
             string g; Color gc;
             bool hasGlyph = StarVisuals.CellGlyph(Kind, out g, out gc) && !picked && !current;
+            if (gem != null)
+            {
+                bool showGem = hasGlyph && Kind == CellKind.Star;
+                gem.enabled = showGem && size > 0f;
+                flare.enabled = gem.enabled;
+                if (gem.enabled)
+                {
+                    gem.rectTransform.sizeDelta = Vector2.one * size * 0.64f;
+                    flare.rectTransform.sizeDelta = Vector2.one * size * 1.15f;
+                }
+                if (showGem) hasGlyph = false;
+            }
             glyph.enabled = hasGlyph;
             if (hasGlyph)
             {

@@ -16,6 +16,8 @@ namespace Dacapo.V2
         const float SlotWidth = 230f, SlotHeight = 104f, Gap = 18f, Bottom = 24f;
         // 모던 UI: 꽉 찬 상자 대신 가는 테두리만 있는 낮은 슬롯. 고른 슬롯은 조준 색(민트)으로 빛난다.
         const float ModernWidth = 204f, ModernHeight = 86f, ModernGap = 12f, ModernBottom = 34f;
+        /// <summary>모던 UI 아이템 바 전체 가로 길이 (정방형 맵이 이 폭에 맞춰 양쪽으로 넓어진다)</summary>
+        public const float ModernTotalWidth = StarMap.ItemTypes * ModernWidth + (StarMap.ItemTypes - 1) * ModernGap;
 
         sealed class Slot
         {

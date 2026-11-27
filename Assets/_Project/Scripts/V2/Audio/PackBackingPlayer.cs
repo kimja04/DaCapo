@@ -33,6 +33,19 @@ namespace Dacapo.V2
 
         public BarClock Clock { get { return clock; } }
         public bool IsStarted { get { return started; } }
+
+        /// <summary>박마다 1에서 0으로 줄어드는 값 (화면 박동 연출용, 1차 모던 화면과 같은 곡선). 재생 전이면 0</summary>
+        public float Pulse
+        {
+            get
+            {
+                if (!started || clock == null) return 0f;
+                double now = AudioSettings.dspTime;
+                double next = NextGridTime(now, 1);
+                float phase = 1f - Mathf.Clamp01((float)((next - now) / clock.BeatSeconds));
+                return Mathf.Pow(1f - phase, 3f);
+            }
+        }
         public bool HasDrums { get { return hasDrums; } }
         public bool DrumsOnly { get { return drumsOnly; } }
         public double BarSeconds { get { return clock != null ? clock.BarSeconds : 2.0; } }

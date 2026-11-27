@@ -23,6 +23,8 @@ namespace Dacapo
         public static ModernHud Current;
         /// <summary>"7 / 12" 같은 별 개수 문구 (결과 카드가 가져다 씀)</summary>
         public static string StarSummary = "";
+        /// <summary>v2 화면처럼 AudioConductor가 없을 때 박동 값을 주는 곳 (StarBootstrap이 연결)</summary>
+        public static Func<float> ExternalPulse;
 
         static bool introShown;
 
@@ -107,6 +109,31 @@ namespace Dacapo
 
         // ---- 배치: frame이 없으면 ModernLayout(정방형 맵), 있으면 그 사각형을 기준으로 계산 ----
         float TextHeight { get { return frame == null ? 90f : 70f; } }
+
+        // 맵 옆 남은 자리의 가로 길이 (화면 끝 ~ 박 테두리). 글씨가 이보다 넓으면 줄여서 쓴다.
+        float SideWidth
+        {
+            get
+            {
+                if (frame == null) return 380f;
+                return Mathf.Max(120f, holderRect.rect.width * 0.5f - (RingCenter().x + RingSize().x * 0.5f));
+            }
+        }
+
+        // 남은 자리 안에 들어가도록 높이를 줄여 가며 별 글씨를 만든다 (가운데 정렬은 Gather가 한다)
+        List<Vector2> WriteFit(string text)
+        {
+            float height = TextHeight;
+            var points = ModernGlyphs.Write(text, height, TextSpacing);
+            if (frame == null) return points;   // 1차 정방형 화면은 원래 크기 그대로
+            float limit = SideWidth * 0.8f;
+            if (points.Count == 0) return points;
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (var p in points) { min = Mathf.Min(min, p.x); max = Mathf.Max(max, p.x); }
+            float width = max - min;
+            if (width <= limit || width <= 0f) return points;
+            return ModernGlyphs.Write(text, height * limit / width, TextSpacing);
+        }
 
         Vector2 RingSize()
         {
@@ -305,7 +332,7 @@ namespace Dacapo
         void ShowCount(bool manual, float autoHold = 1.9f)
         {
             if (!itemsReady || itemsTotal <= 0) return;
-            var points = ModernGlyphs.Write("* " + itemsUsed + "/" + itemsTotal, TextHeight, TextSpacing);
+            var points = WriteFit("* " + itemsUsed + "/" + itemsTotal);
             float hold = manual ? -1f : autoHold;
             if (countGroup != null && countGroup.IsAlive) { if (stars != null) stars.RegatherStars(countGroup, points, hold); }
             else countGroup = Gather(points, CountCenter() + new Vector2(0f, LineOffset), hold);
@@ -314,7 +341,7 @@ namespace Dacapo
         void ShowMoves(bool manual, float autoHold = 1.9f)
         {
             if (!beatsReady) return;
-            var points = ModernGlyphs.Write("o " + beatsLeft, TextHeight, TextSpacing);
+            var points = WriteFit("o " + beatsLeft);
             float hold = manual ? -1f : autoHold;
             if (movesGroup != null && movesGroup.IsAlive) { if (stars != null) stars.RegatherStars(movesGroup, points, hold); }
             else movesGroup = Gather(points, CountCenter() - new Vector2(0f, LineOffset), hold);
@@ -365,7 +392,7 @@ namespace Dacapo
         {
             introShown = true;
             PlaceHints();
-            introGroup = Gather(ModernGlyphs.Write("TAB", TextHeight, TextSpacing), ButtonsCenter() + new Vector2(0f, 24f), 4.2f);
+            introGroup = Gather(WriteFit("TAB"), ButtonsCenter() + new Vector2(0f, 24f), 4.2f);
             introLabel.Target = 1f;
             introEnd = Time.time + 4.2f;
             ShowCount(false, 4.2f);   // 시작할 때는 왼쪽에도 별 개수와 남은 이동을 잠깐 보여 준다
@@ -378,7 +405,7 @@ namespace Dacapo
         {
             float dt = Time.deltaTime;
             if (conductor == null) conductor = FindAnyObjectByType<AudioConductor>();
-            float pulse = conductor != null ? conductor.Pulse : 0f;
+            float pulse = conductor != null ? conductor.Pulse : ExternalPulse != null ? ExternalPulse() : 0f;
             UpdateRing(dt, pulse);
             if (grain != null && Time.time >= grainNext)
             {

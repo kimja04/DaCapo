@@ -39,15 +39,27 @@ namespace Dacapo.V2
         Vector2Int tetherCell, tetherCurrent;
         Vector2 tetherEnd;
         const float PunchDuration = 0.38f;
+        // 정방형 맵 모양 (1차 모던 화면의 맵): 바닥 판 + 빛 + 가장자리 어둠 + 빛나는 격자선, 칸 사이 틈 없음
+        bool square;
+        UnityEngine.UI.Image mapPanel, mapLight, mapEdge;
+        readonly List<SquareLine> squareLines = new List<SquareLine>();
+        sealed class SquareLine { public UnityEngine.UI.Image core, glow; public bool vertical, edge; public int index; public float fade = 1f; public Color coreColor, glowColor; }
+        // 캐릭터 둘레의 빛과 박마다 퍼지는 고리 (1차 모던 화면과 같은 연출). 칸 뒤에 그려져 캐릭터 몸을 가리지 않는다.
+        UnityEngine.UI.Image playerGlow, playerRing;
+        Vector2 playerPos; bool playerPlaced;
+        Vector2Int playerCell;
+        /// <summary>박마다 1에서 0으로 줄어드는 값을 주는 곳 (반주가 재생 중일 때). 비어 있으면 박동 없이 그린다.</summary>
+        public System.Func<float> PulseSource;
 
         public bool Traveling { get { return travelPlan != null; } }
 
         /// <summary>칸이 그려지는 사각형 (모던 HUD가 테두리와 좌우 자리를 맞출 때 씀)</summary>
         public RectTransform GridRect { get { return grid; } }
 
-        public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme)
+        public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme, bool squareGrid = false)
         {
             var view = area.gameObject.AddComponent<StarBoardView>();
+            view.square = squareGrid;
             view.Build(area, map, theme);
             return view;
         }
@@ -57,13 +69,109 @@ namespace Dacapo.V2
             area = areaRect; map = m; theme = t;
             grid = UiFactory.Rect("Grid", area);
             grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
+            if (square) BuildSquareBack();
             tiles = new StarTileView[map.Width, map.Height];
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
-                    tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme);
+                    tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme, square);
             pickedBefore = new bool[map.Width, map.Height];
             BuildTravelLayer();
             Relayout();
+        }
+
+        static Color Alpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
+
+        void BuildSquareBack()
+        {
+            mapPanel = UiFactory.Img("MapPanel", grid, SpriteFactory.RoundedRect(24), theme.mapBase, UnityEngine.UI.Image.Type.Sliced);
+            mapLight = UiFactory.Img("MapLight", grid, SpriteFactory.SoftCircle(), Alpha(theme.ringColor, 0.13f));
+            mapEdge = UiFactory.Img("MapEdge", grid, ModernGlow.Vignette(), Alpha(theme.background, 0.5f));
+            for (int i = 0; i <= map.Width; i++) AddSquareLine(true, i, i == 0 || i == map.Width);
+            for (int j = 0; j <= map.Height; j++) AddSquareLine(false, j, j == 0 || j == map.Height);
+            playerGlow = UiFactory.Img("PlayerGlow", grid, SpriteFactory.SoftCircle(), Alpha(theme.ringColor, 0.3f));
+            playerRing = UiFactory.Img("BeatRing", grid, SpriteFactory.Ring(0.045f), theme.ringColor);
+            foreach (var img in new[] { playerGlow, playerRing })
+            {
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
+                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                img.raycastTarget = false;
+            }
+        }
+
+        // 정방형 맵의 움직이는 연출: 캐릭터 빛·박 고리, 캐릭터 가까운 격자선이 밝아짐, 맵 안쪽 빛의 숨쉬기
+        void UpdateSquare(float dt)
+        {
+            if (cellSize <= 0f) return;
+            float pulse = PulseSource != null ? PulseSource() : 0f;
+            StarTileView.Pulse = pulse;
+            float g = theme.glowStrength;
+            Vector2 target = travelPlan != null ? CellPos(travelPlan.PoseAt(travelTime).Cell) : CellPos(playerCell);
+            if (!playerPlaced) { playerPos = target; playerPlaced = true; }
+            playerPos = Vector2.Lerp(playerPos, target, 1f - Mathf.Exp(-dt * 20f));
+            var glowRt = playerGlow.rectTransform; var ringRt = playerRing.rectTransform;
+            glowRt.anchoredPosition = playerPos; ringRt.anchoredPosition = playerPos;
+            glowRt.sizeDelta = Vector2.one * cellSize * 3.4f;
+            ringRt.sizeDelta = Vector2.one * cellSize * 0.62f;
+            float ringScale = 1f + (1f - pulse) * 0.9f;
+            ringRt.localScale = new Vector3(ringScale, ringScale, 1f);
+            playerRing.color = Alpha(theme.ringColor, pulse * 0.7f);
+            playerGlow.color = Alpha(theme.ringColor, (0.22f + 0.20f * pulse) * g);
+            mapLight.color = Alpha(theme.ringColor, (0.11f + 0.06f * pulse) * Mathf.Clamp01(theme.atmosphere));
+            foreach (var l in squareLines)
+            {
+                float d = l.vertical ? Mathf.Abs(playerPos.x - l.index * cellSize) : Mathf.Abs(playerPos.y + l.index * cellSize);
+                float boost = Mathf.Exp(-Mathf.Pow(d / (cellSize * 1.4f), 2f));
+                float k = l.edge ? 1f + 0.3f * boost : l.fade * (0.65f + 0.7f * boost);
+                l.core.color = Alpha(l.coreColor, l.coreColor.a * k);
+                l.glow.color = Alpha(l.glowColor, l.glowColor.a * k * g * (0.8f + 0.8f * boost));
+            }
+        }
+
+        void AddSquareLine(bool vertical, int index, bool edge)
+        {
+            var l = new SquareLine { vertical = vertical, index = index, edge = edge };
+            l.glowColor = Alpha(theme.mapLine, theme.mapLine.a * (edge ? 0.9f : 0.55f));
+            l.coreColor = Alpha(Color.Lerp(theme.mapLine, Color.white, 0.25f), edge ? 0.75f : theme.mapLine.a);
+            l.glow = ModernGlow.Line(grid, "GridGlow", l.glowColor);
+            l.core = UiFactory.Img("GridLine", grid, null, l.coreColor);
+            foreach (var img in new[] { l.glow, l.core })
+            {
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
+                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            }
+            squareLines.Add(l);
+        }
+
+        void LayoutSquareBack(float cell)
+        {
+            int w = map.Width, h = map.Height;
+            float pad = cell * 0.10f;
+            foreach (var img in new[] { mapPanel, mapEdge })
+            {
+                var rt = img.rectTransform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+                rt.offsetMin = new Vector2(-pad, -pad); rt.offsetMax = new Vector2(pad, pad);
+            }
+            var light = mapLight.rectTransform;
+            light.anchorMin = light.anchorMax = new Vector2(0.5f, 0.5f);
+            light.anchoredPosition = Vector2.zero;
+            light.sizeDelta = new Vector2(cell * w * 1.05f, cell * h * 1.05f);
+            float spread = cell * 0.16f;
+            foreach (var l in squareLines)
+            {
+                // 가장자리 쪽 선일수록 옅게: 가운데가 빛나고 바깥은 어둠으로 번진다
+                int count = l.vertical ? w : h;
+                float away = Mathf.Abs(l.index - count * 0.5f) / (count * 0.5f);
+                l.fade = l.edge ? 1f : 1f - 0.5f * away;
+                l.core.color = Alpha(l.coreColor, l.coreColor.a * l.fade);
+                l.glow.color = Alpha(l.glowColor, l.glowColor.a * l.fade * theme.glowStrength);
+                float core = l.edge ? 3f : 1.5f;
+                float length = (l.vertical ? h : w) * cell;
+                Vector2 center = l.vertical ? new Vector2(l.index * cell, -length * 0.5f) : new Vector2(length * 0.5f, -l.index * cell);
+                Vector2 coreSize = l.vertical ? new Vector2(core, length) : new Vector2(length, core);
+                l.core.rectTransform.anchoredPosition = center; l.core.rectTransform.sizeDelta = coreSize;
+                l.glow.rectTransform.anchoredPosition = center; l.glow.rectTransform.sizeDelta = coreSize + Vector2.one * spread * 2f;
+            }
         }
 
         void BuildTravelLayer()
@@ -103,6 +211,7 @@ namespace Dacapo.V2
         void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            if (square) UpdateSquare(dt);
             UpdateTether(dt);
             fx.Update(dt);
             if (punchTime >= 0f)
@@ -132,11 +241,12 @@ namespace Dacapo.V2
             lastAreaSize = s;
             if (s.x <= 0f || s.y <= 0f) return;
             float cell = Mathf.Floor(Mathf.Min(s.x / map.Width, s.y / map.Height));
-            float gap = cell * 0.08f;
+            float gap = square ? 0f : cell * 0.08f;
             grid.sizeDelta = new Vector2(cell * map.Width, cell * map.Height);
             grid.anchoredPosition = Vector2.zero;
             cellSize = cell;
             fx.CellSize = cell;
+            if (square) LayoutSquareBack(cell);
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                 {
@@ -412,6 +522,7 @@ namespace Dacapo.V2
                 foreach (var p in aimState.Path) aimPath.Add(p);
             }
             var current = puzzle.Current;
+            playerCell = current;
             var ret = puzzle.ReturnPoint;
             tetherCurrent = current;
             if (ret.HasValue) tetherCell = ret.Value;

@@ -14,7 +14,7 @@ namespace Dacapo.V2.EditorTools
     /// </summary>
     public static class StarSceneSetup
     {
-        public const string ScenePath = "Assets/_Project/Scenes/StarPrototype.unity";
+        public const string ScenePath = "Assets/_Project/Scenes/ItemShowcase.unity";
         public const string SoundPath = "Assets/_Project/Audio/V2/StarSoundSettings.asset";
         const string ThemePath = "Assets/_Project/Data/Themes/Theme_CosmicNebula.asset";
 

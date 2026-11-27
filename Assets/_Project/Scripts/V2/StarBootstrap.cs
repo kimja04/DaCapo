@@ -50,7 +50,15 @@ namespace Dacapo.V2
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
             boardArea.offsetMin = new Vector2(64f, theme.modernUi ? 190f : 150f);
             boardArea.offsetMax = new Vector2(-64f, theme.modernUi ? -190f : -230f);
-            var board = StarBoardView.Create(boardArea, map, theme);
+            if (stage.squareGrid && theme.modernUi)
+            {
+                // 정방형 맵: 아래 아이템 바와 같은 가로 길이 안에서 맵을 그린다 (양옆 남은 자리는 Tab 글씨와 버튼 자리)
+                float half = InventoryBar.ModernTotalWidth * 0.5f;
+                boardArea.anchorMin = new Vector2(0.5f, 0f); boardArea.anchorMax = new Vector2(0.5f, 1f);
+                boardArea.offsetMin = new Vector2(-half, 190f);
+                boardArea.offsetMax = new Vector2(half, -190f);
+            }
+            var board = StarBoardView.Create(boardArea, map, theme, stage.squareGrid);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
             var inventory = InventoryBar.Build(root, theme);
@@ -58,6 +66,10 @@ namespace Dacapo.V2
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
+
+            System.Func<float> pulse = () => audioOut.BackingPlayer != null ? audioOut.BackingPlayer.Pulse : 0f;
+            ModernHud.ExternalPulse = pulse;
+            board.PulseSource = pulse;
 
             var puzzle = new StarPuzzle(map);
             var controller = gameObject.AddComponent<StarController>();
