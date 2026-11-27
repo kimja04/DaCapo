@@ -45,6 +45,8 @@ namespace Dacapo.V2
         public StarChordTiming Timing { get; private set; }
         public ChordBacking Backing { get; private set; }
         public bool ShowLabels { get; private set; }
+        /// <summary>테스트 정보 줄과 F5~F12 키가 켜져 있는지. F1로 켜고 끈다. 스테이지에 들어갈 때마다 StarSoundSettings.testKeysOnStart로 시작</summary>
+        public bool TestKeysOn { get; private set; } = true;
         public bool IsReplaying => replay != null;
         public bool Ready { get; private set; }
         public SoundPack Pack { get { return packs.Count > 0 ? packs[packIndex] : null; } }
@@ -62,6 +64,7 @@ namespace Dacapo.V2
             settings = stage.sound;
             if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
             Backing = settings.backing; ShowLabels = settings.showLabels; // 코드 타이밍은 LoadPack에서 팩의 기본값으로
+            TestKeysOn = settings.testKeysOnStart;   // 따로 기억하지 않으므로 스테이지마다 이 값으로 다시 시작
             board = new ChordBoard(stage);
 
             packs.Clear();
@@ -351,11 +354,21 @@ namespace Dacapo.V2
             Changed?.Invoke();
         }
 
+        /// <summary>F1: 테스트 정보 줄과 F5~F12 키를 켜고 끈다 (파일에는 저장하지 않음)</summary>
+        public void ToggleTestKeys()
+        {
+            TestKeysOn = !TestKeysOn;
+            Announce();   // Changed → 화면을 다시 그려 줄을 숨기거나 보인다
+        }
+
         void Update()
         {
-            if (resultAudio) return;
             var kb = Keyboard.current;
+            // F1은 다른 조건보다 먼저 받는다 (결과 재생 중이거나 팩에 문제가 있어도 줄을 숨길 수 있게)
+            if (kb != null && kb.f1Key.wasPressedThisFrame) ToggleTestKeys();
+            if (resultAudio) return;
             if (kb == null || settings == null || packs.Count == 0) return;
+            if (!TestKeysOn) return;   // 꺼져 있으면 아래 F5~F12를 모두 무시한다
             if (kb.f9Key.wasPressedThisFrame)
             {
                 if (packs.Count > 1) { LoadPack((packIndex + 1) % packs.Count, null); Announce(); }

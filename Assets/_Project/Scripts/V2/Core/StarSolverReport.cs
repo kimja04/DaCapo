@@ -219,6 +219,7 @@ namespace Dacapo.V2
                 case CellKind.Glissando: return '>';
                 case CellKind.Repeat: return '@';
                 case CellKind.PitchUp: return '^';
+                case CellKind.Void: return '_';
                 default: return '.';
             }
         }

@@ -35,5 +35,7 @@ namespace Dacapo.V2
         [Header("화면")]
         [Tooltip("칸 위에 코드 이름 표시 (플레이 중 F8)")]
         public bool showLabels = true;
+        [Tooltip("테스트 정보 줄과 F5~F12 키를 켠 채로 시작 (플레이 중 F1로 켜고 끔. 스테이지에 들어갈 때마다 이 값으로 시작)")]
+        public bool testKeysOnStart = true;
     }
 }

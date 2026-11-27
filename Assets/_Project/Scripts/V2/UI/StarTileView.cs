@@ -17,7 +17,8 @@ namespace Dacapo.V2
         public CellKind Kind { get; private set; }
 
         StageTheme theme;
-        Image fill, outline, aim, flash, startRing, returnRing, player, playerShine;
+        StarArt art;   // 칸·아이템 그림 (없으면 코드로 그림)
+        Image fill, outline, aim, flash, startRing, returnRing, player, playerShine, itemIcon;
         Text glyph, chordLabel;
         float size;
         Vector2 basePos;
@@ -30,17 +31,17 @@ namespace Dacapo.V2
         Color pathColor;
         AimMark aimMark;
 
-        public static StarTileView Create(Transform parent, string name, CellKind kind, StageTheme theme)
+        public static StarTileView Create(Transform parent, string name, CellKind kind, StageTheme theme, StarArt art = null)
         {
             var rt = UiFactory.Rect(name, parent);
             var view = rt.gameObject.AddComponent<StarTileView>();
-            view.Init(rt, kind, theme);
+            view.Init(rt, kind, theme, art);
             return view;
         }
 
-        void Init(RectTransform rt, CellKind kind, StageTheme t)
+        void Init(RectTransform rt, CellKind kind, StageTheme t, StarArt a)
         {
-            Rect = rt; Kind = kind; theme = t;
+            Rect = rt; Kind = kind; theme = t; art = a;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             fill = UiFactory.Img("Fill", rt, null, Color.white, Image.Type.Sliced); UiFactory.Stretch(fill.rectTransform);
@@ -49,14 +50,19 @@ namespace Dacapo.V2
             flash = UiFactory.Img("Flash", rt, null, Color.clear, Image.Type.Sliced); UiFactory.Stretch(flash.rectTransform);
             flash.enabled = false;
             startRing = UiFactory.Img("StartRing", rt, SpriteFactory.Ring(0.09f), theme.pathStart);
+            if (art != null && art.start != null) { startRing.sprite = art.start; startRing.color = Color.white; startRing.preserveAspect = true; }
             returnRing = UiFactory.Img("ReturnRing", rt, SpriteFactory.Ring(0.08f, 8), StarVisuals.ReturnPoint);
             repeatMark = new Image[4];
             for (int i = 0; i < repeatMark.Length; i++)
                 repeatMark[i] = UiFactory.Img("RepeatMark" + i, rt, i < 2 ? null : SpriteFactory.Circle(), StarVisuals.ReturnPoint);
+            itemIcon = UiFactory.Img("ItemIcon", rt, CellSprite(), Color.white);
+            itemIcon.preserveAspect = true;
+            itemIcon.enabled = false;
             glyph = UiFactory.Label("Glyph", rt, "", 24, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(glyph.rectTransform);
             player = UiFactory.Img("Player", rt, SpriteFactory.Circle(), theme.playerBody);
             playerShine = UiFactory.Img("PlayerShine", rt, SpriteFactory.Circle(), theme.playerShine);
+            if (HasPlayerArt) { player.sprite = art.player; player.color = Color.white; player.preserveAspect = true; }
             chordLabel = UiFactory.Label("ChordName", rt, "", 16, new Color(theme.textPrimary.r, theme.textPrimary.g, theme.textPrimary.b, 0.85f), TextAnchor.LowerCenter, FontStyle.Bold);
             UiFactory.Stretch(chordLabel.rectTransform);
             Refresh();
@@ -148,13 +154,23 @@ namespace Dacapo.V2
         {
             if (theme == null) return;
             int radius = Mathf.Max(4, Mathf.RoundToInt(size * 0.17f));
-            fill.sprite = SpriteFactory.RoundedRect(radius);
             bool wall = Kind == CellKind.Wall;
+            bool walked = visited && !rewound;
+            Sprite picture = CellPicture(wall, walked);
+            fill.sprite = picture != null ? picture : SpriteFactory.RoundedRect(radius);
+            fill.type = picture != null ? Image.Type.Simple : Image.Type.Sliced;
 
             Color fillColor = wall ? theme.wallFill : theme.floorFill;
             Color border = theme.floorBorder;
             float stroke = wall ? 0f : 0.022f;
-            if (visited && !rewound) { fillColor = Color.Lerp(theme.floorFill, pathColor, current ? theme.currentBlend : theme.visitedBlend); border = pathColor; stroke = 0.043f; }
+            if (walked) { fillColor = Color.Lerp(theme.floorFill, pathColor, current ? theme.currentBlend : theme.visitedBlend); border = pathColor; stroke = 0.043f; }
+            if (picture != null)
+            {
+                // 그림은 흰색으로 그려 원래 색을 살린다. 지나온 칸은 길 색을 절반 세기로 입혀 그림이 묻히지 않게 한다.
+                float blend = (current ? theme.currentBlend : theme.visitedBlend) * 0.5f;
+                fillColor = walked && art.tintVisited ? Color.Lerp(Color.white, pathColor, blend) : Color.white;
+                if (!walked) stroke = 0f;   // 그림에 이미 칸 모양이 있으니 기본 테두리는 끈다 (지나온 길 테두리는 유지)
+            }
             fill.color = fillColor;
 
             outline.enabled = stroke > 0f && size > 0f;
@@ -173,6 +189,10 @@ namespace Dacapo.V2
 
             string g; Color gc;
             bool hasGlyph = StarVisuals.CellGlyph(Kind, out g, out gc) && !picked && !current;
+            Sprite itemPicture = CellSprite();
+            itemIcon.enabled = hasGlyph && itemPicture != null && size > 0f;
+            if (itemIcon.enabled) itemIcon.rectTransform.sizeDelta = Vector2.one * (size * 0.72f);
+            hasGlyph = hasGlyph && itemPicture == null;   // 아이템·별 그림이 있으면 글자 대신 그림
             glyph.enabled = hasGlyph;
             if (hasGlyph)
             {
@@ -180,16 +200,39 @@ namespace Dacapo.V2
                 glyph.fontSize = Mathf.Max(12, Mathf.RoundToInt(size * (Kind == CellKind.Star ? 0.5f : 0.27f)));
             }
 
-            Mark(startRing, Kind == CellKind.Start && !current, size * 0.5f);
+            bool startArt = art != null && art.start != null;
+            Mark(startRing, Kind == CellKind.Start && !current, size * (startArt ? 0.8f : 0.5f));
             Mark(returnRing, returnPoint, size * 0.86f);
             LayoutRepeatMark(returnPoint && !current);
-            Mark(player, current && !hidePlayer, size * 0.43f);
-            Mark(playerShine, current && !hidePlayer, size * 0.13f);
+            Mark(player, current && !hidePlayer, size * (HasPlayerArt ? PlayerArtScale : 0.43f));
+            Mark(playerShine, current && !hidePlayer && !HasPlayerArt, size * 0.13f);   // 캐릭터 그림에는 반짝임 점을 얹지 않는다
             playerShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
             chordLabel.enabled = !wall;
             chordLabel.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));
             chordLabel.rectTransform.offsetMin = new Vector2(0f, size * 0.04f);
         }
+
+        /// <summary>이 칸에 쓸 칸 그림. 없으면 null (코드로 그림)</summary>
+        Sprite CellPicture(bool wall, bool walked)
+        {
+            if (art == null) return null;
+            if (wall) return art.wall;
+            if (walked && art.floorVisited != null) return art.floorVisited;
+            return art.floor;
+        }
+
+        /// <summary>아이템 칸이면 그 아이템 그림, 별 칸이면 별(편지 조각) 그림. 없으면 null (글자로 그림)</summary>
+        Sprite CellSprite()
+        {
+            if (art == null) return null;
+            if (Kind == CellKind.Star) return art.star;
+            ItemKind item;
+            return StarMap.TryItemOf(Kind, out item) ? art.Item(item) : null;
+        }
+
+        /// <summary>캐릭터 그림을 칸 크기의 이 비율로 그린다 (이동 중 그림은 StarBoardView가 같은 값을 씀)</summary>
+        internal const float PlayerArtScale = 0.8f;
+        bool HasPlayerArt { get { return art != null && art.player != null; } }
 
         // "||:" 모양: 굵은 막대 · 가는 막대 · 위아래 점. 칸 가운데에서 살짝 위에 둔다.
         void LayoutRepeatMark(bool visible)

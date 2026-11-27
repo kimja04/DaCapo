@@ -242,6 +242,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarBootstrap
   stage: {fileID: 11400000, guid: 50db3436b4244f97b7968d02d679714d, type: 2}
   hubScene: BrainHub
+  background: {fileID: 21300000, guid: 1007170c385c0d045ba49e3a6769dbdf, type: 3}
+  art: {fileID: 11400000, guid: 5f15646eb9c6cf343a65f2f1875f93df, type: 2}
+  itemGuide: {fileID: 11400000, guid: faf77573340a27e4c9214f58e818deb4, type: 2}
 --- !u!4 &2103352346
 Transform:
   m_ObjectHideFlags: 0

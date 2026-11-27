@@ -142,7 +142,7 @@ namespace Dacapo.V2
             for (int y = 0; y < m.Height; y++)
                 for (int x = 0; x < m.Width; x++)
                 {
-                    if (m.KindAt(x, y) == CellKind.Wall) continue;
+                    if (!m.IsWalkable(m.Index(x, y))) continue;
                     total++;
                     int v = d[x, y];
                     if (v >= 1 && v <= n) counts[v]++;
@@ -178,7 +178,7 @@ namespace Dacapo.V2
             for (int y = 0; y < m.Height; y++)
                 for (int x = 0; x < m.Width; x++)
                 {
-                    if (m.KindAt(x, y) == CellKind.Wall) continue;
+                    if (!m.IsWalkable(m.Index(x, y))) continue;
                     char ch = lines[y][x];
                     int v = ch >= '1' && ch <= '9' ? ch - '0' : 0;
                     if (v > n) v = 0;

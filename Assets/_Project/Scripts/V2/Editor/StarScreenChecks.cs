@@ -304,7 +304,7 @@ namespace Dacapo.V2.EditorTools
             {
                 string g; Color c;
                 bool has = StarVisuals.CellGlyph(k, out g, out c);
-                bool should = k != CellKind.Floor && k != CellKind.Wall && k != CellKind.Start;
+                bool should = k != CellKind.Floor && k != CellKind.Wall && k != CellKind.Start && k != CellKind.Void;
                 Require(has == should && (!has || !string.IsNullOrEmpty(g)), "글자: " + k);
             }
             foreach (ItemKind i in Enum.GetValues(typeof(ItemKind)))

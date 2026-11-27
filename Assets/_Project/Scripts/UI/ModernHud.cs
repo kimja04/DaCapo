@@ -12,9 +12,9 @@ namespace Dacapo
     /// 평소에는 맵과 "남은 박 테두리"만 보입니다.
     ///  - 남은 박: 맵을 감싸는 테두리 선이 한 박마다 줄어듭니다.
     ///  - 별 개수: 별을 먹는 순간, 왼쪽 빈 공간에 별들이 모여 "★ 7/12" 글자를 만들었다가 흩어집니다.
-    ///  - 버튼(되돌리기·처음부터·재생): Tab을 누르고 있는 동안 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
+    ///  - 버튼(되돌리기·처음부터·재생): Tab으로 켜고 끄는 동안(한 번 누르면 켜짐, 다시 누르면 꺼짐) 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
     ///    그 상태에서 아이콘 자리를 클릭해도 되고, 평소처럼 Z / R / Space 키로도 같은 기능을 씁니다.
-    ///  - 남은 이동(박): 별 개수 아래에 같은 방식으로 숫자가 나타납니다 (Tab을 누르는 동안, 시작할 때, 남은 이동이 5 이하일 때).
+    ///  - 남은 이동(박): 별 개수 아래에 같은 방식으로 숫자가 나타납니다 (Tab으로 켜고 끄는 동안, 시작할 때, 남은 이동이 5 이하일 때).
     ///  - 처음 한 번만 오른쪽에 TAB 안내가 잠깐 나타납니다.
     /// </summary>
     public sealed class ModernHud : MonoBehaviour
@@ -60,6 +60,7 @@ namespace Dacapo
         float ringTarget = 1f, ringShown = 1f;
 
         bool revealed, overrideReveal;
+        bool tabToggled;   // Tab을 한 번 누르면 켜지고 다시 누르면 꺼진다 (누르고 있을 필요 없음)
         BackgroundView.StarGroup countGroup, movesGroup, introGroup;
         readonly BackgroundView.StarGroup[] iconGroups = new BackgroundView.StarGroup[3];
         FadeLabel[] keyLabels;
@@ -258,7 +259,7 @@ namespace Dacapo
                 button.onClick.AddListener(() => OnIconClicked(index));
             }
 
-            var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르고 있으면\n버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
+            var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르면\n버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
             Center(intro.rectTransform, ButtonsCenter() + new Vector2(0f, -64f), new Vector2(470f, 40f));
             introLabel = new FadeLabel(intro);
         }
@@ -387,7 +388,8 @@ namespace Dacapo
             }
 
             var kb = Keyboard.current;
-            bool want = overrideReveal || (kb != null && kb.tabKey.isPressed);
+            if (kb != null && kb.tabKey.wasPressedThisFrame) tabToggled = !tabToggled;
+            bool want = overrideReveal || tabToggled;
             if (kb != null && kb.spaceKey.wasPressedThisFrame && onPlay != null) onPlay();
             if (want && !revealed) Reveal();
             else if (!want && revealed) Conceal();

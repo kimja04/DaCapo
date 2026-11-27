@@ -18,14 +18,21 @@ namespace Dacapo.V2
             public Sprite stageBackground;
             [Tooltip("뇌 이미지 기준 위치 (왼쪽 아래 0,0 / 오른쪽 위 1,1)")]
             public Vector2 anchor;
+            [Tooltip("노드를 눌렀을 때 뜨는 선택 창의 편지지 그림")]
+            public Sprite letterImage;
         }
 
         public StageTheme theme;
         public Sprite brainImage;
         public Node tutorial;
         public Node[] nodes;
+        [Header("스테이지 선택 창")]
+        [Tooltip("아이템 아이콘·편지 조각(별)·다이아몬드 그림 (StarArt 파일). 비우면 글자와 도형으로 그림")]
+        public StarArt art;
+        public StageSelectPopup.Settings popupSettings = new StageSelectPopup.Settings();
 
         Canvas selection;
+        StageSelectPopup popup;
         bool loading;
 
         void Start()
@@ -64,46 +71,81 @@ namespace Dacapo.V2
                 name.rectTransform.anchoredPosition = new Vector2(0, -8);
                 name.rectTransform.sizeDelta = new Vector2(220, 42);
             }
+
+            // 선택 창 (X 버튼 위치는 popupSettings.closeButtonPos로 화면에 고정)
+            popup = StageSelectPopup.Create(root, theme, art, popupSettings);
         }
 
+        // 게임이 켜져 있는 동안만 기억하는 클리어 기록 (게임을 켤 때 비움)
         static readonly HashSet<string> completedLessons = new HashSet<string>();
+        static readonly Dictionary<string, int> bestStars = new Dictionary<string, int>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetLessonProgress()
         {
             completedLessons.Clear();
+            bestStars.Clear();
         }
 
+        /// <summary>본 스테이지를 완주했을 때: 더 많은 별을 얻었으면 기록을 갱신</summary>
+        internal static void RecordStars(string sceneName, int stars)
+        {
+            int old;
+            if (!bestStars.TryGetValue(sceneName, out old) || stars > old) bestStars[sceneName] = stars;
+        }
+
+        internal static bool LessonCleared(string sceneName) { return completedLessons.Contains(sceneName); }
+        internal static int BestStars(string sceneName) { int v; return bestStars.TryGetValue(sceneName, out v) ? v : 0; }
+        internal static void MarkLessonCleared(string sceneName) { completedLessons.Add(sceneName); }
+
+        // 노드를 누르면 바로 씬으로 가지 않고 선택 창을 띄운다 (튜토리얼 / 본 스테이지)
         void Open(Node node)
         {
             if (loading || !Application.CanStreamedLevelBeLoaded(node.sceneName)) return;
-            loading = true;
-            bool needsLesson = node.itemLesson != null && tutorial != null &&
-                Application.CanStreamedLevelBeLoaded(tutorial.sceneName) && !completedLessons.Contains(node.sceneName);
-            if (needsLesson) LoadNode(tutorial, node);
-            else LoadNode(node);
+            popup.Show(MakeEntry(node));
+        }
+
+        internal StageSelectPopup.Entry MakeEntry(Node node)
+        {
+            var lesson = node.itemLesson;
+            // 잠금 여부는 "연습 스테이지가 연결돼 있는가"로만 정한다 (씬을 불러올 수 있는지는 누를 때 확인)
+            bool hasLesson = lesson != null && tutorial != null;
+            return new StageSelectPopup.Entry
+            {
+                letter = node.letterImage,
+                itemName = lesson != null ? lesson.title : node.stage.title,
+                item = lesson != null ? lesson.lessonItem : ItemKind.DaCapo,
+                // 연습 스테이지가 없는 노드는 본 스테이지를 바로 열어 둔다
+                lessonCleared = !hasLesson || LessonCleared(node.sceneName),
+                bestStars = BestStars(node.sceneName),
+                totalStars = node.stage.Map.StarsTotal,
+                openLesson = () =>
+                {
+                    if (!hasLesson || loading || !Application.CanStreamedLevelBeLoaded(tutorial.sceneName)) return;
+                    loading = true; LoadNode(tutorial, node);
+                },
+                openStage = () => { if (!loading) { loading = true; LoadNode(node); } },
+            };
         }
 
         static void LoadNode(Node node, Node practiceFor = null)
         {
-            if (node.stageBackground != null || practiceFor != null)
+            void ConfigureStage(Scene scene, LoadSceneMode mode)
             {
-                void ConfigureStage(Scene scene, LoadSceneMode mode)
+                SceneManager.sceneLoaded -= ConfigureStage;
+                if (scene.name != node.sceneName) return;
+                var game = FindAnyObjectByType<StarBootstrap>();
+                if (game == null) return;
+                if (node.stageBackground != null) game.background = node.stageBackground;
+                if (practiceFor != null)
                 {
-                    SceneManager.sceneLoaded -= ConfigureStage;
-                    if (scene.name != node.sceneName) return;
-                    var game = FindAnyObjectByType<StarBootstrap>();
-                    if (game == null) return;
-                    if (node.stageBackground != null) game.background = node.stageBackground;
-                    if (practiceFor != null)
-                    {
-                        game.stage = practiceFor.itemLesson;
-                        game.onLessonCompleted = () => completedLessons.Add(practiceFor.sceneName);
-                        game.startAfterLesson = () => LoadNode(practiceFor);
-                    }
+                    game.stage = practiceFor.itemLesson;
+                    game.onLessonCompleted = () => completedLessons.Add(practiceFor.sceneName);
+                    game.startAfterLesson = () => LoadNode(practiceFor);   // 결과 화면 "본 스테이지 시작 (Enter)"
                 }
-                SceneManager.sceneLoaded += ConfigureStage;
+                else game.onStageFinished = stars => RecordStars(node.sceneName, stars);   // 본 스테이지 최고 별 기록
             }
+            SceneManager.sceneLoaded += ConfigureStage;
             SceneManager.LoadScene(node.sceneName);
         }
 

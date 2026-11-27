@@ -43,6 +43,8 @@ namespace Dacapo.V2
         InventoryBar inventory;
         StarResultPanel result;
         StarAudio audioOut;
+        ItemInfoPopup itemInfo;     // 아이템 우클릭 설명 (없으면 꺼짐)
+        ItemGuide itemGuide;
         readonly AimState aim = new AimState();
         TravelPlan travel;          // 아이템 이동 연출 중이면 그 계획 (끝나면 퍼즐 행동을 실제로 적용)
         string travelLabel;
@@ -72,6 +74,43 @@ namespace Dacapo.V2
             Render();
         }
 
+        /// <summary>아이템 우클릭 설명 팝업을 켠다. popup이나 guide가 없으면 우클릭은 아무 일도 하지 않는다.</summary>
+        public void SetItemInfo(ItemInfoPopup popup, ItemGuide guide)
+        {
+            itemInfo = popup; itemGuide = guide;
+        }
+
+        bool ItemInfoOpen { get { return itemInfo != null && itemInfo.IsVisible; } }
+
+        /// <summary>
+        /// 이 칸에 아직 줍지 않은 아이템이 있으면 그 아이템 (우클릭 설명용). 이미 주운 아이템 칸은 그림이 사라지므로 false.
+        /// 다카포·도돌이표 복귀는 지나온 칸만 지우고 얻은 것은 그대로라(IsPicked 유지) 다시 뜨지 않고, 되돌리기로 줍기를 취소하면 다시 뜬다.
+        /// </summary>
+        bool ItemAtCell(Vector2Int cell, out ItemKind item)
+        {
+            item = default;
+            var map = puzzle.Map;
+            if (!map.InBounds(cell.x, cell.y) || puzzle.IsPicked(cell)) return false;
+            return StarMap.TryItemOf(map.KindAt(cell.x, cell.y), out item);
+        }
+
+        // 우클릭한 곳이 아이템 바 슬롯이나 맵의 아이템 칸이면 그 아이템의 게임 상 기능 설명을 띄운다
+        void TryShowItemInfo(Vector2 screenPoint)
+        {
+            if (itemInfo == null || itemGuide == null) return;
+            ItemKind item;
+            bool found = inventory.TryGetSlot(screenPoint, out item);
+            Vector2Int cell;
+            if (!found && board.TryGetCell(screenPoint, out cell))
+                found = ItemAtCell(cell, out item);
+            string title, effect;
+            if (found && itemGuide.TryGet(item, out title, out effect))
+            {
+                heldDir = null;
+                itemInfo.Show(title, effect);
+            }
+        }
+
         // ---------------- 화면 ----------------
 
         void Render()
@@ -80,7 +119,8 @@ namespace Dacapo.V2
             bool labels = showChordNames && audioOut != null && audioOut.Ready && audioOut.ShowLabels;
             board.Render(puzzle, aim, labels ? (System.Func<Vector2Int, string>)audioOut.NameAt : null);
             hud.Render(puzzle, aim);
-            hud.SetTestInfo(audioOut != null ? audioOut.StatusText() : "소리 없음");
+            // F1로 테스트 키를 끄면 정보 줄도 숨긴다
+            hud.SetTestInfo(audioOut == null ? "소리 없음" : audioOut.TestKeysOn ? audioOut.StatusText() : "");
             inventory.Render(puzzle, aim.Item);
             UpdateStatus();
         }
@@ -272,6 +312,7 @@ namespace Dacapo.V2
         void Finish()
         {
             if (travel != null || result.IsVisible) return;
+            if (ItemInfoOpen) return;   // 모던 HUD는 Space를 완주로 쓴다. 팝업을 닫는 Space가 완주가 되지 않게 막는다
             aim.Cancel();
             puzzle.Finish();
         }
@@ -313,6 +354,13 @@ namespace Dacapo.V2
                 else AdvanceTravel(TravelNow());
                 return;
             }
+            if (ItemInfoOpen)
+            {
+                // 설명 팝업이 열려 있으면 Space(또는 X·닫기 버튼)로 닫는 것 말고는 입력을 받지 않는다
+                heldDir = null;
+                if (kb != null && kb.spaceKey.wasPressedThisFrame) itemInfo.Hide();
+                return;
+            }
             if (kb != null) UpdateKeyboard(kb);
             if (travel == null) UpdateMouse();
         }
@@ -324,6 +372,7 @@ namespace Dacapo.V2
             if (result.IsVisible)
             {
                 heldDir = null;
+                if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { result.TryStartStage(); return; }
                 if (kb.escapeKey.wasPressedThisFrame && audioOut != null && audioOut.IsReplaying)
                 {
                     audioOut.SkipReplay();
@@ -369,7 +418,9 @@ namespace Dacapo.V2
         void UpdateMouse()
         {
             var mouse = Mouse.current;
-            if (mouse == null || !mouse.leftButton.wasPressedThisFrame || result.IsVisible) return;
+            if (mouse == null || result.IsVisible) return;
+            if (mouse.rightButton.wasPressedThisFrame) { TryShowItemInfo(mouse.position.ReadValue()); return; }
+            if (!mouse.leftButton.wasPressedThisFrame) return;
             Vector2Int cell;
             if (!board.TryGetCell(mouse.position.ReadValue(), out cell)) return;
             if (aim.Active)

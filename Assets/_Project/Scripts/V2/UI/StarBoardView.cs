@@ -12,6 +12,8 @@ namespace Dacapo.V2
     {
         StarMap map;
         StageTheme theme;
+        StarArt art;   // 칸·아이템 그림 (없으면 코드로 그림)
+        Sprite PlayerArt { get { return art != null ? art.player : null; } }
         RectTransform area, grid;
         StarTileView[,] tiles;
         Vector2 lastAreaSize = new Vector2(-1f, -1f);
@@ -45,22 +47,26 @@ namespace Dacapo.V2
         /// <summary>칸이 그려지는 사각형 (모던 HUD가 테두리와 좌우 자리를 맞출 때 씀)</summary>
         public RectTransform GridRect { get { return grid; } }
 
-        public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme)
+        public static StarBoardView Create(RectTransform area, StarMap map, StageTheme theme, StarArt art = null)
         {
             var view = area.gameObject.AddComponent<StarBoardView>();
-            view.Build(area, map, theme);
+            view.Build(area, map, theme, art);
             return view;
         }
 
-        void Build(RectTransform areaRect, StarMap m, StageTheme t)
+        void Build(RectTransform areaRect, StarMap m, StageTheme t, StarArt a)
         {
-            area = areaRect; map = m; theme = t;
+            area = areaRect; map = m; theme = t; art = a;
             grid = UiFactory.Rect("Grid", area);
             grid.anchorMin = grid.anchorMax = grid.pivot = new Vector2(0.5f, 0.5f);
             tiles = new StarTileView[map.Width, map.Height];
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
-                    tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme);
+                {
+                    tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme, art);
+                    // 공백(_) 칸은 그리지 않아 배경이 보인다. 배열에는 남겨 두어 나머지 반복문은 그대로 돈다.
+                    if (map.KindAt(x, y) == CellKind.Void) tiles[x, y].gameObject.SetActive(false);
+                }
             pickedBefore = new bool[map.Width, map.Height];
             BuildTravelLayer();
             Relayout();
@@ -78,6 +84,13 @@ namespace Dacapo.V2
             landingRing = TravelImage("Landing", SpriteFactory.Ring(0.08f), StarVisuals.AimTarget);
             travelPlayer = TravelImage("TravelPlayer", SpriteFactory.Circle(), theme.playerBody);
             travelShine = TravelImage("TravelShine", SpriteFactory.Circle(), theme.playerShine);
+            if (PlayerArt != null)
+            {
+                // 이동하는 중에도 캐릭터 그림을 쓴다 (반짝임 점은 끔)
+                var body = travelPlayer.GetComponent<UnityEngine.UI.Image>();
+                body.sprite = PlayerArt; body.color = Color.white; body.preserveAspect = true;
+                travelShine.gameObject.SetActive(false);
+            }
             travelLayer.gameObject.SetActive(false);
         }
 
@@ -132,7 +145,7 @@ namespace Dacapo.V2
             lastAreaSize = s;
             if (s.x <= 0f || s.y <= 0f) return;
             float cell = Mathf.Floor(Mathf.Min(s.x / map.Width, s.y / map.Height));
-            float gap = cell * 0.08f;
+            float gap = cell * (art != null ? art.cellGap : 0.08f);
             grid.sizeDelta = new Vector2(cell * map.Width, cell * map.Height);
             grid.anchoredPosition = Vector2.zero;
             cellSize = cell;
@@ -342,7 +355,7 @@ namespace Dacapo.V2
             landingRing.sizeDelta = Vector2.one * (cellSize * 0.63f);
 
             travelPlayer.anchoredPosition = position;
-            travelPlayer.sizeDelta = Vector2.one * (cellSize * 0.40f * grow);
+            travelPlayer.sizeDelta = Vector2.one * (cellSize * (PlayerArt != null ? StarTileView.PlayerArtScale : 0.40f) * grow);
             travelShine.anchoredPosition = position + new Vector2(-0.06f, 0.06f) * cellSize * grow;
             travelShine.sizeDelta = Vector2.one * (cellSize * 0.12f * grow);
         }

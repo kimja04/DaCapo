@@ -16,8 +16,14 @@ namespace Dacapo.V2
 
         [HideInInspector] public string hubScene;
         public Sprite background;
+        [Tooltip("칸·아이템 그림 묶음 (StarArt 파일). 비우면 코드로 그린 모양")]
+        public StarArt art;
+        [Tooltip("아이템 설명 묶음 (ItemGuide 파일). 넣으면 스테이지 안에서 아이템을 우클릭해 게임 상 기능을 다시 볼 수 있음")]
+        public ItemGuide itemGuide;
         [System.NonSerialized] public System.Action onLessonCompleted;
         [System.NonSerialized] public System.Action startAfterLesson;
+        /// <summary>본 스테이지를 완주할 때마다 얻은 별 수를 알린다 (허브가 최고 기록을 남김). 비어 있으면 아무 일도 없다</summary>
+        [System.NonSerialized] public System.Action<int> onStageFinished;
 
         internal static void EnsureEventSystem()
         {
@@ -80,19 +86,22 @@ namespace Dacapo.V2
             // 보드: 상단 HUD와 인벤토리 바 사이. 모던 UI는 위 바가 없어 맵을 살짝 위로 올려(위 190, 아래 190) 인벤토리 바와 여유를 둔다. 기존 테마는 위 230, 아래 150
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(64f, theme.modernUi ? 190f : 150f);
-            boardArea.offsetMax = new Vector2(-64f, theme.modernUi ? -190f : -230f);
-            var board = StarBoardView.Create(boardArea, map, theme);
+            // 좌우 여백: 그림 묶음이 있으면 그 값 (배경 종이 안에 판을 넣고, 왼쪽 별 개수·남은 이동 표시 자리를 남김)
+            float side = art != null ? art.boardSideMargin : 64f;
+            boardArea.offsetMin = new Vector2(side, theme.modernUi ? 190f : 150f);
+            boardArea.offsetMax = new Vector2(-side, theme.modernUi ? -190f : -230f);
+            var board = StarBoardView.Create(boardArea, map, theme, art);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
-            var inventory = InventoryBar.Build(root, theme, map);
+            var inventory = InventoryBar.Build(root, theme, map, art);
             System.Action returnToMap = null;
             if (!string.IsNullOrEmpty(hubScene))
             {
                 returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(hubScene);
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
-            var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson);
+            var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
+            var itemInfo = itemGuide != null ? ItemInfoPopup.Build(root, theme) : null;
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
@@ -108,8 +117,20 @@ namespace Dacapo.V2
                 }
                 puzzle.Changed += SaveWhenFinished;
             }
+            if (onStageFinished != null)
+            {
+                // 되돌리기로 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
+                bool wasFinished = false;
+                void ReportWhenFinished()
+                {
+                    if (puzzle.IsFinished && !wasFinished) onStageFinished(puzzle.Stars);
+                    wasFinished = puzzle.IsFinished;
+                }
+                puzzle.Changed += ReportWhenFinished;
+            }
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
+            controller.SetItemInfo(itemInfo, itemGuide);
         }
     }
 }
