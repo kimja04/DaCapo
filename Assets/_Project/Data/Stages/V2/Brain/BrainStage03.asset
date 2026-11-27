@@ -16,7 +16,7 @@ MonoBehaviour:
   title: 기억의 분기
   playHint: "당김음을 주운 뒤 3으로 조준하고, 착지할 칸을 클릭하거나 3을 다시 눌러 이동하세요."
   layout: "#########\n.*.###.*.\n.#>###.#.\n*#~NS..#.\n##.#.#.#.\n##...#*..\n#########"
-  budget: 22
+  budget: 15
   minStarsToFinish: 2
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000i

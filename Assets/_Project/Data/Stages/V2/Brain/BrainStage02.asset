@@ -16,7 +16,7 @@ MonoBehaviour:
   title: 끊어진 연결
   playHint: "글리산도를 주운 뒤 4로 조준하고, 도착 칸을 클릭하거나 4를 다시 눌러 미끄러지세요."
   layout: ".*.###.##\n#..#...##\n*#~>S#*##\n.#####.##\n..*....##"
-  budget: 18
+  budget: 12
   minStarsToFinish: 2
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000i

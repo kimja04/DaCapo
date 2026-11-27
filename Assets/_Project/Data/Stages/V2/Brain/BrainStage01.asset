@@ -13,10 +13,26 @@ MonoBehaviour:
   m_Name: BrainStage01
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 01
-  title: 첫 신호
-  playHint: "붙임줄을 주운 뒤 2로 조준하고, 착지할 칸을 클릭하거나 2를 다시 눌러 건너세요."
-  layout: "###.###\n#*.~#*#\n#.#S#.#\n#*....#\n####.*#"
-  budget: 15
+  title: "\uCCAB \uC2E0\uD638"
+  playHint: "\uBD99\uC784\uC904\uC744 \uC8FC\uC6B4 \uB4A4 2\uB85C \uC870\uC900\uD558\uACE0, \uCC29\uC9C0\uD560 \uCE78\uC744 \uD074\uB9AD\uD558\uAC70\uB098 2\uB97C \uB2E4\uC2DC \uB20C\uB7EC \uAC74\uB108\uC138\uC694."
+  isItemLesson: 0
+  lessonItem: 0
+  lessonTerm: 
+  lessonMeaning: 
+  lessonEffect: 
+  lessonGoal: 
+  heldHint: 
+  usedHint: 
+  layout: '###.###
+
+    #*.~#*#
+
+    #.#S#.#
+
+    #*....#
+
+    ####.*#'
+  budget: 11
   minStarsToFinish: 2
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000i
