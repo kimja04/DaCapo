@@ -43,6 +43,7 @@ namespace Dacapo.V2
             var root = (RectTransform)canvas.transform;
 
             // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
+            BackgroundView.StarsBehindMap = stage.squareGrid;   // 유리 맵은 뒤 배경이 비치므로 맵 자리에도 별을 깐다
             if (theme.modernUi) BackgroundView.Build(root, theme);
 
             // 보드: 상단 HUD와 인벤토리 바 사이. 모던 UI는 위 바가 없어 맵을 살짝 위로 올려(위 190, 아래 190) 인벤토리 바와 여유를 둔다. 기존 테마는 위 230, 아래 150

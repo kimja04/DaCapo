@@ -39,11 +39,19 @@ namespace Dacapo.V2
         Vector2Int tetherCell, tetherCurrent;
         Vector2 tetherEnd;
         const float PunchDuration = 0.38f;
-        // 정방형 맵 모양 (1차 모던 화면의 맵): 바닥 판 + 빛 + 가장자리 어둠 + 빛나는 격자선, 칸 사이 틈 없음
+        // 정방형 맵 모양: 지나갈 수 있는 칸은 틴팅된 유리, 벽은 빈 공간(뒤 배경이 그대로 보임).
+        // 유리 칸의 경계에만 빛나는 선을 긋고, 유리와 빈 공간이 만나는 테두리는 더 밝고 굵게 그린다.
         bool square;
-        UnityEngine.UI.Image mapPanel, mapLight, mapEdge;
         readonly List<SquareLine> squareLines = new List<SquareLine>();
-        sealed class SquareLine { public UnityEngine.UI.Image core, glow; public bool vertical, edge; public int index; public float fade = 1f; public Color coreColor, glowColor; }
+        sealed class SquareLine { public UnityEngine.UI.Image core, glow; public bool vertical, edge; public int x, y; public float fade = 1f, shown = 1f, target = 1f; public Color coreColor, glowColor; }
+        // 지나온 길: 깨진 칸 가운데를 순서대로 잇는 별자리 선과 점. 되감기 때는 최근 쪽부터 거꾸로 걷힌다.
+        RectTransform constLayer;
+        readonly List<UnityEngine.UI.Image> constLines = new List<UnityEngine.UI.Image>(), constGlows = new List<UnityEngine.UI.Image>();
+        readonly List<UnityEngine.UI.Image> constDots = new List<UnityEngine.UI.Image>(), constHalos = new List<UnityEngine.UI.Image>();
+        readonly List<Vector2Int> pathCells = new List<Vector2Int>();
+        readonly Dictionary<Vector2Int, Color> pathColors = new Dictionary<Vector2Int, Color>();
+        int constShown;
+        bool glassDirty;
         // 캐릭터 둘레의 빛과 박마다 퍼지는 고리 (1차 모던 화면과 같은 연출). 칸 뒤에 그려져 캐릭터 몸을 가리지 않는다.
         UnityEngine.UI.Image playerGlow, playerRing;
         Vector2 playerPos; bool playerPlaced;
@@ -74,6 +82,7 @@ namespace Dacapo.V2
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                     tiles[x, y] = StarTileView.Create(grid, "Tile_" + x + "_" + y, map.KindAt(x, y), theme, square);
+            if (square) ApplyGlassLight();
             pickedBefore = new bool[map.Width, map.Height];
             BuildTravelLayer();
             Relayout();
@@ -81,13 +90,25 @@ namespace Dacapo.V2
 
         static Color Alpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
 
+        bool IsGlass(int x, int y) { return map.InBounds(x, y) && map.KindAt(x, y) != CellKind.Wall; }
+
         void BuildSquareBack()
         {
-            mapPanel = UiFactory.Img("MapPanel", grid, SpriteFactory.RoundedRect(24), theme.mapBase, UnityEngine.UI.Image.Type.Sliced);
-            mapLight = UiFactory.Img("MapLight", grid, SpriteFactory.SoftCircle(), Alpha(theme.ringColor, 0.13f));
-            mapEdge = UiFactory.Img("MapEdge", grid, ModernGlow.Vignette(), Alpha(theme.background, 0.5f));
-            for (int i = 0; i <= map.Width; i++) AddSquareLine(true, i, i == 0 || i == map.Width);
-            for (int j = 0; j <= map.Height; j++) AddSquareLine(false, j, j == 0 || j == map.Height);
+            // 세로 경계: x번째 세로선의 y번째 칸 높이 구간 / 가로 경계: y번째 가로선의 x번째 칸 폭 구간
+            for (int x = 0; x <= map.Width; x++)
+                for (int y = 0; y < map.Height; y++)
+                {
+                    bool a = IsGlass(x - 1, y), b = IsGlass(x, y);
+                    if (a || b) AddSquareLine(true, x, y, !(a && b));
+                }
+            for (int y = 0; y <= map.Height; y++)
+                for (int x = 0; x < map.Width; x++)
+                {
+                    bool a = IsGlass(x, y - 1), b = IsGlass(x, y);
+                    if (a || b) AddSquareLine(false, x, y, !(a && b));
+                }
+            constLayer = UiFactory.Rect("Constellation", grid);
+            UiFactory.Stretch(constLayer);
             playerGlow = UiFactory.Img("PlayerGlow", grid, SpriteFactory.SoftCircle(), Alpha(theme.ringColor, 0.3f));
             playerRing = UiFactory.Img("BeatRing", grid, SpriteFactory.Ring(0.045f), theme.ringColor);
             foreach (var img in new[] { playerGlow, playerRing })
@@ -98,12 +119,52 @@ namespace Dacapo.V2
             }
         }
 
-        // 정방형 맵의 움직이는 연출: 캐릭터 빛·박 고리, 캐릭터 가까운 격자선이 밝아짐, 맵 안쪽 빛의 숨쉬기
+        // 맵 전체를 덮는 한 장의 반사광: 왼쪽 위 바깥의 광원 하나에서 오는 빛, 유리 면을 가로지르는 대각선 반사 띠 두 줄,
+        // 아주 옅은 얼룩(유리 두께 차이). 칸마다 자기 자리 조각만 보여 주므로 같은 타일이 반복되는 느낌이 사라진다.
+        void ApplyGlassLight()
+        {
+            const int Per = 24;
+            int tw = map.Width * Per, th = map.Height * Per;
+            float aspect = map.Width / (float)map.Height;
+            var px = new Color32[tw * th];
+            for (int j = 0; j < th; j++)
+                for (int i = 0; i < tw; i++)
+                {
+                    float u = (i + 0.5f) / tw, v = (j + 0.5f) / th;          // v: 아래 0 → 위 1
+                    float lx = (u + 0.08f) * aspect, ly = (v - 1.18f);         // 광원: 왼쪽 위 바깥
+                    float light = Mathf.Exp(-(lx * lx + ly * ly) / 1.6f);
+                    float s = u * aspect * 0.55f + (1f - v);                    // 왼쪽 위 → 오른쪽 아래로 흐르는 대각선 좌표
+                    float band = 0.45f * Mathf.Exp(-Mathf.Pow((s - 0.95f) / 0.10f, 2f)) + 0.30f * Mathf.Exp(-Mathf.Pow((s - 1.30f) / 0.035f, 2f));
+                    float mottle = (Mathf.PerlinNoise(u * aspect * 2.3f + 11.7f, v * 2.3f + 3.1f) - 0.5f) * 0.25f;
+                    float a = Mathf.Clamp01(light * 0.85f + band * (0.4f + 0.6f * light) + mottle + 0.08f);
+                    px[j * tw + i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                }
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            var tint = new Color(1f, 0.95f, 0.85f, 0.10f);
+            for (int y = 0; y < map.Height; y++)
+                for (int x = 0; x < map.Width; x++)
+                    tiles[x, y].SetSheen(tex, new Rect(x / (float)map.Width, 1f - (y + 1f) / map.Height, 1f / map.Width, 1f / map.Height), tint);
+        }
+
+        Vector2 LineCenter(SquareLine l)
+        {
+            return l.vertical ? new Vector2(l.x * cellSize, -(l.y + 0.5f) * cellSize) : new Vector2((l.x + 0.5f) * cellSize, -l.y * cellSize);
+        }
+
+        // 정방형 맵의 움직이는 연출: 캐릭터 빛·박 고리, 캐릭터 가까운 유리 경계선이 밝아짐
         void UpdateSquare(float dt)
         {
             if (cellSize <= 0f) return;
             float pulse = PulseSource != null ? PulseSource() : 0f;
             StarTileView.Pulse = pulse;
+            // 별자리 점은 박마다 살짝 반짝인다
+            for (int i = 0; i < constShown && i < constDots.Count; i++)
+            {
+                float s = 1f + 0.35f * pulse + 0.08f * Mathf.Sin(Time.time * 2.3f + i * 1.7f);
+                constDots[i].rectTransform.localScale = new Vector3(s, s, 1f);
+            }
             float g = theme.glowStrength;
             Vector2 target = travelPlan != null ? CellPos(travelPlan.PoseAt(travelTime).Cell) : CellPos(playerCell);
             if (!playerPlaced) { playerPos = target; playerPlaced = true; }
@@ -116,62 +177,131 @@ namespace Dacapo.V2
             ringRt.localScale = new Vector3(ringScale, ringScale, 1f);
             playerRing.color = Alpha(theme.ringColor, pulse * 0.7f);
             playerGlow.color = Alpha(theme.ringColor, (0.22f + 0.20f * pulse) * g);
-            mapLight.color = Alpha(theme.ringColor, (0.11f + 0.06f * pulse) * Mathf.Clamp01(theme.atmosphere));
             foreach (var l in squareLines)
             {
-                float d = l.vertical ? Mathf.Abs(playerPos.x - l.index * cellSize) : Mathf.Abs(playerPos.y + l.index * cellSize);
-                float boost = Mathf.Exp(-Mathf.Pow(d / (cellSize * 1.4f), 2f));
-                float k = l.edge ? 1f + 0.3f * boost : l.fade * (0.65f + 0.7f * boost);
+                // 깨진 칸 둘레 선은 유리와 함께 스러지고, 복구되면 다시 켜진다
+                l.shown = Mathf.MoveTowards(l.shown, l.target, dt * 5f);
+                bool on = l.shown > 0.001f;
+                if (l.core.enabled != on) { l.core.enabled = on; l.glow.enabled = on; }
+                if (!on) continue;
+                // 캐릭터 둘레로 빛이 고인 웅덩이처럼, 가까운 경계선일수록 환하게
+                float d = Vector2.Distance(playerPos, LineCenter(l));
+                float boost = Mathf.Exp(-Mathf.Pow(d / (cellSize * 1.8f), 2f));
+                float k = (l.edge ? 1f + 0.3f * boost + 0.1f * pulse : l.fade * (0.65f + 0.7f * boost)) * l.shown;
                 l.core.color = Alpha(l.coreColor, l.coreColor.a * k);
                 l.glow.color = Alpha(l.glowColor, l.glowColor.a * k * g * (0.8f + 0.8f * boost));
             }
         }
 
-        void AddSquareLine(bool vertical, int index, bool edge)
+        void AddSquareLine(bool vertical, int x, int y, bool edge)
         {
-            var l = new SquareLine { vertical = vertical, index = index, edge = edge };
-            l.glowColor = Alpha(theme.mapLine, theme.mapLine.a * (edge ? 0.9f : 0.55f));
-            l.coreColor = Alpha(Color.Lerp(theme.mapLine, Color.white, 0.25f), edge ? 0.75f : theme.mapLine.a);
+            var l = new SquareLine { vertical = vertical, x = x, y = y };
+            StyleLine(l, edge);
             l.glow = ModernGlow.Line(grid, "GridGlow", l.glowColor);
             l.core = UiFactory.Img("GridLine", grid, null, l.coreColor);
             foreach (var img in new[] { l.glow, l.core })
             {
                 img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
                 img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                img.raycastTarget = false;
             }
             squareLines.Add(l);
         }
 
-        void LayoutSquareBack(float cell)
+        // 유리 안쪽 이음매는 옅게, 유리와 빈 공간(벽·깨진 칸)이 만나는 테두리는 또렷하게 (한 장의 유리판처럼 보이도록)
+        void StyleLine(SquareLine l, bool edge)
+        {
+            l.edge = edge;
+            l.glowColor = Alpha(theme.mapLine, theme.mapLine.a * (edge ? 0.9f : 0.3f));
+            l.coreColor = Alpha(Color.Lerp(theme.mapLine, Color.white, 0.25f), edge ? 0.75f : theme.mapLine.a * 0.55f);
+        }
+
+        void PlaceLine(SquareLine l)
         {
             int w = map.Width, h = map.Height;
-            float pad = cell * 0.10f;
-            foreach (var img in new[] { mapPanel, mapEdge })
-            {
-                var rt = img.rectTransform;
-                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
-                rt.offsetMin = new Vector2(-pad, -pad); rt.offsetMax = new Vector2(pad, pad);
-            }
-            var light = mapLight.rectTransform;
-            light.anchorMin = light.anchorMax = new Vector2(0.5f, 0.5f);
-            light.anchoredPosition = Vector2.zero;
-            light.sizeDelta = new Vector2(cell * w * 1.05f, cell * h * 1.05f);
-            float spread = cell * 0.16f;
+            float away = l.vertical ? Mathf.Abs(l.x - w * 0.5f) / (w * 0.5f) : Mathf.Abs(l.y - h * 0.5f) / (h * 0.5f);
+            l.fade = l.edge ? 1f : 1f - 0.5f * away;
+            float core = l.edge ? 3f : 1.5f;
+            Vector2 coreSize = l.vertical ? new Vector2(core, cellSize + core) : new Vector2(cellSize + core, core);
+            Vector2 center = LineCenter(l);
+            l.core.rectTransform.anchoredPosition = center; l.core.rectTransform.sizeDelta = coreSize;
+            l.glow.rectTransform.anchoredPosition = center; l.glow.rectTransform.sizeDelta = coreSize + Vector2.one * cellSize * 0.32f;
+        }
+
+        // 칸의 유리 상태가 바뀐 뒤: 경계선을 다시 정하고(깨진 칸 둘레는 사라지거나 테두리가 됨) 별자리 선을 다시 그린다
+        void RefreshGlass()
+        {
             foreach (var l in squareLines)
             {
-                // 가장자리 쪽 선일수록 옅게: 가운데가 빛나고 바깥은 어둠으로 번진다
-                int count = l.vertical ? w : h;
-                float away = Mathf.Abs(l.index - count * 0.5f) / (count * 0.5f);
-                l.fade = l.edge ? 1f : 1f - 0.5f * away;
-                l.core.color = Alpha(l.coreColor, l.coreColor.a * l.fade);
-                l.glow.color = Alpha(l.glowColor, l.glowColor.a * l.fade * theme.glowStrength);
-                float core = l.edge ? 3f : 1.5f;
-                float length = (l.vertical ? h : w) * cell;
-                Vector2 center = l.vertical ? new Vector2(l.index * cell, -length * 0.5f) : new Vector2(length * 0.5f, -l.index * cell);
-                Vector2 coreSize = l.vertical ? new Vector2(core, length) : new Vector2(length, core);
-                l.core.rectTransform.anchoredPosition = center; l.core.rectTransform.sizeDelta = coreSize;
-                l.glow.rectTransform.anchoredPosition = center; l.glow.rectTransform.sizeDelta = coreSize + Vector2.one * spread * 2f;
+                bool a = l.vertical ? GlassAt(l.x - 1, l.y) : GlassAt(l.x, l.y - 1);
+                bool b = GlassAt(l.x, l.y);
+                l.target = a || b ? 1f : 0f;
+                bool edge = a != b;
+                if ((a || b) && edge != l.edge) { StyleLine(l, edge); if (cellSize > 0f) PlaceLine(l); }
             }
+            DrawConstellation();
+        }
+
+        bool GlassAt(int x, int y) { return map.InBounds(x, y) && tiles[x, y].IsGlass; }
+
+        UnityEngine.UI.Image ConstImage(List<UnityEngine.UI.Image> pool, int i, string name, Sprite sprite, UnityEngine.UI.Image.Type type = UnityEngine.UI.Image.Type.Simple)
+        {
+            while (pool.Count <= i)
+            {
+                var img = UiFactory.Img(name, constLayer, sprite, Color.clear, type);
+                img.raycastTarget = false;
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
+                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                pool.Add(img);
+            }
+            pool[i].gameObject.SetActive(true);
+            return pool[i];
+        }
+
+        void DrawConstellation()
+        {
+            if (constLayer == null || cellSize <= 0f) return;
+            var pts = new List<Vector2Int>();
+            foreach (var c in pathCells) if (!tiles[c.x, c.y].Rewound) pts.Add(c);
+            int segs = Mathf.Max(0, pts.Count - 1);
+            for (int i = 0; i < segs; i++)
+            {
+                Vector2 a = CellPos(pts[i]), b = CellPos(pts[i + 1]);
+                Color col; if (!pathColors.TryGetValue(pts[i + 1], out col)) col = theme.ringColor;
+                var glow = ConstImage(constGlows, i, "ConstGlow", ModernGlow.SoftRect(), UnityEngine.UI.Image.Type.Sliced);
+                SetTravelLine(glow.rectTransform, a, b, cellSize * 0.22f);
+                glow.rectTransform.sizeDelta += new Vector2(cellSize * 0.22f, 0f);
+                glow.color = Alpha(col, 0.22f * theme.glowStrength);
+                var line = ConstImage(constLines, i, "ConstLine", null);
+                SetTravelLine(line.rectTransform, a, b, 2.5f);
+                line.color = Alpha(Color.Lerp(col, Color.white, 0.35f), 0.85f);
+            }
+            for (int i = segs; i < constLines.Count; i++) { constLines[i].gameObject.SetActive(false); constGlows[i].gameObject.SetActive(false); }
+            for (int i = 0; i < pts.Count; i++)
+            {
+                Color col; if (!pathColors.TryGetValue(pts[i], out col)) col = theme.ringColor;
+                var halo = ConstImage(constHalos, i, "ConstHalo", SpriteFactory.SoftCircle());
+                halo.rectTransform.anchoredPosition = CellPos(pts[i]);
+                halo.rectTransform.sizeDelta = Vector2.one * cellSize * 0.42f;
+                halo.color = Alpha(col, 0.45f * theme.glowStrength);
+                var dot = ConstImage(constDots, i, "ConstStar", SpriteFactory.Circle());
+                dot.rectTransform.anchoredPosition = CellPos(pts[i]);
+                dot.rectTransform.sizeDelta = Vector2.one * Mathf.Max(6f, cellSize * 0.1f);
+                dot.color = Alpha(Color.Lerp(col, Color.white, 0.6f), 0.95f);
+            }
+            for (int i = pts.Count; i < constDots.Count; i++) { constDots[i].gameObject.SetActive(false); constHalos[i].gameObject.SetActive(false); }
+            constShown = pts.Count;
+        }
+
+        void LayoutSquareBack(float cell)
+        {
+            foreach (var l in squareLines)
+            {
+                PlaceLine(l);
+                l.core.color = Alpha(l.coreColor, l.coreColor.a * l.fade * l.shown);
+                l.glow.color = Alpha(l.glowColor, l.glowColor.a * l.fade * l.shown * theme.glowStrength);
+            }
+            DrawConstellation();
         }
 
         void BuildTravelLayer()
@@ -179,6 +309,7 @@ namespace Dacapo.V2
             fxLayer = UiFactory.Rect("ItemFx", grid);
             UiFactory.Stretch(fxLayer);
             fx = new StarBoardFx(fxLayer);
+            if (square) StarTileView.ShardLayer = fxLayer;
             travelLayer = UiFactory.Rect("ItemTravel", grid);
             UiFactory.Stretch(travelLayer);
             travelGlow = TravelImage("TravelGlow", SpriteFactory.SoftCircle(), Color.clear);
@@ -198,6 +329,7 @@ namespace Dacapo.V2
 
         void LateUpdate()
         {
+            if (square && glassDirty) { glassDirty = false; RefreshGlass(); }
             if ((area.rect.size - lastAreaSize).sqrMagnitude > 0.01f) Relayout();
             // 칸이 스스로 맨 위로 올라오므로, 효과 층과 이동 층을 매 프레임 가장 위로 모아 둔다 (이동 층이 맨 위)
             int top = grid.childCount - 1;
@@ -300,7 +432,7 @@ namespace Dacapo.V2
             {
                 bool passed = time >= plan.EndTime || pose.Segment > i || (pose.Segment == i && pose.Progress >= 0.5f);
                 if (!passed) break;
-                if (plan.Unlight[i]) { TileAt(plan.Cells[i]).SetRewound(true); TileAt(plan.Cells[i]).Flash(plan.Color); }
+                if (plan.Unlight[i]) { TileAt(plan.Cells[i]).SetRewound(true); TileAt(plan.Cells[i]).Flash(plan.Color); glassDirty = true; }
                 unlightDone = i + 1;
             }
             // 글리산도: 닿는 순간 그 칸이 번쩍
@@ -398,6 +530,7 @@ namespace Dacapo.V2
         {
             if (travelPlan == null) return;
             foreach (var c in travelPlan.Cells) TileAt(c).SetRewound(false);
+            glassDirty = true;
             if (planArcs != null) foreach (var arc in planArcs) if (arc != null) arc.Release();
             planArcs = null;
             travelPlan = null;
@@ -550,6 +683,33 @@ namespace Dacapo.V2
                 }
             renderedOnce = true;
             if (travelPlan != null) travelLayer.SetAsLastSibling();
+            if (square)
+            {
+                // 지나온 순서: 기록에서 칸에 마지막으로 들어간 차례, 출발 칸은 맨 앞
+                var order = new Dictionary<int, int>();
+                order[map.StartIndex] = -1;
+                int n = 0;
+                foreach (var r in puzzle.Records) foreach (var c in r.Cells) order[c] = n++;
+                pathCells.Clear(); pathColors.Clear();
+                for (int y = 0; y < map.Height; y++)
+                    for (int x = 0; x < map.Width; x++)
+                    {
+                        var c = new Vector2Int(x, y);
+                        if (!puzzle.IsVisited(c) && c != current) continue;
+                        pathCells.Add(c);
+                        int at; if (!lastEntry.TryGetValue(map.Index(c), out at)) at = 0;
+                        pathColors[c] = theme.PathColor(at / total);
+                    }
+                pathCells.Sort((a, b) =>
+                {
+                    int oa, ob;
+                    if (!order.TryGetValue(map.Index(a), out oa)) oa = -1;
+                    if (!order.TryGetValue(map.Index(b), out ob)) ob = -1;
+                    if (a == current) oa = int.MaxValue; if (b == current) ob = int.MaxValue;
+                    return oa.CompareTo(ob);
+                });
+                glassDirty = true;
+            }
         }
     }
 }
