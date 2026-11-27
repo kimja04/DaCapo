@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 05
   title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
+  squareGrid: 1
   playHint: "다카포를 주운 뒤 1을 누르면 출발점으로 돌아가 지나온 길을 다시 밟을 수 있어요."
   layout: '*#.~>###...#*
 

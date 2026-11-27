@@ -13,6 +13,8 @@ namespace Dacapo.V2
         [Header("표시")]
         public string stageLabel = "PROTOTYPE V2";
         public string title = "경로가 곧 음악";
+        [Tooltip("켜면 맵을 1차 모던 화면처럼 정방형 격자(칸 사이 틈 없이 빛나는 격자선)로 그립니다.")]
+        public bool squareGrid;
 
         [TextArea] public string playHint;
 

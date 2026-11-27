@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 01
   title: 첫 신호
+  squareGrid: 1
   playHint: "붙임줄을 주운 뒤 2로 조준하고, 착지할 칸을 클릭하거나 2를 다시 눌러 건너세요."
   layout: "###.###\n#*.~#*#\n#.#S#.#\n#*....#\n####.*#"
   budget: 15

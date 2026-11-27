@@ -16,6 +16,8 @@ namespace Dacapo.V2
         const float SlotWidth = 230f, SlotHeight = 104f, Gap = 18f, Bottom = 24f;
         // 모던 UI: 꽉 찬 상자 대신 가는 테두리만 있는 낮은 슬롯. 고른 슬롯은 조준 색(민트)으로 빛난다.
         const float ModernWidth = 204f, ModernHeight = 86f, ModernGap = 12f, ModernBottom = 34f;
+        /// <summary>모던 UI 아이템 바 전체 가로 길이 (정방형 맵이 이 폭에 맞춰 양쪽으로 넓어진다)</summary>
+        public const float ModernTotalWidth = StarMap.ItemTypes * ModernWidth + (StarMap.ItemTypes - 1) * ModernGap;
 
         sealed class Slot
         {
@@ -107,14 +109,14 @@ namespace Dacapo.V2
                 rt.sizeDelta = new Vector2(ModernWidth, ModernHeight);
                 rt.anchoredPosition = new Vector2(x, 0f);
                 s.bg = rt.gameObject.AddComponent<Image>();
-                s.bg.sprite = SpriteFactory.RoundedRect(20); s.bg.type = Image.Type.Sliced;
-                s.border = UiFactory.Img("Border", rt, SpriteFactory.RoundedOutline(20, 2), theme.dustColor, Image.Type.Sliced);
+                s.bg.sprite = SpriteFactory.RoundedRect(6); s.bg.type = Image.Type.Sliced;
+                s.border = UiFactory.Img("Border", rt, SpriteFactory.RoundedOutline(6, 2), theme.dustColor, Image.Type.Sliced);
                 UiFactory.Stretch(s.border.rectTransform);
                 s.border.raycastTarget = false;
                 s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 18, theme.textMuted, TextAnchor.UpperLeft);
                 UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(14f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
                 s.icon = UiFactory.Label("Icon", rt, StarVisuals.ItemGlyph(item), 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
-                UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(38f, 10f);
+                UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(38f, 0f);
                 s.name = UiFactory.Label("Name", rt, StarVisuals.ItemName(item), 18, theme.textMuted, TextAnchor.LowerLeft);
                 UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(38f, 9f);
                 s.count = UiFactory.Label("Count", rt, "", 32, theme.textPrimary, TextAnchor.MiddleRight);
@@ -140,8 +142,8 @@ namespace Dacapo.V2
                 bool available = returnSlot || count > 0;
                 bool isSelected = selected.HasValue && selected.Value == item;
                 s.count.text = returnSlot ? "" : "×" + count;
-                s.name.text = p.CanCancelRepeat && returnSlot ? "취소" :
-                    returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : StarVisuals.ItemName(item);
+                s.name.text = returnSlot ? (p.CanCancelRepeat ? "취소" : "복귀 (" + p.ExcursionLeft + ")") : "";
+                s.icon.rectTransform.offsetMin = new Vector2(38f, returnSlot ? 10f : 0f);
                 float alpha = available ? 1f : 0.3f;
                 var c = StarVisuals.ItemColor(item);
                 s.icon.color = new Color(c.r, c.g, c.b, alpha);
@@ -149,17 +151,23 @@ namespace Dacapo.V2
                 s.name.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 1f : 0.45f);
                 s.key.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 0.8f : 0.35f);
 
-                var dust = theme.dustColor;
-                Color border = new Color(dust.r, dust.g, dust.b, available ? 0.34f : 0.14f);
-                Color fill = new Color(0f, 0f, 0f, available ? 0.30f : 0.16f);
+                // 맵과 같은 틴팅된 유리 칸: 유리 색 면 + 빛나는 금빛 테두리. 고른 칸은 유리 안에 따뜻한 빛이 차오른다.
+                var glass = Color.Lerp(theme.mapBase, theme.ringColor, 0.25f);
+                var edge = Color.Lerp(theme.mapLine, Color.white, 0.25f);
+                // 가진 칸은 차분하게(옅은 테두리), 없는 칸은 더 흐리게. 고른 칸만 빛이 차올라 확실히 구분된다
+                Color border = new Color(edge.r, edge.g, edge.b, available ? 0.45f : 0.2f);
+                Color fill = new Color(glass.r, glass.g, glass.b, available ? 0.22f : 0.1f);
                 Color glow = Color.clear;
                 if (returnSlot) { var r = StarVisuals.ReturnPoint; border = new Color(r.r, r.g, r.b, 0.9f); fill = new Color(r.r, r.g, r.b, 0.10f); }
                 if (isSelected)
                 {
-                    var a = StarVisuals.AimTarget;
-                    border = new Color(a.r, a.g, a.b, 1f);
-                    fill = new Color(a.r * 0.18f, a.g * 0.18f, a.b * 0.18f, 0.88f);   // 안쪽은 어둡게 눌러 글자가 읽히게, 빛은 바깥으로만 번지게
-                    glow = new Color(a.r, a.g, a.b, 0.38f * theme.glowStrength);
+                    var accent = StarVisuals.ItemAccent;                      // 고른 칸은 조준 칸과 같은 연보라로 빛난다
+                    var hi = Color.Lerp(accent, Color.white, 0.35f);
+                    border = new Color(hi.r, hi.g, hi.b, 1f);
+                    fill = new Color(accent.r, accent.g, accent.b, 0.38f);
+                    glow = new Color(accent.r, accent.g, accent.b, 0.55f * theme.glowStrength);
+                    s.icon.color = Color.white;
+                    s.count.color = Color.white;
                 }
                 s.border.color = border; s.bg.color = fill; s.glow.color = glow;
             }

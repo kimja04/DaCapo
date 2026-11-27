@@ -56,6 +56,9 @@ namespace Dacapo
         Vector2 streakFrom, streakDir;
 
         const int DustCount = 420;
+        /// <summary>켜면 맵 자리에도 별을 같은 밀도로 깐다 (유리 맵처럼 맵 뒤 배경이 비쳐 보이는 화면). Build 전에 정한다.</summary>
+        public static bool StarsBehindMap;
+        bool behindMap;
         const float StreakDuration = 1.0f;
         const float MapHalf = 486f;           // 가운데 맵(900) + 박 테두리가 차지하는 반 변 (1920x1080 기준)
         const float GatheredSize = 3.6f;      // 모였을 때 별 하나의 크기: 작을수록 글씨의 점이 촘촘해져 또렷하게 읽힌다
@@ -78,12 +81,16 @@ namespace Dacapo
             UiFactory.Stretch(dimOverlay.rectTransform);
 
             // 3) 별: 깊이 세 겹 (0.35 = 멀리, 1 = 가까이)
+            behindMap = StarsBehindMap;
+            // 맵 자리까지 깔 때는 화면 전체에 같은 밀도가 되도록 개수를 늘린다 (맵 밖 넓이 : 화면 넓이)
+            float outside = 1920f * 1080f - (MapHalf * 2f) * (MapHalf * 2f);
+            int count = behindMap ? Mathf.RoundToInt(DustCount * (1920f * 1080f) / outside) : DustCount;
             int made = 0;
-            for (int i = 0; i < 6000 && made < DustCount; i++)
+            for (int i = 0; i < 8000 && made < count; i++)
             {
                 float x = 16f + Hash(i, 31f) * 1888f;
                 float y = 16f + Hash(i, 32f) * 1048f;
-                if (Mathf.Abs(x - 960f) < MapHalf && Mathf.Abs(y - 540f) < MapHalf) continue;
+                if (!behindMap && Mathf.Abs(x - 960f) < MapHalf && Mathf.Abs(y - 540f) < MapHalf) continue;
 
                 float layerPick = Hash(i, 37f);
                 float depth = layerPick < 0.5f ? 0.35f : layerPick < 0.82f ? 0.65f : 1f;
@@ -326,7 +333,7 @@ namespace Dacapo
                 // 가운데 맵 자리를 지나갈 때는 부드럽게 사라진다. (모인 별은 맵 밖 글씨 자리라 영향 없음)
                 float dx = Mathf.Max(Mathf.Abs(x - 960f) - MapHalf, 0f);
                 float dy = Mathf.Max(Mathf.Abs(y - 540f) - MapHalf, 0f);
-                float mapFade = Mathf.Lerp(Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / 70f), 1f, d.amount);
+                float mapFade = behindMap ? 1f : Mathf.Lerp(Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / 70f), 1f, d.amount);
 
                 float twinkle = 0.65f + 0.35f * Mathf.Sin(Time.time * d.speed + d.phase);
                 float free = Mathf.Clamp01(d.baseAlpha * twinkle * (1f + pulse * 0.35f * d.depth));
@@ -400,7 +407,7 @@ namespace Dacapo
             // 가운데 맵 위를 지날 때는 사라진다.
             float mdx = Mathf.Max(Mathf.Abs(head.x - 960f) - MapHalf, 0f);
             float mdy = Mathf.Max(Mathf.Abs(head.y - 540f) - MapHalf, 0f);
-            float mapFade = Mathf.Clamp01(Mathf.Sqrt(mdx * mdx + mdy * mdy) / 120f);
+            float mapFade = behindMap ? 1f : Mathf.Clamp01(Mathf.Sqrt(mdx * mdx + mdy * mdy) / 120f);
             float alpha = Mathf.Sin(p * Mathf.PI) * 0.9f * Mathf.Clamp01(theme.atmosphere) * mapFade * (1f - 0.7f * dim);
             float angleDeg = Mathf.Atan2(-streakDir.y, streakDir.x) * Mathf.Rad2Deg;
 

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: ITEM LESSON 04
   title: 도돌이표
+  squareGrid: 1
   playHint: "도돌이표는 원하는 칸을 복귀점으로 정해요. 오른쪽에서 도돌이표를 주우세요."
   isItemLesson: 1
   lessonItem: 4

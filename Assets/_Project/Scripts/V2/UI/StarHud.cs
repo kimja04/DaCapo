@@ -120,6 +120,7 @@ namespace Dacapo.V2
 
             testInfo = UiFactory.Label("TestInfo", root, "", 20, theme.textMuted, TextAnchor.MiddleLeft);
             Place(testInfo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(1300f, 28f), new Vector2(SideMargin, -TopMargin), new Vector2(0f, 1f));
+            testInfo.gameObject.SetActive(false);   // 시험용 안내(팩·악기·시드)는 플레이 화면에서 숨긴다. F5~F12 기능은 그대로 동작
 
             message = UiFactory.Label("Message", root, "", 28, theme.textPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
             message.rectTransform.anchorMin = new Vector2(0f, 1f); message.rectTransform.anchorMax = new Vector2(1f, 1f);

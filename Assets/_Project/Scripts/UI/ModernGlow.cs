@@ -70,6 +70,31 @@ namespace Dacapo
             return vignette;
         }
 
+        static readonly Sprite[] shards = new Sprite[3];
+
+        /// <summary>날아가는 유리 조각 (모양 세 가지: 뾰족한 삼각형들과 비뚤어진 사각형)</summary>
+        public static Sprite Shard(int variant)
+        {
+            variant = Mathf.Clamp(variant, 0, shards.Length - 1);
+            if (shards[variant] != null) return shards[variant];
+            Vector2[][] polys =
+            {
+                new[] { new Vector2(-0.9f, -0.7f), new Vector2(0.8f, -0.4f), new Vector2(-0.2f, 0.95f) },
+                new[] { new Vector2(-0.3f, -0.95f), new Vector2(0.6f, 0.2f), new Vector2(-0.7f, 0.6f) },
+                new[] { new Vector2(-0.8f, -0.5f), new Vector2(0.4f, -0.8f), new Vector2(0.85f, 0.5f), new Vector2(-0.3f, 0.7f) },
+            };
+            var poly = polys[variant];
+            shards[variant] = Make(32, (u, v) =>
+            {
+                bool inside = false;
+                for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                    if ((poly[i].y > v) != (poly[j].y > v) && u < (poly[j].x - poly[i].x) * (v - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                        inside = !inside;
+                return inside ? 0.75f + 0.25f * Mathf.Clamp01((u + v + 1f) * 0.5f) : 0f;   // 한쪽 면이 더 밝아 유리처럼
+            });
+            return shards[variant];
+        }
+
         /// <summary>가운데가 밝고 십자로 가늘게 뻗는 반짝임(별빛 십자) 그림</summary>
         public static Sprite Sparkle()
         {
