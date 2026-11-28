@@ -60,11 +60,11 @@ namespace Dacapo.V2
             if (map == null) Array.Fill(available, true);
             else for (int cell = 0; cell < map.CellCount; cell++)
                 if (StarMap.TryItemOf(map.KindAt(cell), out var kind)) available[(int)kind] = true;
-            int count = Array.FindAll(available, present => present).Length;
-            if (count == 0) return;
-            if (modern) { CreateModern(panel, available, count); return; }
-            float width = count * SlotWidth + (count - 1) * Gap;
-            int column = 0;
+            if (!Array.Exists(available, present => present)) return;
+            // 슬롯 자리는 아이템 번호로 고정한다 (5칸 폭, 다카포 1번 … 도돌이표 5번). 맵에 없는 아이템 자리는 비워 둔다
+            const int columns = StarMap.ItemTypes;
+            if (modern) { CreateModern(panel, available, columns); return; }
+            float width = columns * SlotWidth + (columns - 1) * Gap;
             panel.sizeDelta = new Vector2(width, SlotHeight);
             panel.anchoredPosition = new Vector2(0f, Bottom);
             for (int i = 0; i < StarMap.ItemTypes; i++)
@@ -75,7 +75,7 @@ namespace Dacapo.V2
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
                 rt.pivot = new Vector2(0f, 0.5f);
                 rt.sizeDelta = new Vector2(SlotWidth, SlotHeight);
-                rt.anchoredPosition = new Vector2(column++ * (SlotWidth + Gap), 0f);
+                rt.anchoredPosition = new Vector2(i * (SlotWidth + Gap), 0f);
                 var s = new Slot();
                 s.bg = rt.gameObject.AddComponent<Image>();
                 s.bg.sprite = SpriteFactory.RoundedRect(22); s.bg.type = Image.Type.Sliced; s.bg.color = theme.buttonFill;
@@ -96,10 +96,9 @@ namespace Dacapo.V2
             }
         }
 
-        void CreateModern(RectTransform panel, bool[] available, int count)
+        void CreateModern(RectTransform panel, bool[] available, int columns)
         {
-            float width = count * ModernWidth + (count - 1) * ModernGap;
-            int column = 0;
+            float width = columns * ModernWidth + (columns - 1) * ModernGap;
             panel.sizeDelta = new Vector2(width, ModernHeight);
             panel.anchoredPosition = new Vector2(0f, ModernBottom);
             for (int i = 0; i < StarMap.ItemTypes; i++)
@@ -107,7 +106,7 @@ namespace Dacapo.V2
                 if (!available[i]) continue;
                 var item = (ItemKind)i;
                 var s = new Slot();
-                float x = column++ * (ModernWidth + ModernGap);
+                float x = i * (ModernWidth + ModernGap);
                 // 고른 슬롯 둘레로 번지는 빛 (평소엔 투명). 슬롯 뒤에 그려야 안쪽 글자가 가려지지 않으므로 슬롯과 형제로 먼저 만든다.
                 s.glow = UiFactory.Img("Glow" + (i + 1), panel, ModernGlow.SoftRect(), Color.clear, Image.Type.Sliced);
                 var g = s.glow.rectTransform;
