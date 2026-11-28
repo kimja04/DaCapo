@@ -52,9 +52,17 @@ namespace Dacapo
             if (first) StageSelection.JustCleared = i;
         }
 
+        /// <summary>엔딩으로 넘어가는 연출을 이미 봤는지 (다섯 조각을 다 깬 직후 한 번만 자동으로 나온다)</summary>
+        public static bool EndingSeen
+        {
+            get { return PlayerPrefs.GetInt("Dacapo.EndingSeen", 0) > 0; }
+            set { PlayerPrefs.SetInt("Dacapo.EndingSeen", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         public static void ResetAll()
         {
             for (int i = 0; i < Count; i++) PlayerPrefs.DeleteKey(Key(i));
+            PlayerPrefs.DeleteKey("Dacapo.EndingSeen");
             PlayerPrefs.Save();
         }
     }

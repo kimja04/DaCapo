@@ -28,6 +28,8 @@ namespace Dacapo
 
         public StageTheme theme;
         public Slot[] slots = new Slot[StageProgress.Count];
+        [Tooltip("다섯 조각을 다 모은 뒤 넘어갈 엔딩 컷신 씬 (엔딩 담당 팀원). 비우면 안내 문구만 보여 주고 선택 화면으로 돌아온다")]
+        public string endingScene = "";
 
         // 편지지 크기와 기울기 (1920x1080 기준)
         const float W = 640f, H = 880f, Tilt = -2.5f;
@@ -105,7 +107,7 @@ namespace Dacapo
                 var world = letter.TransformPoint(returnPoint);
                 if (WarpStreaks.Active != null) WarpStreaks.Active.ArrivalCenter = canvasRoot.InverseTransformPoint(world);
                 for (int i = 0; i < pieces.Count; i++) if (i != returning) pieces[i].group.alpha = 0f;
-                if (pieces[returning].delay > 0f) pieces[returning].delay += 1.0f;   // 다 빠져나온 뒤에 밝아지게
+                if (pieces[returning].delay > 0f) { pieces[returning].delay += 1.0f; assembleDelay += 1.0f; }   // 다 빠져나온 뒤에 밝아지게
                 UpdateReturn(0f);
             }
             else returning = -1;
@@ -341,6 +343,7 @@ namespace Dacapo
             previewCount = UnityEditor.SessionState.GetInt("Dacapo.StageSelectPreview", -1);
             UnityEditor.SessionState.EraseInt("Dacapo.StageSelectPreview");   // 미리 보기는 한 번만 (다음 재생은 실제 진행)
             if (previewCount >= 0) { just = UnityEditor.SessionState.GetInt("Dacapo.StageSelectPreviewJust", -1); UnityEditor.SessionState.EraseInt("Dacapo.StageSelectPreviewJust"); }
+            UnityEditor.SessionState.SetBool("Dacapo.StageSelectPreviewActive", previewCount >= 0);
 #endif
             SetStates(previewCount, just);
         }
@@ -359,6 +362,9 @@ namespace Dacapo
             foreach (var pc in pieces) allCleared &= pc.cleared;
             assembleK = allCleared && just < 0 ? 1f : 0f;
             assembleDelay = just >= 0 ? 3.4f : 0.6f;
+            // 마지막 조각을 막 깨서 편지가 모이는 중이면, 다 모인 뒤 엔딩으로 넘어간다 (한 번만. 미리 보기는 매번)
+            endingPending = allCleared && just >= 0 && (previewCount >= 0 || !StageProgress.EndingSeen);
+            endingT = -1f;
         }
 
         // ------------------------------------------------------------------ 매 프레임
@@ -372,7 +378,7 @@ namespace Dacapo
             PreviewKeys();
 #endif
             if (returning >= 0) UpdateReturn(dt);
-            else if (!warping) UpdateHover();
+            else if (!warping && endingT < 0f) UpdateHover();
             hint.text = allCleared && assembleK > 0.5f ? "모든 조각이 모였어요  ·  조각을 눌러 다시 들어가기" : "흩어진 조각을 눌러 들어가기";
             hint.color = WithAlpha(theme.textPrimary, (warping ? 0f : 0.35f) * Mathf.Clamp01((time - 1f) / 1.2f));
 
@@ -424,6 +430,8 @@ namespace Dacapo
             letter.localRotation = Quaternion.Euler(0f, 0f, Tilt * (1f - asm));
 
             if (warping) UpdateWarp(dt);
+            if (endingPending && endingT < 0f && assembleK >= 1f) { endingT = 0f; endingPending = false; BeginEnding(); }
+            if (endingT >= 0f) UpdateEnding(dt);
         }
 
         void UpdateHover()
@@ -519,6 +527,204 @@ namespace Dacapo
             dim.color = WithAlpha(theme.background, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 1.3f, wt)) * 0.3f);
         }
 
+        // ------------------------------------------------------------------ 엔딩으로: 편지의 별 하나하나가 모여 별똥별이 된다
+        //  0.0~2.4  편지를 이루는 별 하나하나가 위에서 아래로 차례차례 반짝 켜진다 (그동안 주변 하늘은 엔딩용 하늘로 바뀐다)
+        //  2.6~4.8  별 하나하나가 휘어진 길로 날아가 가운데 한 점에 모인다. 모일수록 가운데 별이 커진다
+        //  4.8~5.3  모인 별이 크게 발광
+        //  5.3~      별똥별이 되어 오른쪽 위로 날아가고, 카메라가 따라가듯 하늘 전체가 반대로 흐른다. 점점 어두워지며 엔딩 컷신으로
+
+        sealed class EndDot { public RectTransform rt; public Image img; public Vector2 from; public float lightAt, delay, dur, swirl, size; public Color baseCol; }
+        bool endingPending;
+        float endingT = -1f;
+        readonly List<EndDot> endDots = new List<EndDot>();
+        Image endCore, endHalo, endFlare, endCover;
+        Text endText;
+        RectTransform bgLayer, endSky, endDotsRoot;
+        CanvasGroup bgGroup, endSkyGroup;
+        readonly List<RectTransform> skyDots = new List<RectTransform>();
+        readonly List<Vector2> skyBase = new List<Vector2>();
+        readonly List<Image> trail = new List<Image>();
+        readonly List<Vector2> trailPos = new List<Vector2>();
+        Vector2 starCenter;
+        bool endLoaded;
+        const float LightEnd = 2.4f, GatherStart = 2.6f, FlashAt = 4.8f, FlyStart = 5.3f, FadeStart = 6.6f, FadeEnd = 8.2f;
+        const float SkyW = 2400f, SkyH = 1500f;
+
+        void BeginEnding()
+        {
+            if (!pieces.Exists(p => p.root != null)) return;
+#if UNITY_EDITOR
+            bool preview = UnityEditor.SessionState.GetBool("Dacapo.StageSelectPreviewActive", false);
+            if (!preview) StageProgress.EndingSeen = true;
+#else
+            StageProgress.EndingSeen = true;
+#endif
+            bgLayer = (RectTransform)canvasRoot.Find("Background");
+            if (bgLayer != null) { bgGroup = bgLayer.GetComponent<CanvasGroup>(); if (bgGroup == null) bgGroup = bgLayer.gameObject.AddComponent<CanvasGroup>(); }
+            starCenter = (Vector2)canvasRoot.InverseTransformPoint(letter.TransformPoint(Vector3.zero));
+
+            // 엔딩용 하늘: 화면보다 넓은 판에 별을 깔고, 흐를 때 가장자리를 넘은 별은 반대쪽에서 다시 나온다 (어디로 흘러도 빈 곳이 없다)
+            endSky = UiFactory.Rect("EndSky", canvasRoot);
+            endSky.SetSiblingIndex(letter.GetSiblingIndex());
+            endSkyGroup = endSky.gameObject.AddComponent<CanvasGroup>();
+            endSkyGroup.alpha = 0f; endSkyGroup.blocksRaycasts = false;
+            for (int i = 0; i < 520; i++)
+            {
+                float depth = Hash(i, 91f);
+                float sz = Mathf.Lerp(1.8f, 5.4f, depth) * (0.8f + 0.4f * Hash(i, 79f));
+                var holder = UiFactory.Rect("S", endSky);
+                var h = UiFactory.Img("H", holder, SpriteFactory.SoftCircle(), WithAlpha(theme.dustColor, 0.28f * Mathf.Lerp(0.4f, 1f, depth)));
+                h.rectTransform.sizeDelta = Vector2.one * sz * 3.8f;
+                var d = UiFactory.Img("D", holder, SpriteFactory.Circle(), WithAlpha(theme.dustColor, Mathf.Lerp(0.3f, 0.9f, depth)));
+                d.rectTransform.sizeDelta = Vector2.one * sz;
+                skyDots.Add(holder);
+                skyBase.Add(new Vector2((Hash(i, 71f) - 0.5f) * SkyW, (Hash(i, 73f) - 0.5f) * SkyH));
+            }
+            ScrollSky(Vector2.zero);
+
+            // 편지를 이루는 별을 하나하나 떼어 낸다 (조각 묶음에서 빼서 각자 움직이게)
+            endDotsRoot = UiFactory.Rect("EndLetterStars", canvasRoot);
+            endDotsRoot.SetSiblingIndex(letter.GetSiblingIndex() + 1);
+            var rnd = new System.Random(17);
+            foreach (var pc in pieces)
+            {
+                if (pc.root == null) continue;
+                foreach (var layer in new[] { pc.border, pc.writing })
+                    foreach (var img in layer.GetComponentsInChildren<Image>())
+                    {
+                        if (img.name != "D") continue;
+                        Vector2 at = canvasRoot.InverseTransformPoint(img.rectTransform.position);
+                        img.rectTransform.SetParent(endDotsRoot, false);
+                        img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                        img.rectTransform.anchoredPosition = at;
+                        var c = theme.dustColor;
+                        float rel = (at - starCenter).magnitude / 560f;
+                        endDots.Add(new EndDot
+                        {
+                            rt = img.rectTransform, img = img, from = at, size = img.rectTransform.sizeDelta.x, baseCol = c,
+                            // 위에서 아래로 물결처럼 켜지되 조금씩 들쭉날쭉
+                            lightAt = 0.2f + Mathf.InverseLerp(500f, -500f, at.y - starCenter.y) * 1.6f + (float)rnd.NextDouble() * 0.45f,
+                            // 먼 별일수록 조금 늦게 출발해 거의 함께 도착
+                            delay = (float)rnd.NextDouble() * 0.7f + (1f - Mathf.Clamp01(rel)) * 0.5f,
+                            dur = 1.1f + (float)rnd.NextDouble() * 0.4f,
+                            swirl = ((float)rnd.NextDouble() < 0.5f ? -1f : 1f) * (0.25f + 0.25f * (float)rnd.NextDouble()),
+                        });
+                    }
+                pc.root.gameObject.SetActive(false);   // 남은 후광·찢어진 선·번호는 숨긴다
+            }
+
+            var warm = Color.Lerp(theme.dustColor, Color.white, 0.45f);
+            for (int i = 0; i < 26; i++) trail.Add(UiFactory.Img("Trail", canvasRoot, SpriteFactory.SoftCircle(), WithAlpha(warm, 0f)));
+            endHalo = UiFactory.Img("StarHalo", canvasRoot, SpriteFactory.SoftCircle(), WithAlpha(warm, 0f));
+            endFlare = UiFactory.Img("StarFlare", canvasRoot, ModernGlow.Sparkle(), WithAlpha(Color.white, 0f));
+            endCore = UiFactory.Img("Star", canvasRoot, SpriteFactory.Circle(), WithAlpha(Color.white, 0f));
+            endCover = UiFactory.Img("EndCover", canvasRoot, null, WithAlpha(theme.background, 0f));
+            UiFactory.Stretch(endCover.rectTransform);
+            endText = UiFactory.Label("EndText", canvasRoot, "여기서 엔딩 컷신이 시작됩니다\n<size=22>(엔딩 담당 팀원 작업 자리)</size>", 34, WithAlpha(theme.dustColor, 0f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            endText.rectTransform.sizeDelta = new Vector2(1200f, 140f);
+        }
+
+        // 엔딩 하늘을 offset 만큼 흘린다. 판 밖으로 나간 별은 반대쪽으로 감아 돌린다
+        void ScrollSky(Vector2 offset)
+        {
+            for (int i = 0; i < skyDots.Count; i++)
+            {
+                var p = skyBase[i] + offset;
+                p.x = Mathf.Repeat(p.x + SkyW * 0.5f, SkyW) - SkyW * 0.5f;
+                p.y = Mathf.Repeat(p.y + SkyH * 0.5f, SkyH) - SkyH * 0.5f;
+                skyDots[i].anchoredPosition = p;
+            }
+        }
+
+        void UpdateEnding(float dt)
+        {
+            endingT += dt;
+            float t = endingT;
+            info.color = WithAlpha(info.color, 0f);
+            hint.color = WithAlpha(hint.color, 0f);
+            var warm = Color.Lerp(theme.dustColor, Color.white, 0.45f);
+
+            // 주변 하늘 바꾸기: 원래 배경(제자리에 떠 있는 별)은 사라지고, 같이 흐를 엔딩 하늘이 나타난다 (시선이 편지에 있는 동안)
+            float swap = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 2.6f, t));
+            if (bgGroup != null) bgGroup.alpha = 1f - swap;
+            endSkyGroup.alpha = swap;
+
+            // 1) 별 하나하나가 켜지고  2) 하나하나 가운데로 모인다
+            int arrived = 0;
+            for (int i = 0; i < endDots.Count; i++)
+            {
+                var d = endDots[i];
+                float lit = t - d.lightAt;
+                float flare = lit > 0f ? Mathf.Exp(-lit * 6f) : 0f;           // 켜지는 순간 번쩍
+                float on = Mathf.Clamp01(lit / 0.15f);
+                float twinkle = 0.85f + 0.15f * Mathf.Sin(t * 7f + i * 1.7f);
+                float g = Mathf.Clamp01((t - GatherStart - d.delay) / d.dur);
+                float e = g * g * (3f - 2f * g);
+                e = e * e;                                                     // 처음엔 천천히, 가운데로 갈수록 빨라진다
+                if (g >= 1f) { arrived++; d.img.enabled = false; continue; }
+                Vector2 to = starCenter;
+                Vector2 rel = d.from - to;
+                Vector2 perp = new Vector2(-rel.y, rel.x) * d.swirl;
+                d.rt.anchoredPosition = Vector2.Lerp(d.from, to, e) + perp * Mathf.Sin(e * Mathf.PI) * 0.6f;
+                float a = Mathf.Lerp(0.45f, 1f, on) * twinkle;
+                d.img.color = WithAlpha(Color.Lerp(d.baseCol, Color.white, 0.35f * on + 0.6f * flare), a * (1f - 0.3f * e));
+                d.rt.sizeDelta = Vector2.one * d.size * (1f + 1.6f * flare + 0.3f * on) * Mathf.Lerp(1f, 0.6f, e);
+            }
+            float gathered = endDots.Count > 0 ? arrived / (float)endDots.Count : 1f;
+
+            // 가운데 별: 모일수록 커지고, 다 모이면 크게 발광
+            float star = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(gathered * 1.2f));
+            float flash = t > FlashAt ? Mathf.Exp(-(t - FlashAt) * 4.5f) * Mathf.Clamp01((t - FlashAt) * 14f) : 0f;
+            float breathe = 0.9f + 0.1f * Mathf.Sin(t * 9f);
+
+            // 3) 날아간다: 점점 빨라지며 오른쪽 위로. 카메라가 따라가서 하늘 전체가 반대로 흐른다
+            float fly = Mathf.Max(0f, t - FlyStart);
+            Vector2 dir = new Vector2(1f, 0.62f).normalized;
+            Vector2 travel = dir * (300f * fly * fly + 140f * fly);
+            Vector2 cam = travel * 0.55f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(fly / 0.7f));   // 카메라는 조금 늦게 따라붙는다
+            ScrollSky(-cam * 0.8f);
+            Vector2 starPos = starCenter + travel - cam;
+
+            float size = Mathf.Lerp(4f, 20f, star) * breathe + 46f * flash;
+            foreach (var img in new[] { endCore, endHalo, endFlare }) img.rectTransform.anchoredPosition = starPos;
+            endCore.rectTransform.sizeDelta = Vector2.one * size;
+            endHalo.rectTransform.sizeDelta = Vector2.one * (size * 7f + 70f * star + 300f * flash);
+            endFlare.rectTransform.sizeDelta = Vector2.one * (size * 6f + 260f * flash);
+            float vis = Mathf.Clamp01(gathered * 4f);
+            endCore.color = WithAlpha(Color.white, vis);
+            endHalo.color = WithAlpha(warm, (0.5f * star + 0.4f * flash) * vis);
+            endFlare.color = WithAlpha(Color.white, (0.6f * star + 0.4f * flash) * vis);
+            endFlare.rectTransform.localRotation = Quaternion.Euler(0f, 0f, t * 25f);
+
+            // 꼬리: 하늘에 남은 자리(카메라가 움직여도 하늘 기준으로) 를 따라 점점 작아지고 흐려지는 빛
+            trailPos.Insert(0, starCenter + travel);
+            if (trailPos.Count > trail.Count * 2) trailPos.RemoveAt(trailPos.Count - 1);
+            for (int i = 0; i < trail.Count; i++)
+            {
+                int idx = Mathf.Min(trailPos.Count - 1, i * 2);
+                float k = 1f - i / (float)trail.Count;
+                trail[i].rectTransform.anchoredPosition = trailPos[idx] - cam;
+                trail[i].rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(10f, 46f, k);
+                trail[i].color = WithAlpha(warm, fly > 0f ? 0.5f * k * Mathf.Clamp01(fly * 3f) : 0f);
+            }
+
+            // 4) 어두워지며 엔딩 컷신으로
+            endCover.transform.SetAsLastSibling(); endText.transform.SetAsLastSibling();
+            endCover.color = WithAlpha(theme.background, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(FadeStart, FadeEnd, t)));
+            if (t >= FadeEnd && !endLoaded)
+            {
+                endLoaded = true;
+                if (!string.IsNullOrEmpty(endingScene)) { UnityEngine.SceneManagement.SceneManager.LoadScene(endingScene); return; }
+            }
+            if (endLoaded)
+            {
+                // 엔딩 씬이 아직 없을 때: 안내 문구를 잠깐 보여 주고 선택 화면으로 돌아온다
+                float a = Mathf.Clamp01((t - FadeEnd - 0.3f) / 0.6f) * (1f - Mathf.Clamp01((t - FadeEnd - 3.6f) / 0.6f));
+                endText.color = WithAlpha(theme.dustColor, 0.85f * a);
+                if (t > FadeEnd + 4.4f && !SceneFader.Busy) SceneFader.Go(StageSelection.SelectScene, 0.01f, 0.8f);
+            }
+        }
+
 #if UNITY_EDITOR
         // 편집기에서만: Shift+0~5 로 깬 조각 수를 바꿔 미리 본다 (저장하지 않음). Shift+숫자 n 이면 n번째 조각이 막 깬 것처럼 밝아진다
         void PreviewKeys()
@@ -532,7 +738,7 @@ namespace Dacapo
             else if (kb.digit3Key.wasPressedThisFrame) n = 3;
             else if (kb.digit4Key.wasPressedThisFrame) n = 4;
             else if (kb.digit5Key.wasPressedThisFrame) n = 5;
-            if (n >= 0) SetStates(n, n - 1);
+            if (n >= 0) { UnityEditor.SessionState.SetBool("Dacapo.StageSelectPreviewActive", true); SetStates(n, n - 1); }
         }
 #endif
     }
