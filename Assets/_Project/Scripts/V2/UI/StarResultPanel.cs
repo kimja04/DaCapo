@@ -11,6 +11,11 @@ namespace Dacapo.V2
     {
         public event Action UndoClicked;
         public event Action RetryClicked;
+        /// <summary>"목차로" 버튼 (스테이지 선택 화면에서 들어왔을 때만 보인다)</summary>
+        public event Action MenuClicked;
+        /// <summary>결과가 뜰 때 (별점). 스테이지를 깼다고 기록할 때 쓴다</summary>
+        public event Action<int> Shown;
+        RectTransform cardRt;
 
         StageTheme theme;
         GameObject root;
@@ -42,6 +47,7 @@ namespace Dacapo.V2
             rating = Line(card.rectTransform, "Rating", "", 84, theme.starOn, 0f, FontStyle.Bold);
             progress = Line(card.rectTransform, "Progress", "", 24, theme.textMuted, -80f, FontStyle.Normal);
 
+            cardRt = card.rectTransform;
             Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(-170f, -180f), theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
             Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(170f, -180f), theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
             root.SetActive(false);
@@ -79,6 +85,18 @@ namespace Dacapo.V2
             rating.text = sb.ToString();
             progress.text = "경로 재생은 6단계에서 추가됩니다";
             root.SetActive(true);
+            Shown?.Invoke(ratingStars);
+        }
+
+        /// <summary>세 번째 버튼 "목차로"를 더한다. 버튼 셋이 한 줄에 들어가게 자리를 다시 잡는다</summary>
+        public void EnableMenu()
+        {
+            if (cardRt == null || cardRt.Find("MenuButton") != null) return;
+            var undo = (RectTransform)cardRt.Find("UndoButton"); var retry = (RectTransform)cardRt.Find("RetryButton");
+            foreach (var b in new[] { undo, retry }) if (b != null) b.sizeDelta = new Vector2(220f, 84f);
+            if (undo != null) undo.anchoredPosition = new Vector2(-240f, -180f);
+            if (retry != null) retry.anchoredPosition = new Vector2(0f, -180f);
+            Button(cardRt, "MenuButton", "목차로", new Vector2(240f, -180f), theme.buttonFill, theme.textPrimary, () => MenuClicked?.Invoke());
         }
 
         /// <summary>재생 진행 표시 (6단계)</summary>

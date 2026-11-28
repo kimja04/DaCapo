@@ -13,9 +13,20 @@ namespace Dacapo
         const int Size = 2048, Hop = 512;
         const double Tau = Math.PI * 2.0;
 
+        /// <summary>샘플 배열만 변환한다 (유니티 객체를 건드리지 않으므로 다른 스레드에서 불러도 된다)</summary>
+        public static float[] ShiftSamples(float[] input, int channels, float semitones)
+        {
+            var output = new float[input.Length];
+            double ratio = Math.Pow(2.0, semitones / 12.0);
+            for (int c = 0; c < channels; c++) ShiftChannel(input, output, channels, c, ratio);
+            return output;
+        }
+
         public static AudioClip CreateVariant(AudioClip original, float semitones)
         {
             if (original == null || semitones == 0) return original;
+            var cached = Dacapo.V2.PitchCache.Get(original, semitones);
+            if (cached != null) return cached;
             var input = new float[original.samples * original.channels];
             if (!original.GetData(input, 0))
             {

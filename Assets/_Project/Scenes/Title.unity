@@ -24743,7 +24743,7 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 80
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -28439,7 +28439,7 @@ MonoBehaviour:
   roomTime: 5
   bookTime: 3.8
   cutsceneScene: 
-  nextScene: ItemShowcase
+  nextScene: StageSelect
   doorFov: 60
 --- !u!4 &1767555601
 Transform:

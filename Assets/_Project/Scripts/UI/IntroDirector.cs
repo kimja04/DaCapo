@@ -55,7 +55,7 @@ namespace Dacapo
 
         [Header("다음 씬")]
         public string cutsceneScene = "";
-        public string nextScene = "ItemShowcase";
+        public string nextScene = "StageSelect";
 
         enum Phase { Sky, Rise, Plant, Hand, Turn, Door, Enter, Room, Book, Done }
         Phase phase;

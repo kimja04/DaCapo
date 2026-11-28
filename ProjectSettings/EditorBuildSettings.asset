@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Title.unity
     guid: 2a17df34bd2564cb0b178062d2c985e6
   - enabled: 1
+    path: Assets/_Project/Scenes/StageSelect.unity
+    guid: bf323e122d3ec4f118c430b78dcb340c
+  - enabled: 1
     path: Assets/_Project/Scenes/ItemShowcase.unity
     guid: 21e384f08f7441069bffd30ab9b93bc9
   m_configObjects:

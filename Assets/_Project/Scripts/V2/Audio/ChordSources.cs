@@ -55,8 +55,9 @@ namespace Dacapo.V2
                     else if (pitchUpSemitones == 0) highClips[i] = lowClips[i];
                     else
                     {
+                        bool shared = PitchCache.Get(lowClips[i], pitchUpSemitones) != null;   // 미리 만들어 둔 것(스테이지 선택 화면)은 지우지 않고 같이 쓴다
                         highClips[i] = PitchAudio.CreateVariant(lowClips[i], pitchUpSemitones);
-                        if (highClips[i] != lowClips[i]) created.Add(highClips[i]);
+                        if (highClips[i] != lowClips[i] && !shared) created.Add(highClips[i]);
                     }
                 }
                 names.Add(pack.ChordOf(degree));

@@ -16,6 +16,8 @@ namespace Dacapo.V2
 
         void Start()
         {
+            // 스테이지 선택 화면에서 고른 스테이지가 있으면 그것으로 (다시 하기·씬 재시작 때도 같은 스테이지)
+            if (StageSelection.PendingStage is StarStage picked) stage = picked;
             if (stage == null || stage.theme == null)
             {
                 Debug.LogError("StarBootstrap: stage 또는 stage.theme이 비어 있습니다. 메뉴 Dacapo > V2 > Setup Scene을 먼저 실행하세요.");
@@ -64,6 +66,20 @@ namespace Dacapo.V2
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
             var inventory = InventoryBar.Build(root, theme);
             var result = StarResultPanel.Build(root, theme); // 가장 위에 그려지도록 마지막
+
+            // 선택 화면에서 들어왔으면: 완주 기록, "목차로" 버튼, 별 사이로 빨려 들어온 도착 연출
+            if (StageSelection.CurrentIndex >= 0)
+            {
+                int index = StageSelection.CurrentIndex;
+                result.EnableMenu();
+                result.MenuClicked += () => SceneFader.Go(StageSelection.SelectScene);
+                result.Shown += rating => StageProgress.MarkCleared(index, rating);
+            }
+            if (StageSelection.Arriving)
+            {
+                StageSelection.Arriving = false;
+                WarpArrival.Play(root, boardArea, theme);
+            }
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");

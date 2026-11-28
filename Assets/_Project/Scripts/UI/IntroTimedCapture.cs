@@ -11,6 +11,7 @@ namespace Dacapo
     {
         public float[] times = { 1f, 4f, 5.5f, 7f, 8.5f, 9.6f, 11f, 13f, 15f, 16.5f, 17.5f, 19f, 21f, 22.5f, 24f, 26f, 28f, 29.5f, 31f, 32.5f, 34f, 36f, 38f, 39.5f, 40.6f, 41.6f, 42.6f };
         [Tooltip("이 시각에 문을 자동으로 연다 (캡처용)")] public float autoOpenDoor = 30f;
+        [Tooltip("켜면 게임 뷰 화면 그대로(UI 덮개 포함) 찍는다. 게임 뷰가 보여야 한다")] public bool screen;
         bool opened;
         int next;
         float t;
@@ -24,6 +25,12 @@ namespace Dacapo
             var c = new GameObject("TimedCapture").AddComponent<IntroTimedCapture>();
             var custom = UnityEditor.SessionState.GetString("Dacapo.IntroTimedCaptureTimes", "");
             UnityEditor.SessionState.EraseString("Dacapo.IntroTimedCaptureTimes");
+            c.screen = UnityEditor.SessionState.GetBool("Dacapo.IntroTimedCaptureScreen", false);
+            if (c.screen) DontDestroyOnLoad(c.gameObject);   // 씬이 바뀌어도 계속 찍는다 (선택 화면 → 게임 화면)
+            float act = UnityEditor.SessionState.GetFloat("Dacapo.IntroTimedCaptureAct", -1f);
+            UnityEditor.SessionState.EraseFloat("Dacapo.IntroTimedCaptureAct");
+            if (act > 0f) c.autoOpenDoor = act;
+            UnityEditor.SessionState.EraseBool("Dacapo.IntroTimedCaptureScreen");
             if (!string.IsNullOrEmpty(custom)) c.times = System.Array.ConvertAll(custom.Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
         }
 
@@ -31,10 +38,12 @@ namespace Dacapo
         {
             t += Time.deltaTime;
             if (next >= times.Length) { Debug.Log("[TimedCapture] done"); enabled = false; return; }
-            if (!opened && t >= autoOpenDoor) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) d.OpenDoorNow(); }
+            if (!opened && t >= autoOpenDoor && times.Length > 0) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) d.OpenDoorNow(); var sel = FindAnyObjectByType<StageSelectView>(); if (sel != null) sel.BeginWarpToNext(); }
             if (t < times[next]) return;
             var cam = Camera.main;
-            if (cam != null) Save(cam, "run_" + times[next].ToString("00.0") + "s");
+            string name = "run_" + times[next].ToString("00.0") + "s";
+            if (screen) { Directory.CreateDirectory("Temp/TitleCapture"); ScreenCapture.CaptureScreenshot(Path.GetFullPath(Path.Combine("Temp/TitleCapture", name + ".png"))); }
+            else if (cam != null) Save(cam, name);
             next++;
         }
 
