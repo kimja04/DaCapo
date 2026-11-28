@@ -21,7 +21,13 @@ namespace Dacapo.V2
         GameObject root;
         Text title, starsText, rating, progress;
 
-        public bool IsVisible { get { return root != null && root.activeSelf; } }
+        /// <summary>모던 UI 완료 화면. 있으면 결과를 이 화면이 대신 보여 준다</summary>
+        public StageCompleteView Modern;
+
+        public bool IsVisible { get { return Modern != null ? Modern.IsVisible : root != null && root.activeSelf; } }
+
+        /// <summary>다른 화면(모던 완료 화면)의 버튼이 "다시 하기"를 부를 때</summary>
+        public void RaiseRetry() { RetryClicked?.Invoke(); }
 
         public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme)
         {
@@ -77,6 +83,7 @@ namespace Dacapo.V2
 
         public void Show(int stars, int total, int ratingStars, int maxRating)
         {
+            if (Modern != null) { Modern.Show(stars, total, ratingStars, maxRating); Shown?.Invoke(ratingStars); return; }
             title.text = "완주!";
             starsText.text = "별 " + stars + " / " + total;
             string on = ColorUtility.ToHtmlStringRGB(theme.starOn), off = ColorUtility.ToHtmlStringRGB(theme.starOff);
@@ -102,6 +109,6 @@ namespace Dacapo.V2
         /// <summary>재생 진행 표시 (6단계)</summary>
         public void SetProgress(string text) { if (progress != null) progress.text = text ?? ""; }
 
-        public void Hide() { if (root != null) root.SetActive(false); }
+        public void Hide() { if (Modern != null) Modern.Hide(); if (root != null) root.SetActive(false); }
     }
 }

@@ -95,6 +95,38 @@ namespace Dacapo
             dim = UiFactory.Img("WarpDim", canvasRoot, null, WithAlpha(theme.background, 0f));
             UiFactory.Stretch(dim.rectTransform);
             ApplyProgress(true);
+
+            // 완료 화면에서 "목차로"로 돌아왔으면: 그 조각 속에서 빠져나오며 편지지가 제 크기로 (들어갈 때의 거꾸로)
+            returning = StageSelection.ReturningFrom;
+            StageSelection.ReturningFrom = -1;
+            if (returning >= 0 && returning < pieces.Count)
+            {
+                returnPoint = pieces[returning].root.anchoredPosition;
+                var world = letter.TransformPoint(returnPoint);
+                if (WarpStreaks.Active != null) WarpStreaks.Active.ArrivalCenter = canvasRoot.InverseTransformPoint(world);
+                for (int i = 0; i < pieces.Count; i++) if (i != returning) pieces[i].group.alpha = 0f;
+                if (pieces[returning].delay > 0f) pieces[returning].delay += 1.0f;   // 다 빠져나온 뒤에 밝아지게
+                UpdateReturn(0f);
+            }
+            else returning = -1;
+        }
+
+        int returning = -1;
+        float returnT;
+        Vector2 returnPoint;
+        const float ReturnTime = 1.5f;
+
+        void UpdateReturn(float dt)
+        {
+            returnT += dt;
+            float k = Mathf.Clamp01(returnT / ReturnTime);
+            float ease = 1f - Mathf.Pow(1f - k, 3f);
+            float s = Mathf.Lerp(5.2f, 1f, ease);
+            letter.localScale = Vector3.one * s;
+            letter.anchoredPosition = new Vector2(0f, 10f) - (Vector2)(letter.localRotation * (Vector3)returnPoint) * (s - 1f);
+            float others = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, k));
+            for (int i = 0; i < pieces.Count; i++) if (i != returning) pieces[i].group.alpha = others;
+            if (k >= 1f) { letter.localScale = Vector3.one; letter.anchoredPosition = new Vector2(0f, 10f); returning = -1; }
         }
 
         // ------------------------------------------------------------------ 조각 나누기
@@ -171,6 +203,13 @@ namespace Dacapo
             }
 
             // 글씨: 손으로 쓴 줄처럼 단어 길이가 들쭉날쭉한 별 줄. 찢어진 선 가까이는 비운다
+            foreach (var p in WritingPoints()) WritingDot(p);
+        }
+
+        /// <summary>편지지 위 글씨(별 줄) 자리 전부 (편지지 기준 좌표)</summary>
+        static List<Vector2> WritingPoints()
+        {
+            var pts = new List<Vector2>();
             var rnd = new System.Random(11);
             for (int line = 0; line < 14; line++)
             {
@@ -183,12 +222,51 @@ namespace Dacapo
                 {
                     float len = 26f + (float)rnd.NextDouble() * 60f;
                     for (float wx = x; wx < Mathf.Min(x + len, end); wx += 6.2f)
-                        WritingDot(new Vector2(wx, y + Mathf.Sin(wx * 0.09f + line) * 1.6f));
+                        pts.Add(new Vector2(wx, y + Mathf.Sin(wx * 0.09f + line) * 1.6f));
                     x += len + 12f + (float)rnd.NextDouble() * 9f;
                 }
             }
             // 서명 줄 (오른쪽 아래)
-            for (float wx = 40f; wx < 250f; wx += 6.2f) WritingDot(new Vector2(wx, -372f + Mathf.Sin(wx * 0.05f) * 2f));
+            for (float wx = 40f; wx < 250f; wx += 6.2f) pts.Add(new Vector2(wx, -372f + Mathf.Sin(wx * 0.05f) * 2f));
+            return pts;
+        }
+
+        static bool NearTear(Vector2 p, int c)
+        {
+            const float m = 11f;
+            return PieceAt(p + new Vector2(m, 0f)) != c || PieceAt(p - new Vector2(m, 0f)) != c || PieceAt(p + new Vector2(0f, m)) != c || PieceAt(p - new Vector2(0f, m)) != c;
+        }
+
+        /// <summary>
+        /// 조각 하나의 모양 (완료 화면에서 그 스테이지 조각을 보여 줄 때 쓴다).
+        /// edges = 가장자리 점, writing = 글씨 점 (둘 다 조각 가운데 기준). 돌려주는 값 = 편지지에서 조각 가운데 자리
+        /// </summary>
+        public static Vector2 PieceShape(int index, List<Vector2> edges, List<Vector2> writing)
+        {
+            index = Mathf.Clamp(index, 0, Seeds.Length - 1);
+            int nx = Mathf.RoundToInt(W / Grid) + 1, ny = Mathf.RoundToInt(H / Grid) + 1;
+            var cell = new int[nx, ny];
+            Vector2 sum = Vector2.zero; int cnt = 0;
+            for (int ix = 0; ix < nx; ix++)
+                for (int iy = 0; iy < ny; iy++)
+                {
+                    var p = new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid);
+                    cell[ix, iy] = PieceAt(new Vector2(Mathf.Clamp(p.x, -W * 0.5f, W * 0.5f), Mathf.Clamp(p.y, -H * 0.5f, H * 0.5f)));
+                    if (cell[ix, iy] == index) { sum += p; cnt++; }
+                }
+            var centroid = sum / Mathf.Max(1, cnt);
+            var raw = new List<Vector2>();
+            for (int ix = 0; ix < nx; ix++)
+                for (int iy = 0; iy < ny; iy++)
+                {
+                    if (cell[ix, iy] != index) continue;
+                    bool edge = ix == 0 || iy == 0 || ix == nx - 1 || iy == ny - 1
+                        || cell[ix - 1, iy] != index || cell[ix + 1, iy] != index || cell[ix, iy - 1] != index || cell[ix, iy + 1] != index;
+                    if (edge) raw.Add(new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid));
+                }
+            if (edges != null) foreach (var p in Thin(raw, 8f)) edges.Add(p - centroid);
+            if (writing != null) foreach (var p in WritingPoints()) if (PieceAt(p) == index && !NearTear(p, index)) writing.Add(p - centroid);
+            return centroid;
         }
 
         Vector2 GridPoint(int ix, int iy) { return new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid); }
@@ -199,9 +277,7 @@ namespace Dacapo
         void WritingDot(Vector2 p)
         {
             int c = PieceAt(p);
-            if (c < 0) return;
-            const float m = 11f;
-            if (PieceAt(p + new Vector2(m, 0f)) != c || PieceAt(p - new Vector2(m, 0f)) != c || PieceAt(p + new Vector2(0f, m)) != c || PieceAt(p - new Vector2(0f, m)) != c) return;
+            if (c < 0 || NearTear(p, c)) return;
             var pc = pieces[c];
             Dot(pc.writing.transform, p - pc.centroid, 2.7f, false, c + 100);
         }
@@ -295,7 +371,8 @@ namespace Dacapo
 #if UNITY_EDITOR
             PreviewKeys();
 #endif
-            if (!warping) UpdateHover();
+            if (returning >= 0) UpdateReturn(dt);
+            else if (!warping) UpdateHover();
             hint.text = allCleared && assembleK > 0.5f ? "모든 조각이 모였어요  ·  조각을 눌러 다시 들어가기" : "흩어진 조각을 눌러 들어가기";
             hint.color = WithAlpha(theme.textPrimary, (warping ? 0f : 0.35f) * Mathf.Clamp01((time - 1f) / 1.2f));
 

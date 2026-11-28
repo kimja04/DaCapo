@@ -20,6 +20,8 @@ namespace Dacapo
         public static bool Arriving;
         /// <summary>방금 깬 스테이지 번호 (선택 화면이 그 조각을 밝히는 연출을 한 번 하고 끈다). 없으면 -1</summary>
         public static int JustCleared = -1;
+        /// <summary>완료 화면에서 "목차로"로 돌아올 때 그 스테이지 번호 (선택 화면이 그 조각에서 빠져나오는 연출을 한 번 하고 끈다). 없으면 -1</summary>
+        public static int ReturningFrom = -1;
     }
 
     /// <summary>스테이지를 깼는지 기억한다 (이 컴퓨터에 저장)</summary>

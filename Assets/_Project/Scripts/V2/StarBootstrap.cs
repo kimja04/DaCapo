@@ -89,6 +89,14 @@ namespace Dacapo.V2
             board.PulseSource = pulse;
 
             var puzzle = new StarPuzzle(map);
+            // 모던 UI: 완료 화면을 게임 화면 위에서 이어지는 연출로 (내가 만든 곡 → 별점 → 편지 조각 → 버튼)
+            if (theme.modernUi)
+            {
+                var complete = StageCompleteView.Create(root, boardArea, board, puzzle, audioOut, theme);
+                complete.RetryClicked += result.RaiseRetry;
+                result.Modern = complete;
+            }
+
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
         }

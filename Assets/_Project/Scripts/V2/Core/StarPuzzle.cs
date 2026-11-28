@@ -179,6 +179,9 @@ namespace Dacapo.V2
             return TryAct(ActionKind.RepeatReturn, map.CellOf(state.ReturnPos));
         }
 
+        /// <summary>솔버가 낸 행동을 그대로 해 본다 (자동 시연·테스트용)</summary>
+        public bool TryAction(StarAction action) { return TryAct(action.Kind, map.CellOf(action.Target)); }
+
         bool TryAct(ActionKind kind, Vector2Int target)
         {
             var before = state;

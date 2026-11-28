@@ -57,8 +57,12 @@ namespace Dacapo.V2
         public StarPuzzle Puzzle { get { return puzzle; } }
         public AimState Aim { get { return aim; } }
 
+        /// <summary>지금 화면의 컨트롤러 (자동 시연·테스트용)</summary>
+        public static StarController Current { get; private set; }
+
         public void Init(StarPuzzle p, StarBoardView b, StarHud h, InventoryBar inv, StarResultPanel r, StarAudio a)
         {
+            Current = this;
             puzzle = p; board = b; hud = h; inventory = inv; result = r; audioOut = a;
             puzzle.Changed += Render;
             puzzle.Rejected += OnRejected;

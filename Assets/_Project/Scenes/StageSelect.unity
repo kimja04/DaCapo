@@ -245,8 +245,8 @@ MonoBehaviour:
   - title: "\uC2A4\uD14C\uC774\uC9C0 1"
     stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
     scene: ItemShowcase
-  - title: "\uC2A4\uD14C\uC774\uC9C0 2"
-    stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
+  - title: "\uC5F0\uC2B5 \uC2A4\uD14C\uC774\uC9C0"
+    stage: {fileID: 11400000, guid: 2bbdd1c1e4d7248d9a613d1b8c5daf7a, type: 2}
     scene: ItemShowcase
   - title: "\uC2A4\uD14C\uC774\uC9C0 3"
     stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}

@@ -24,13 +24,17 @@ namespace Dacapo
         RectTransform layer;
         Image veil;
         Color color, veilColor;
-        Vector2 center;                 // 가속 동안의 중심 (고른 조각 자리). 바뀐 뒤엔 화면 가운데로 옮겨 간다
+        Vector2 center;                 // 가속 동안의 중심 (고른 조각 자리). 바뀐 뒤엔 ArrivalCenter 로 옮겨 간다
+        /// <summary>바뀐 뒤 별줄이 향할 중심 (게임 화면이면 맵이 있는 가운데, 선택 화면으로 돌아가면 그 조각 자리)</summary>
+        public Vector2 ArrivalCenter;
+        bool inward;                    // true: 별줄이 가운데로 빨려 들어간다 (게임 → 선택 화면, 들어올 때의 거꾸로)
         AsyncOperation load;
         float t, switchedAt = -1f, peakSpeed;
         System.Random rnd = new System.Random(5);
 
         /// <summary>센터(1920x1080 캔버스 기준, 가운데가 0)에서 워프를 시작하고 sceneName 을 뒤에서 불러 둔다</summary>
-        public static WarpStreaks Begin(Vector2 centerCanvas, string sceneName, StageTheme theme)
+        /// <param name="inward">true면 별줄이 바깥에서 가운데로 빨려 든다 (선택 화면으로 돌아갈 때: 들어올 때의 거꾸로)</param>
+        public static WarpStreaks Begin(Vector2 centerCanvas, string sceneName, StageTheme theme, bool inward = false)
         {
             var go = new GameObject("WarpStreaks", typeof(Canvas), typeof(CanvasScaler));
             DontDestroyOnLoad(go);
@@ -44,6 +48,7 @@ namespace Dacapo
             var w = go.AddComponent<WarpStreaks>();
             w.layer = (RectTransform)go.transform;
             w.center = centerCanvas;
+            w.inward = inward;
             w.color = Color.Lerp(theme.dustColor, Color.white, 0.35f);
             w.veilColor = Color.Lerp(theme.dustColor, Color.white, 0.65f);   // 어둠이 아니라 따뜻한 빛으로 덮는다
             // 바꿔치기 순간: 별줄이 가장 빠를 때 화면이 빛으로 가득 차고, 그 사이 게임 화면을 만드는 짧은 멈춤이 빛에 묻힌다
@@ -69,7 +74,8 @@ namespace Dacapo
         void Respawn(Streak s, bool anywhere)
         {
             s.angle = (float)rnd.NextDouble() * Mathf.PI * 2f;
-            s.r = anywhere ? 10f + (float)rnd.NextDouble() * 520f : 10f + (float)rnd.NextDouble() * 120f;
+            if (inward) s.r = anywhere ? 120f + (float)rnd.NextDouble() * 1300f : 900f + (float)rnd.NextDouble() * 600f;
+            else s.r = anywhere ? 10f + (float)rnd.NextDouble() * 520f : 10f + (float)rnd.NextDouble() * 120f;
             s.speed = 0.6f + (float)rnd.NextDouble() * 0.8f;
             s.width = 3f + (float)rnd.NextDouble() * 5f;
         }
@@ -102,7 +108,7 @@ namespace Dacapo
                 float k = Mathf.Clamp01(s / Decel);
                 speed = Mathf.Lerp(peakSpeed, 40f, 1f - Mathf.Pow(1f - k, 3f));
                 alpha = 1f - Mathf.SmoothStep(0.35f, 1f, k);
-                center = Vector2.Lerp(center, Vector2.zero, 1f - Mathf.Exp(-dt * 6f));   // 맵이 있는 화면 가운데로
+                center = Vector2.Lerp(center, ArrivalCenter, 1f - Mathf.Exp(-dt * 6f));
                 float held = Time.realtimeSinceStartup - switchedReal;   // 실제 시간: 멈춘 프레임이 지나고 나서 걷힌다
                 veil.color = new Color(veilColor.r, veilColor.g, veilColor.b, VeilMax * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.8f, held))));
                 if (k >= 1f) { if (Active == this) Active = null; Destroy(gameObject); return; }
@@ -110,15 +116,24 @@ namespace Dacapo
 
             foreach (var st in streaks)
             {
-                st.r += speed * st.speed * dt * (0.35f + st.r / 700f);
-                if (st.r > 1500f && switchedAt < 0f) Respawn(st, false);   // 가속 중엔 화면 밖으로 나간 별줄을 가운데에서 다시
+                float step = speed * st.speed * dt * (0.35f + st.r / 700f);
+                if (inward)
+                {
+                    st.r = Mathf.Max(0f, st.r - step);
+                    if (st.r < 10f && switchedAt < 0f) Respawn(st, false);   // 가속 중엔 가운데에 닿은 별줄을 바깥에서 다시
+                }
+                else
+                {
+                    st.r += step;
+                    if (st.r > 1500f && switchedAt < 0f) Respawn(st, false);   // 가속 중엔 화면 밖으로 나간 별줄을 가운데에서 다시
+                }
                 float len = Mathf.Clamp(speed * st.speed * 0.05f * (0.4f + st.r / 900f), 3f, 520f);
                 var dir = new Vector2(Mathf.Cos(st.angle), Mathf.Sin(st.angle));
                 var rt = st.img.rectTransform;
                 rt.anchoredPosition = center + dir * st.r;
                 rt.sizeDelta = new Vector2(len, st.width);
                 rt.localRotation = Quaternion.Euler(0f, 0f, st.angle * Mathf.Rad2Deg);
-                float a = alpha * Mathf.Clamp01(1.4f - st.r / 1400f);
+                float a = alpha * Mathf.Clamp01(1.4f - st.r / 1400f) * (inward ? Mathf.Clamp01(st.r / 90f) : 1f);
                 st.img.color = new Color(color.r, color.g, color.b, a);
             }
         }
