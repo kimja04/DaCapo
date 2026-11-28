@@ -16,8 +16,14 @@ namespace Dacapo.V2
 
         [HideInInspector] public string hubScene;
         public Sprite background;
+        [Tooltip("칸·아이템 그림 묶음 (StarArt 파일). 비우면 코드로 그린 모양")]
+        public StarArt art;
+        [Tooltip("아이템 설명 묶음 (ItemGuide 파일). 넣으면 스테이지 안에서 아이템을 우클릭해 게임 상 기능을 다시 볼 수 있음")]
+        public ItemGuide itemGuide;
         [System.NonSerialized] public System.Action onLessonCompleted;
         [System.NonSerialized] public System.Action startAfterLesson;
+        /// <summary>본 스테이지를 완주할 때마다 얻은 별 수를 알린다 (허브가 최고 기록을 남김). 비어 있으면 아무 일도 없다</summary>
+        [System.NonSerialized] public System.Action<int> onStageFinished;
 
         internal static void EnsureEventSystem()
         {
@@ -54,7 +60,8 @@ namespace Dacapo.V2
             var root = (RectTransform)canvas.transform;
 
             // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
-            BackgroundView.StarsBehindMap = stage.squareGrid;
+            bool glassGrid = stage.squareGrid && art == null;
+            BackgroundView.StarsBehindMap = glassGrid;
             var backdrop = theme.modernUi ? BackgroundView.Build(root, theme) : null;
             if (background != null)
             {
@@ -81,27 +88,29 @@ namespace Dacapo.V2
             // 보드: 상단 HUD와 인벤토리 바 사이. 모던 UI는 위 바가 없어 맵을 살짝 위로 올려(위 190, 아래 190) 인벤토리 바와 여유를 둔다. 기존 테마는 위 230, 아래 150
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
-            boardArea.offsetMin = new Vector2(64f, theme.modernUi ? 190f : 150f);
-            boardArea.offsetMax = new Vector2(-64f, theme.modernUi ? -190f : -230f);
-            if (stage.squareGrid && theme.modernUi)
+            float side = art != null ? art.boardSideMargin : 64f;
+            boardArea.offsetMin = new Vector2(side, theme.modernUi ? 190f : 150f);
+            boardArea.offsetMax = new Vector2(-side, theme.modernUi ? -190f : -230f);
+            if (glassGrid && theme.modernUi)
             {
-                // 정방형 맵: 아래 아이템 바와 같은 가로 길이 안에서 맵을 그린다 (양옆 남은 자리는 Tab 글씨와 버튼 자리)
                 float half = InventoryBar.ModernTotalWidth * 0.5f;
-                boardArea.anchorMin = new Vector2(0.5f, 0f); boardArea.anchorMax = new Vector2(0.5f, 1f);
+                boardArea.anchorMin = new Vector2(0.5f, 0f);
+                boardArea.anchorMax = new Vector2(0.5f, 1f);
                 boardArea.offsetMin = new Vector2(-half, 190f);
                 boardArea.offsetMax = new Vector2(half, -190f);
             }
-            var board = StarBoardView.Create(boardArea, map, theme, stage.squareGrid);
+            var board = StarBoardView.Create(boardArea, map, theme, art, glassGrid);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
-            var inventory = InventoryBar.Build(root, theme, map);
+            var inventory = InventoryBar.Build(root, theme, map, art);
             System.Action returnToMap = null;
             if (!string.IsNullOrEmpty(hubScene))
             {
                 returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(hubScene);
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
-            var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson);
+            var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
+            var itemInfo = itemGuide != null ? ItemInfoPopup.Build(root, theme) : null;
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
@@ -121,8 +130,20 @@ namespace Dacapo.V2
                 }
                 puzzle.Changed += SaveWhenFinished;
             }
+            if (onStageFinished != null)
+            {
+                // 되돌리기로 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
+                bool wasFinished = false;
+                void ReportWhenFinished()
+                {
+                    if (puzzle.IsFinished && !wasFinished) onStageFinished(puzzle.Stars);
+                    wasFinished = puzzle.IsFinished;
+                }
+                puzzle.Changed += ReportWhenFinished;
+            }
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
+            controller.SetItemInfo(itemInfo, itemGuide);
         }
     }
 }

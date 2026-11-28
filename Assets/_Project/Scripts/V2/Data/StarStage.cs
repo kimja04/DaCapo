@@ -4,7 +4,7 @@ namespace Dacapo.V2
 {
     /// <summary>
     /// 프로토타입 v2 스테이지 (docs/prototype-v2.md). 기존 StageData와 별개의 에셋입니다.
-    /// 맵 기호: # 벽(허공 포함)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
+    /// 맵 기호: # 벽  _ 공백(벽처럼 막히고 그리지 않음)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
     /// 조정할 값은 모두 여기에 있습니다. 규칙 코드는 이 값을 StarMap으로 한 번 해석해 씁니다.
     /// </summary>
     [CreateAssetMenu(menuName = "Dacapo/V2/Star Stage", fileName = "StarStage")]
@@ -28,7 +28,7 @@ namespace Dacapo.V2
         [TextArea] public string heldHint;
         [TextArea] public string usedHint;
 
-        [Header("맵: # 벽  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
+        [Header("맵: # 벽  _ 공백  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
         [TextArea(7, 14)]
         public string layout =
             ".............\n" +

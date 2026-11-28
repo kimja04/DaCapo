@@ -22,18 +22,33 @@ namespace Dacapo.V2
         sealed class Slot
         {
             public Image bg, border, glow;
-            public Text key, icon, name, count;
+            public Text key, name, count;
+            public Graphic icon;   // 글자(Text) 또는 그림(Image). 색만 바꾸므로 둘 다 Graphic으로 다룬다
         }
 
         StageTheme theme;
+        StarArt art;   // 아이템 바 아이콘 그림 (없으면 글자)
         bool modern;
         readonly Slot[] slots = new Slot[StarMap.ItemTypes];
 
         public bool HasSlot(ItemKind item) => slots[(int)item] != null;
 
-        public static InventoryBar Build(RectTransform root, StageTheme theme, StarMap map = null)
+        /// <summary>화면 좌표가 어느 아이템 슬롯 위인지 (우클릭 설명용). 캔버스가 Overlay라 카메라는 null</summary>
+        public bool TryGetSlot(Vector2 screenPoint, out ItemKind item)
         {
-            var bar = new InventoryBar { theme = theme, modern = theme.modernUi };
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i] == null || !RectTransformUtility.RectangleContainsScreenPoint(slots[i].bg.rectTransform, screenPoint, null)) continue;
+                item = (ItemKind)i;
+                return true;
+            }
+            item = default;
+            return false;
+        }
+
+        public static InventoryBar Build(RectTransform root, StageTheme theme, StarMap map = null, StarArt art = null)
+        {
+            var bar = new InventoryBar { theme = theme, art = art, modern = theme.modernUi };
             bar.Create(root, map);
             return bar;
         }
@@ -47,11 +62,11 @@ namespace Dacapo.V2
             if (map == null) Array.Fill(available, true);
             else for (int cell = 0; cell < map.CellCount; cell++)
                 if (StarMap.TryItemOf(map.KindAt(cell), out var kind)) available[(int)kind] = true;
-            int count = Array.FindAll(available, present => present).Length;
-            if (count == 0) return;
-            if (modern) { CreateModern(panel, available, count); return; }
-            float width = count * SlotWidth + (count - 1) * Gap;
-            int column = 0;
+            if (!Array.Exists(available, present => present)) return;
+            // 슬롯 자리는 아이템 번호로 고정한다 (5칸 폭, 다카포 1번 … 도돌이표 5번). 맵에 없는 아이템 자리는 비워 둔다
+            const int columns = StarMap.ItemTypes;
+            if (modern) { CreateModern(panel, available, columns); return; }
+            float width = columns * SlotWidth + (columns - 1) * Gap;
             panel.sizeDelta = new Vector2(width, SlotHeight);
             panel.anchoredPosition = new Vector2(0f, Bottom);
             for (int i = 0; i < StarMap.ItemTypes; i++)
@@ -62,7 +77,7 @@ namespace Dacapo.V2
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
                 rt.pivot = new Vector2(0f, 0.5f);
                 rt.sizeDelta = new Vector2(SlotWidth, SlotHeight);
-                rt.anchoredPosition = new Vector2(column++ * (SlotWidth + Gap), 0f);
+                rt.anchoredPosition = new Vector2(i * (SlotWidth + Gap), 0f);
                 var s = new Slot();
                 s.bg = rt.gameObject.AddComponent<Image>();
                 s.bg.sprite = SpriteFactory.RoundedRect(22); s.bg.type = Image.Type.Sliced; s.bg.color = theme.buttonFill;
@@ -70,8 +85,7 @@ namespace Dacapo.V2
                 UiFactory.Stretch(s.border.rectTransform);
                 s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 22, theme.textMuted, TextAnchor.UpperLeft, FontStyle.Bold);
                 UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(12f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
-                s.icon = UiFactory.Label("Icon", rt, StarVisuals.ItemGlyph(item), 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
-                UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(40f, 0f);
+                s.icon = Icon(rt, item, 30, new Vector2(40f, 0f), new Vector2(40f, 12f), 50f);
                 s.name = UiFactory.Label("Name", rt, StarVisuals.ItemName(item), 22, theme.textPrimary, TextAnchor.LowerLeft);
                 UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(40f, 10f);
                 s.count = UiFactory.Label("Count", rt, "", 34, theme.textPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -84,10 +98,9 @@ namespace Dacapo.V2
             }
         }
 
-        void CreateModern(RectTransform panel, bool[] available, int count)
+        void CreateModern(RectTransform panel, bool[] available, int columns)
         {
-            float width = count * ModernWidth + (count - 1) * ModernGap;
-            int column = 0;
+            float width = columns * ModernWidth + (columns - 1) * ModernGap;
             panel.sizeDelta = new Vector2(width, ModernHeight);
             panel.anchoredPosition = new Vector2(0f, ModernBottom);
             for (int i = 0; i < StarMap.ItemTypes; i++)
@@ -95,7 +108,7 @@ namespace Dacapo.V2
                 if (!available[i]) continue;
                 var item = (ItemKind)i;
                 var s = new Slot();
-                float x = column++ * (ModernWidth + ModernGap);
+                float x = i * (ModernWidth + ModernGap);
                 // 고른 슬롯 둘레로 번지는 빛 (평소엔 투명). 슬롯 뒤에 그려야 안쪽 글자가 가려지지 않으므로 슬롯과 형제로 먼저 만든다.
                 s.glow = UiFactory.Img("Glow" + (i + 1), panel, ModernGlow.SoftRect(), Color.clear, Image.Type.Sliced);
                 var g = s.glow.rectTransform;
@@ -115,8 +128,7 @@ namespace Dacapo.V2
                 s.border.raycastTarget = false;
                 s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 18, theme.textMuted, TextAnchor.UpperLeft);
                 UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(14f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
-                s.icon = UiFactory.Label("Icon", rt, StarVisuals.ItemGlyph(item), 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
-                UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(38f, 0f);
+                s.icon = Icon(rt, item, 30, new Vector2(38f, 0f), new Vector2(38f, 0f), 44f);
                 s.name = UiFactory.Label("Name", rt, StarVisuals.ItemName(item), 18, theme.textMuted, TextAnchor.LowerLeft);
                 UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(38f, 9f);
                 s.count = UiFactory.Label("Count", rt, "", 32, theme.textPrimary, TextAnchor.MiddleRight);
@@ -128,6 +140,30 @@ namespace Dacapo.V2
                 button.onClick.AddListener(() => SlotClicked?.Invoke(item));
                 slots[i] = s;
             }
+        }
+
+        /// <summary>
+        /// 슬롯의 아이템 아이콘. 그림이 있으면 왼쪽 정렬 정사각 그림(크기 picSize, 왼쪽 아래 기준 위치 picAt),
+        /// 없으면 지금처럼 글자(textOffset = 글자 영역의 왼쪽·아래 여백).
+        /// </summary>
+        Graphic Icon(RectTransform slot, ItemKind item, int fontSize, Vector2 textOffset, Vector2 picAt, float picSize)
+        {
+            var picture = art != null ? art.ItemIcon(item) : null;
+            if (picture == null)
+            {
+                var text = UiFactory.Label("Icon", slot, StarVisuals.ItemGlyph(item), fontSize, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
+                UiFactory.Stretch(text.rectTransform); text.rectTransform.offsetMin = textOffset;
+                return text;
+            }
+            var image = UiFactory.Img("Icon", slot, picture, StarVisuals.ItemColor(item));
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            var r = image.rectTransform;
+            r.anchorMin = r.anchorMax = new Vector2(0f, 0.5f);
+            r.pivot = new Vector2(0f, 0.5f);
+            r.sizeDelta = new Vector2(picSize, picSize);
+            r.anchoredPosition = new Vector2(picAt.x, picAt.y);
+            return image;
         }
 
         void RenderModern(StarPuzzle p, ItemKind? selected)
@@ -143,7 +179,8 @@ namespace Dacapo.V2
                 bool isSelected = selected.HasValue && selected.Value == item;
                 s.count.text = returnSlot ? "" : "×" + count;
                 s.name.text = returnSlot ? (p.CanCancelRepeat ? "취소" : "복귀 (" + p.ExcursionLeft + ")") : "";
-                s.icon.rectTransform.offsetMin = new Vector2(38f, returnSlot ? 10f : 0f);
+                if (s.icon is Text) s.icon.rectTransform.offsetMin = new Vector2(38f, returnSlot ? 10f : 0f);
+                else s.icon.rectTransform.anchoredPosition = new Vector2(38f, returnSlot ? 10f : 0f);
                 float alpha = available ? 1f : 0.3f;
                 var c = StarVisuals.ItemColor(item);
                 s.icon.color = new Color(c.r, c.g, c.b, alpha);

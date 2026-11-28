@@ -28,8 +28,11 @@ namespace Dacapo.V2
         [Tooltip("표에 없는 쌍 (도수가 7개 이상인 팩 등)")]
         [Min(0f)] public float unlisted = 1f;
 
+        [Tooltip("이 표가 가정하는 도수 순서 (첫 줄이 1도). 적어 두면 팩의 degreeChords와 다를 때 Rebuild Sound Packs가 알려 줍니다. 비우면 검사하지 않습니다.")]
+        public List<string> chords = new List<string>();
+
         [Header("고정과 검사")]
-        [Tooltip("별 칸도 1도로 고정 (출발 칸은 항상 1도)")]
+        [Tooltip("별 칸도 집 코드로 고정 (출발 칸은 항상 집 코드. 집 코드는 팩의 homeChord, 없으면 1도)")]
         public bool starCellsTonic = true;
         [Tooltip("한 코드가 벽이 아닌 칸 전체에서 차지할 수 있는 최대 비율")]
         [Range(0.1f, 1f)] public float maxShare = 0.35f;
@@ -49,16 +52,36 @@ namespace Dacapo.V2
             return list;
         }
 
-        /// <summary>도수 degreeCount개에 대한 계산용 값</summary>
-        public PlacementSettings BuildSettings(int degreeCount)
+        /// <summary>도수 degreeCount개에 대한 계산용 값 (집 코드 = 1도)</summary>
+        public PlacementSettings BuildSettings(int degreeCount) { return BuildSettings(degreeCount, 1); }
+
+        /// <summary>도수 degreeCount개, 집 코드 tonic도에 대한 계산용 값</summary>
+        public PlacementSettings BuildSettings(int degreeCount, int tonic)
         {
-            return Build(degreeCount, pairs, sameChord, unlisted, starCellsTonic, maxShare, maxAttempts);
+            var s = Build(degreeCount, pairs, sameChord, unlisted, starCellsTonic, maxShare, maxAttempts);
+            s.Tonic = tonic;
+            return s;
         }
 
-        /// <summary>에셋이 없을 때 쓰는 기본값 (문서 5장의 표)</summary>
-        public static PlacementSettings DefaultSettings(int degreeCount)
+        /// <summary>에셋이 없을 때 쓰는 기본값 (문서 5장의 표, 집 코드 = 1도)</summary>
+        public static PlacementSettings DefaultSettings(int degreeCount) { return DefaultSettings(degreeCount, 1); }
+
+        public static PlacementSettings DefaultSettings(int degreeCount, int tonic)
         {
-            return Build(degreeCount, DefaultPairs(), 0.1f, 1f, true, 0.35f, 200);
+            var s = Build(degreeCount, DefaultPairs(), 0.1f, 1f, true, 0.35f, 200);
+            s.Tonic = tonic;
+            return s;
+        }
+
+        /// <summary>chords를 적어 둔 표인데 팩의 도수 순서와 다르면 그 문제, 아니면 null</summary>
+        public string CheckChords(IList<string> degreeChords)
+        {
+            if (chords == null || chords.Count == 0) return null;
+            bool same = degreeChords != null && degreeChords.Count == chords.Count;
+            for (int i = 0; same && i < chords.Count; i++) same = chords[i] == degreeChords[i];
+            if (same) return null;
+            return "친화도 표 '" + name + "'의 도수 순서(" + string.Join(", ", chords) + ")가 팩의 degreeChords(" +
+                (degreeChords != null ? string.Join(", ", degreeChords) : "") + ")와 다릅니다.";
         }
 
         static PlacementSettings Build(int n, List<Pair> list, float same, float other, bool starTonic, float share, int attempts)

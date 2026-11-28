@@ -13,14 +13,18 @@ namespace Dacapo.V2
         public event Action RetryClicked;
 
         StageTheme theme;
+        StarArt art;            // 그림 묶음이 있으면(Brain 스테이지) 별점 대신 편지 그림으로 보여 준다
         GameObject root;
         Text title, starsText, rating, progress;
+        RectTransform letterRow;
+        Action startStage;      // 연습 뒤 "본 스테이지 시작" (없으면 null)
+        bool startRequested;    // 버튼·Enter가 여러 번 눌려도 한 번만 시작한다
 
         public bool IsVisible { get { return root != null && root.activeSelf; } }
 
-        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null)
+        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null, StarArt art = null)
         {
-            var panel = new StarResultPanel { theme = theme };
+            var panel = new StarResultPanel { theme = theme, art = art };
             panel.Create(canvasRoot, returnToMap, startStage);
             return panel;
         }
@@ -40,6 +44,8 @@ namespace Dacapo.V2
             title = Line(card.rectTransform, "Title", "완주!", 64, theme.textPrimary, 170f, FontStyle.Bold);
             starsText = Line(card.rectTransform, "Stars", "", 36, theme.textMuted, 90f, FontStyle.Normal);
             rating = Line(card.rectTransform, "Rating", "", 84, theme.starOn, 0f, FontStyle.Bold);
+            letterRow = UiFactory.Rect("Letters", card.rectTransform);   // 편지 그림 줄 (별점 자리)
+            letterRow.anchoredPosition = new Vector2(0f, 0f);
             progress = Line(card.rectTransform, "Progress", "", 24, theme.textMuted, -80f, FontStyle.Normal);
 
             float width = returnToMap == null ? 300f : 220f;
@@ -49,9 +55,19 @@ namespace Dacapo.V2
             Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(retryX, -180f), width, theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
             if (returnToMap != null)
                 Button(card.rectTransform, "MapSelectButton", "맵 선택", new Vector2(236f, -180f), width, theme.buttonFill, theme.textPrimary, returnToMap);
+            this.startStage = startStage;
             if (startStage != null)
-                Button(card.rectTransform, "StartStage", "본 스테이지 시작", new Vector2(0f, -280f), 380f, theme.playFill, theme.playIcon, startStage);
+                Button(card.rectTransform, "StartStage", "본 스테이지 시작 (Enter)", new Vector2(0f, -280f), 380f, theme.playFill, theme.playIcon, () => TryStartStage());
             root.SetActive(false);
+        }
+
+        /// <summary>결과 화면이 보이고 "본 스테이지 시작" 버튼이 있으면 본 스테이지로 넘어간다 (한 번만). Enter와 버튼이 함께 쓴다.</summary>
+        public bool TryStartStage()
+        {
+            if (startStage == null || !IsVisible || startRequested) return false;
+            startRequested = true;
+            startStage();
+            return true;
         }
 
         static Text Line(RectTransform parent, string name, string text, int size, Color color, float y, FontStyle style)
@@ -79,11 +95,34 @@ namespace Dacapo.V2
         public void Show(int stars, int total, int ratingStars, int maxRating)
         {
             title.text = "완주!";
-            starsText.text = "별 " + stars + " / " + total;
-            string on = ColorUtility.ToHtmlStringRGB(theme.starOn), off = ColorUtility.ToHtmlStringRGB(theme.starOff);
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < maxRating; i++) sb.Append("<color=#").Append(i < ratingStars ? on : off).Append(">★</color>");
-            rating.text = sb.ToString();
+            for (int i = letterRow.childCount - 1; i >= 0; i--)
+            {
+                var old = letterRow.GetChild(i).gameObject;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(old); else UnityEngine.Object.DestroyImmediate(old);
+            }
+            if (art != null && art.star != null)
+            {
+                // Brain 스테이지: 편지(별) 수로 통일. 허브 선택 창의 편지 칸과 같은 값(얻은 편지 수)이다
+                starsText.text = "편지 " + stars + " / " + total;
+                rating.text = "";
+                const float size = 84f, gap = 16f;
+                float left = -(total - 1) * (size + gap) * 0.5f;
+                for (int i = 0; i < total; i++)
+                {
+                    var img = UiFactory.Img("Letter" + (i + 1), letterRow, art.star, i < stars ? Color.white : new Color(0.22f, 0.22f, 0.22f, 0.95f));
+                    img.preserveAspect = true;
+                    img.rectTransform.sizeDelta = new Vector2(size, size);
+                    img.rectTransform.anchoredPosition = new Vector2(left + i * (size + gap), 0f);
+                }
+            }
+            else
+            {
+                starsText.text = "별 " + stars + " / " + total;
+                string on = ColorUtility.ToHtmlStringRGB(theme.starOn), off = ColorUtility.ToHtmlStringRGB(theme.starOff);
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < maxRating; i++) sb.Append("<color=#").Append(i < ratingStars ? on : off).Append(">★</color>");
+                rating.text = sb.ToString();
+            }
             progress.text = "";
             root.SetActive(true);
         }

@@ -21,6 +21,7 @@ namespace Dacapo.V2
         public int[] Cells;       // 들어간 칸 순서 (글리산도는 지나간 칸 전부, 마지막이 멈춘 칸)
         public int[] Degrees;
         public int LandingPattern;
+        public int LandingFill = -1;  // 착지 코드에 고른 fill 번호 (넣지 않았거나 fill 없는 팩이면 -1)
         public int HighFrom;      // Cells 중 이 위치부터 높은 버전으로 울림 (Cells.Length면 전부 낮음)
         public bool Auto;         // 자동 복귀
         public int Cell { get { return Cells[Cells.Length - 1]; } }

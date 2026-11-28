@@ -27,6 +27,7 @@ namespace Dacapo.V2.EditorTools
             Check("아이템 획득과 되돌리기", ItemPickup);
             Check("다카포: 출발 복귀, 길 해제, 별·아이템 유지, 다시 생기지 않음, 쓸모없을 때·예산 0 금지(R3)", DaCapo);
             Check("붙임줄: 벽·지나온 칸만 건너뜀, 맵 밖 금지(R5)", Tie);
+            Check("공백(_): 벽처럼 막힘, 붙임줄로 건너뜀", VoidCells);
             Check("당김음: 나이트 8곳, 사이 칸 무시", Syncopation);
             Check("글리산도: 막힐 때까지, 지나간 칸 획득, 출발 칸 앞 정지(R6), ^ 통과 발동", Glissando);
             Check("도돌이표: 8번 뒤 자동 복귀, 자동 복귀는 묶어서 되돌림(R1), 조기 복귀는 따로(R4)", RepeatBasics);
@@ -237,6 +238,22 @@ namespace Dacapo.V2.EditorTools
             r2.Go(L);
             r2.P.GetTargets(ItemKind.Tie, t);
             Require(SameCells(t, V(2, 0)), "지나온 칸(출발) 건너뛰기: " + Show(t));
+        }
+
+        static void VoidCells()
+        {
+            var m = Map("S~_..|.....", budget: 10);
+            Require(m.Problems.Count == 0, "문제 없어야 함: " + string.Join(", ", m.Problems));
+            Require(m.KindAt(2, 0) == CellKind.Void && !m.IsWalkable(m.Index(2, 0)), "_ = 걸을 수 없는 공백");
+            var r = new Run1(m);
+            r.Go(R);
+            r.Refuse(R, RejectReason.Blocked);           // 공백으로 이동 불가
+            var t = new List<Vector2Int>();
+            r.P.GetTargets(ItemKind.Tie, t);
+            Require(SameCells(t, V(3, 0)), "붙임줄로 공백 건너뛰기: " + Show(t));
+            var g = new Run1(Map("S>.._.", budget: 10));
+            g.Go(R);
+            Require(g.P.TryUse(ItemKind.Glissando, V(3, 0)) && g.P.Current == V(3, 0), "글리산도는 공백 앞에서 멈춤");
         }
 
         static void Syncopation()

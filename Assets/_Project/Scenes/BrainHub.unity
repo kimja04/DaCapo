@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 2023615876}
   - component: {fileID: 2023615875}
   - component: {fileID: 2023615874}
+  - component: {fileID: 2023615877}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -211,6 +212,50 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2023615877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2023615873}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &2103352344
 GameObject:
   m_ObjectHideFlags: 0
@@ -241,42 +286,49 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.BrainHub
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
-  brainImage: {fileID: 0}
+  brainImage: {fileID: 21300000, guid: 8b5d082eecec6c64b88a3522fdfb380b, type: 3}
+  art: {fileID: 11400000, guid: 5f15646eb9c6cf343a65f2f1875f93df, type: 2}
   tutorial:
     stage: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
     sceneName: BrainTutorial
+    itemLesson: {fileID: 0}
     nodeImage: {fileID: 0}
-    stageBackground: {fileID: 0}
+    stageBackground: {fileID: 21300000, guid: bc0968f45cabd6b4289e45b741fe9226, type: 3}
     anchor: {x: 0.5, y: 0.09}
   nodes:
   - stage: {fileID: 11400000, guid: 6911803b7bcf47a3a207044a5443f176, type: 2}
     sceneName: BrainStage01
     itemLesson: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
-    nodeImage: {fileID: 0}
+    nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
+    letterImage: {fileID: 21300000, guid: 04a3b0ce160fff54faf16004deef59ec, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.17, y: 0.48}
   - stage: {fileID: 11400000, guid: f80294bb5093415fb5ca07deb88ca427, type: 2}
     sceneName: BrainStage02
     itemLesson: {fileID: 11400000, guid: b28477de086545f8af61a5be35b59f90, type: 2}
-    nodeImage: {fileID: 0}
+    nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
+    letterImage: {fileID: 21300000, guid: 60e098e99a031164c9dbde804b5d733a, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.32, y: 0.7}
   - stage: {fileID: 11400000, guid: 3c33d2aee5fe4e7a80011776b59b7808, type: 2}
     sceneName: BrainStage03
     itemLesson: {fileID: 11400000, guid: ab3e5dfa09ba4c08bd6c21143dc2a143, type: 2}
-    nodeImage: {fileID: 0}
+    nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
+    letterImage: {fileID: 21300000, guid: 0471e5d44c5501444b794cbe572b2d2b, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.5, y: 0.42}
   - stage: {fileID: 11400000, guid: 68c395e3e7854b8e96095a4dd895acc5, type: 2}
     sceneName: BrainStage04
     itemLesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
-    nodeImage: {fileID: 0}
+    nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
+    letterImage: {fileID: 21300000, guid: 9b8bdb6de75751b42ac2eec80409571c, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.68, y: 0.66}
   - stage: {fileID: 11400000, guid: 50db3436b4244f97b7968d02d679714d, type: 2}
     sceneName: BrainStage05
     itemLesson: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
-    nodeImage: {fileID: 0}
+    nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
+    letterImage: {fileID: 21300000, guid: b3c7f8604e2f1ac4180ae2fb5477319d, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.83, y: 0.4}
 --- !u!4 &2103352346
