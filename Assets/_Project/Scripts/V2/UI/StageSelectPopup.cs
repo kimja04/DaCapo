@@ -29,11 +29,11 @@ namespace Dacapo.V2
             public float boxGap = 72f;
             [Tooltip("튜토리얼 클리어 다이아몬드의 켜진 색")]
             public Color lessonLitColor = new Color(0.61f, 0.88f, 0.36f);
-            [Tooltip("편지지 높이(px, 1920×1080 기준). 다섯 장 모두 같은 높이로 그린다. 960 = 01 클립이 위쪽 '뇌 스테이지' 제목을 가리지 않는 최대")]
+            [Tooltip("편지지 높이(px, 1920×1080 기준). 다섯 장 모두 같은 높이로 그린다.")]
             public float letterHeight = 960f;
-            [Tooltip("편지지·박스 가운데의 세로 위치(화면 가운데 기준). 위쪽 제목을 피하려고 조금 아래로")]
+            [Tooltip("편지지·박스 가운데의 세로 위치(화면 가운데 기준)")]
             public float letterCenterY = -62f;
-            [Tooltip("X 버튼 위치(화면 가운데 기준, 고정). y = 제목 높이, x = 법률노트 오른쪽 위 꼭짓점 + 60px")]
+            [Tooltip("X 버튼 위치(화면 가운데 기준, 고정). 가로·세로 위치를 설정한다")]
             public Vector2 closeButtonPos = new Vector2(366f, 464f);
             [Tooltip("X 버튼 지름(px)")]
             public float closeButtonSize = 96f;

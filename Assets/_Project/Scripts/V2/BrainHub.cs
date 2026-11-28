@@ -43,9 +43,6 @@ namespace Dacapo.V2
             selection = UiFactory.CreateCanvas();
             selection.transform.SetParent(transform, false);
             var root = (RectTransform)selection.transform;
-            var title = UiFactory.Label("Title", root, "뇌 스테이지", 54, theme.textPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
-            title.rectTransform.anchorMin = title.rectTransform.anchorMax = new Vector2(0.5f, 0.93f);
-            title.rectTransform.sizeDelta = new Vector2(620f, 80f);
 
             // 이미지와 버튼을 같은 비율의 영역에 놓아 화면 크기가 달라져도 위치가 일치한다.
             var area = UiFactory.Rect("BrainMapArea", root);

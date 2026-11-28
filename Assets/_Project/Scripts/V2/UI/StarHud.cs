@@ -253,9 +253,10 @@ namespace Dacapo.V2
 
         static string RepeatHint(StarPuzzle puzzle)
         {
+            int key = InventoryBar.KeyFor(ItemKind.Repeat);
             return puzzle.CanCancelRepeat
-                ? "도돌이표 복귀점을 정했어요. 이동 전에는 5 또는 슬롯 클릭으로 취소할 수 있어요."
-                : "도돌이표 나들이: 남은 행동 " + puzzle.ExcursionLeft + "  ·  5 또는 슬롯 클릭으로 복귀";
+                ? $"도돌이표 복귀점을 정했어요. 이동 전에는 {key} 또는 슬롯 클릭으로 취소할 수 있어요."
+                : $"도돌이표 나들이: 남은 행동 {puzzle.ExcursionLeft}  ·  {key} 또는 슬롯 클릭으로 복귀";
         }
 
         string Guidance(StarPuzzle puzzle)

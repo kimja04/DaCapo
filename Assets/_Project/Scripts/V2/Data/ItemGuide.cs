@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Dacapo.V2
 {
     /// <summary>
-    /// 아이템 설명 묶음. 아이템 연습 스테이지들을 연결해 두면, 스테이지 안에서 아이템을 우클릭했을 때
+    /// 아이템 설명 묶음. 인벤토리의 ? 또는 아이템 우클릭으로 예시를 열면,
     /// 그 연습 스테이지의 "게임 상 기능" 글(lessonEffect)을 다시 보여 줍니다. 글은 복사하지 않고 연습 스테이지에서 읽습니다.
     /// </summary>
     [CreateAssetMenu(menuName = "Dacapo/V2/Item Guide", fileName = "ItemGuide")]

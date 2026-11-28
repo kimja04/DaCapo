@@ -102,7 +102,7 @@ namespace Dacapo.V2
             var board = StarBoardView.Create(boardArea, map, theme, art, glassGrid);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
-            var inventory = InventoryBar.Build(root, theme, map, art);
+            var inventory = InventoryBar.Build(root, theme, art);
             System.Action returnToMap = null;
             if (!string.IsNullOrEmpty(hubScene))
             {
@@ -110,7 +110,7 @@ namespace Dacapo.V2
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
-            var itemInfo = itemGuide != null ? ItemInfoPopup.Build(root, theme) : null;
+            var itemInfo = ItemInfoPopup.Build(root, theme, art);
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");

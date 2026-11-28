@@ -43,7 +43,8 @@ namespace Dacapo.V2
         InventoryBar inventory;
         StarResultPanel result;
         StarAudio audioOut;
-        ItemInfoPopup itemInfo;     // 아이템 우클릭 설명 (없으면 꺼짐)
+        ItemInfoPopup itemInfo;
+        int itemInfoClosedFrame = -1;
         ItemGuide itemGuide;
         readonly AimState aim = new AimState();
         TravelPlan travel;          // 아이템 이동 연출 중이면 그 계획 (끝나면 퍼즐 행동을 실제로 적용)
@@ -68,13 +69,14 @@ namespace Dacapo.V2
             hud.ResetClicked += ResetPuzzle;
             hud.FinishClicked += Finish;
             inventory.SlotClicked += SelectItem;
+            inventory.InfoClicked += ShowItemInfo;
             result.UndoClicked += Undo;
             result.RetryClicked += ResetPuzzle;
             if (audioOut != null) audioOut.Changed += Render;
             Render();
         }
 
-        /// <summary>아이템 우클릭 설명 팝업을 켠다. popup이나 guide가 없으면 우클릭은 아무 일도 하지 않는다.</summary>
+        /// <summary>아이템 시연 팝업과 선택적인 설명 에셋을 연결한다.</summary>
         public void SetItemInfo(ItemInfoPopup popup, ItemGuide guide)
         {
             itemInfo = popup; itemGuide = guide;
@@ -97,18 +99,22 @@ namespace Dacapo.V2
         // 우클릭한 곳이 아이템 바 슬롯이나 맵의 아이템 칸이면 그 아이템의 게임 상 기능 설명을 띄운다
         void TryShowItemInfo(Vector2 screenPoint)
         {
-            if (itemInfo == null || itemGuide == null) return;
             ItemKind item;
             bool found = inventory.TryGetSlot(screenPoint, out item);
             Vector2Int cell;
             if (!found && board.TryGetCell(screenPoint, out cell))
                 found = ItemAtCell(cell, out item);
-            string title, effect;
-            if (found && itemGuide.TryGet(item, out title, out effect))
-            {
-                heldDir = null;
-                itemInfo.Show(title, effect);
-            }
+            if (found) ShowItemInfo(item);
+        }
+
+        void ShowItemInfo(ItemKind item)
+        {
+            if (itemInfo == null || travel != null || result.IsVisible) return;
+            heldDir = null;
+            string title = StarVisuals.ItemName(item);
+            string effect = null;
+            if (itemGuide != null) itemGuide.TryGet(item, out title, out effect);
+            itemInfo.Show(item, title, effect);
         }
 
         // ---------------- 화면 ----------------
@@ -181,7 +187,8 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (!inventory.HasSlot(item) || travel != null || result.IsVisible || puzzle.IsFinished) return;
+            if (travel != null || result.IsVisible || puzzle.IsFinished) return;
+            if (puzzle.Count(item) == 0 && !(item == ItemKind.Repeat && puzzle.InExcursion)) return;
             heldDir = null;
             if (aim.Active && aim.Item == item)
             {
@@ -312,7 +319,7 @@ namespace Dacapo.V2
         void Finish()
         {
             if (travel != null || result.IsVisible) return;
-            if (ItemInfoOpen) return;   // 모던 HUD는 Space를 완주로 쓴다. 팝업을 닫는 Space가 완주가 되지 않게 막는다
+            if (ItemInfoOpen || itemInfoClosedFrame == Time.frameCount) return;
             aim.Cancel();
             puzzle.Finish();
         }
@@ -356,9 +363,13 @@ namespace Dacapo.V2
             }
             if (ItemInfoOpen)
             {
-                // 설명 팝업이 열려 있으면 Space(또는 X·닫기 버튼)로 닫는 것 말고는 입력을 받지 않는다
                 heldDir = null;
-                if (kb != null && kb.spaceKey.wasPressedThisFrame) itemInfo.Hide();
+                if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                {
+                    itemInfoClosedFrame = Time.frameCount;
+                    itemInfo.Hide();
+                }
+                else itemInfo.Tick(Time.unscaledDeltaTime);
                 return;
             }
             if (kb != null) UpdateKeyboard(kb);
@@ -389,7 +400,7 @@ namespace Dacapo.V2
                 return;
             }
             for (int i = 0; i < StarMap.ItemTypes; i++)
-                if (NumberPressed(kb, i + 1)) { SelectItem((ItemKind)i); return; }
+                if (NumberPressed(kb, i + 1)) { SelectItem(InventoryBar.ItemAtSlot(i)); return; }
 
             Direction? pressed = PressedThisFrame(kb);
             if (aim.Active)
@@ -438,8 +449,8 @@ namespace Dacapo.V2
             if (mouse == null || result.IsVisible) return;
             if (mouse.rightButton.wasPressedThisFrame) { TryShowItemInfo(mouse.position.ReadValue()); return; }
             if (!mouse.leftButton.wasPressedThisFrame) return;
-            Vector2Int cell;
-            if (!board.TryGetCell(mouse.position.ReadValue(), out cell)) return;
+            var screenPoint = mouse.position.ReadValue();
+            if (inventory.TryGetSlot(screenPoint, out _) || !board.TryGetCell(screenPoint, out var cell)) return;
             if (aim.Active)
             {
                 var target = aim.OnClick(cell);
