@@ -67,7 +67,7 @@ namespace Dacapo.V2
             if (!Item.HasValue || !chosen.HasValue) return false;
             var item = Item.Value;
             Vector2Int? next = item == ItemKind.Syncopation
-                ? NearestInDirection(chosen.Value, PuzzleState.ToVector(d))
+                ? NearestInDirection(chosen.Value, d.ToVector())
                 : puzzle.TargetInDirection(item, d);
             if (!next.HasValue) return false;
             chosen = next;

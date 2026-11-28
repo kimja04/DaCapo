@@ -19,11 +19,7 @@ namespace Dacapo
     /// </summary>
     public sealed class ModernHud : MonoBehaviour
     {
-        /// <summary>검사/캡처 도구가 접근하는 현재 HUD</summary>
-        public static ModernHud Current;
-        /// <summary>"7 / 12" 같은 별 개수 문구 (결과 카드가 가져다 씀)</summary>
-        public static string StarSummary = "";
-        /// <summary>v2 화면처럼 AudioConductor가 없을 때 박동 값을 주는 곳 (StarBootstrap이 연결)</summary>
+        /// <summary>StarBootstrap이 연결하는 박동 신호</summary>
         public static Func<float> ExternalPulse;
 
         static bool introShown;
@@ -45,13 +41,12 @@ namespace Dacapo
         static readonly IconKind[] IconKinds = { IconKind.Undo, IconKind.Restart, IconKind.Play };
         static readonly string[] KeyNames = { "Z", "R", "Space" };
 
-        System.Action onUndo, onReset, onPlay;   // 아이콘 클릭 / Space 키가 부르는 동작 (HudView 또는 v2 StarHud가 연결)
+        System.Action onUndo, onReset, onPlay;   // 아이콘 클릭 / Space 키가 부르는 동작 (StarHud가 연결)
         RectTransform holderRect;
         RectTransform frame;        // v2: 맵(직사각형)을 따라가는 박 테두리와 좌우 자리. 비우면 기존 정방형 배치
         Image ringTrack;
         StageTheme theme;
         BackgroundView stars;       // 글씨와 아이콘은 배경에 떠 있는 별을 끌어와서 만든다
-        AudioConductor conductor;
 
         readonly Image[] bars = new Image[4];
         readonly Image[] barGlows = new Image[4];
@@ -61,7 +56,7 @@ namespace Dacapo
         readonly Image[] embers = new Image[EmberCount];
         float ringTarget = 1f, ringShown = 1f;
 
-        bool revealed, overrideReveal;
+        bool revealed;
         bool tabToggled;   // Tab을 한 번 누르면 켜지고 다시 누르면 꺼진다 (누르고 있을 필요 없음)
         BackgroundView.StarGroup countGroup, movesGroup, introGroup;
         readonly BackgroundView.StarGroup[] iconGroups = new BackgroundView.StarGroup[3];
@@ -77,11 +72,6 @@ namespace Dacapo
         bool beatsReady;
         const int LowBeats = 5;   // 남은 이동이 이만큼 이하가 되면 Tab 없이도 숫자가 나타난다
 
-        public static ModernHud Create(RectTransform canvasRoot, HudView owner, StageData stage)
-        {
-            return Create(canvasRoot, stage.theme, owner.RaiseUndo, owner.RaiseReset, owner.RaisePlay, null);
-        }
-
         /// <summary>
         /// 어느 화면에서나 쓰는 생성. frame을 주면 테두리와 좌우 글씨·아이콘 자리가 그 사각형(맵)을 따라간다.
         /// </summary>
@@ -91,7 +81,6 @@ namespace Dacapo
             UiFactory.Stretch(holder);
             var view = holder.gameObject.AddComponent<ModernHud>();
             view.Build(holder, theme, undo, reset, play, frame);
-            Current = view;
             return view;
         }
 
@@ -317,13 +306,11 @@ namespace Dacapo
             bool changed = itemsReady && used != itemsUsed;
             itemsUsed = used;
             itemsTotal = total;
-            StarSummary = used + " / " + total;
             if (!itemsReady) { itemsReady = true; return; }
             if (changed) ShowCount(revealed);
         }
 
         /// <summary>Tab을 누른 것과 같은 상태로 만든다 (캡처/검사용)</summary>
-        public void SetRevealOverride(bool on) { overrideReveal = on; }
 
         // ---------------- 별 파티클 ----------------
 
@@ -405,8 +392,7 @@ namespace Dacapo
         void Update()
         {
             float dt = Time.deltaTime;
-            if (conductor == null) conductor = FindAnyObjectByType<AudioConductor>();
-            float pulse = conductor != null ? conductor.Pulse : ExternalPulse != null ? ExternalPulse() : 0f;
+            float pulse = ExternalPulse?.Invoke() ?? 0f;
             UpdateRing(dt, pulse);
             if (grain != null && Time.time >= grainNext)
             {
@@ -416,7 +402,7 @@ namespace Dacapo
 
             var kb = Keyboard.current;
             if (kb != null && kb.tabKey.wasPressedThisFrame) tabToggled = !tabToggled;
-            bool want = overrideReveal || tabToggled;
+            bool want = tabToggled;
             if (kb != null && kb.spaceKey.wasPressedThisFrame && onPlay != null) onPlay();
             if (want && !revealed) Reveal();
             else if (!want && revealed) Conceal();

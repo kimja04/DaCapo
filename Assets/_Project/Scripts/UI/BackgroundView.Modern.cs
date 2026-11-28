@@ -44,7 +44,6 @@ namespace Dacapo
             public Image img;
             public Vector2 anchor;
             public float baseAlpha, phase, speed;
-            public bool aura;
         }
 
         readonly List<Dust> dust = new List<Dust>();
@@ -70,11 +69,11 @@ namespace Dacapo
             layerRt = layer;
 
             // 1) 안개빛: 갈색(맵 색)과 복숭아(테두리 색)의 아주 옅은 빛 덩어리
-            AddHaze(layer, new Vector2(0.14f, 0.80f), 1250f, theme.mapBase, 0.34f, 1.0f, false);
-            AddHaze(layer, new Vector2(0.88f, 0.22f), 1350f, theme.mapBase, 0.30f, 0.8f, false);
-            AddHaze(layer, new Vector2(0.82f, 0.86f), 850f, theme.ringColor, 0.06f, 1.2f, false);
-            AddHaze(layer, new Vector2(0.10f, 0.16f), 750f, theme.ringColor, 0.05f, 0.9f, false);
-            AddHaze(layer, new Vector2(0.5f, 0.5f), 1500f, theme.ringColor, 0.075f, 0.6f, true);   // 맵 뒤에서 번져 나오는 따뜻한 빛
+            AddHaze(layer, new Vector2(0.14f, 0.80f), 1250f, theme.mapBase, 0.34f, 1.0f);
+            AddHaze(layer, new Vector2(0.88f, 0.22f), 1350f, theme.mapBase, 0.30f, 0.8f);
+            AddHaze(layer, new Vector2(0.82f, 0.86f), 850f, theme.ringColor, 0.06f, 1.2f);
+            AddHaze(layer, new Vector2(0.10f, 0.16f), 750f, theme.ringColor, 0.05f, 0.9f);
+            AddHaze(layer, new Vector2(0.5f, 0.5f), 1500f, theme.ringColor, 0.075f, 0.6f);   // 맵 뒤에서 번져 나오는 따뜻한 빛
 
             // 2) 별을 모을 때 배경을 어둡게 누르는 막
             dimOverlay = UiFactory.Img("Dim", layer, null, WithAlpha(theme.background, 0f));
@@ -130,12 +129,12 @@ namespace Dacapo
             UiFactory.Stretch(vignette.rectTransform);
         }
 
-        void AddHaze(RectTransform layer, Vector2 anchor, float size, Color color, float alpha, float speed, bool aura)
+        void AddHaze(RectTransform layer, Vector2 anchor, float size, Color color, float alpha, float speed)
         {
             var img = UiFactory.Img("Haze", layer, SpriteFactory.SoftCircle(), WithAlpha(color, alpha));
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = anchor;
             img.rectTransform.sizeDelta = Vector2.one * size;
-            haze.Add(new Haze { img = img, anchor = anchor, baseAlpha = alpha, speed = speed, phase = Hash(haze.Count, 51f) * 6.28f, aura = aura });
+            haze.Add(new Haze { img = img, anchor = anchor, baseAlpha = alpha, speed = speed, phase = Hash(haze.Count, 51f) * 6.28f });
         }
 
         /// <summary>별똥별을 바로 하나 흘린다 (확인용). 이미 지나가는 중이면 무시</summary>
@@ -269,7 +268,6 @@ namespace Dacapo
         void UpdateModern()
         {
             float dt = Time.deltaTime;
-            float pulse = Conductor != null ? Conductor.Pulse : 0f;
             float glow = theme.glowStrength;
             float atmosphere = theme.atmosphere;
             float t = Time.time * theme.motion;
@@ -280,7 +278,7 @@ namespace Dacapo
                 float scale = 1f + 0.05f * Mathf.Sin(t * 0.09f * h.speed + h.phase);
                 h.img.rectTransform.anchoredPosition = offset;
                 h.img.rectTransform.localScale = new Vector3(scale, scale, 1f);
-                float a = h.baseAlpha * atmosphere * (h.aura ? 1f + 0.5f * pulse : 1f);
+                float a = h.baseAlpha * atmosphere;
                 h.img.color = WithAlpha(h.img.color, a);
             }
 
@@ -336,7 +334,7 @@ namespace Dacapo
                 float mapFade = behindMap ? 1f : Mathf.Lerp(Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / 70f), 1f, d.amount);
 
                 float twinkle = 0.65f + 0.35f * Mathf.Sin(Time.time * d.speed + d.phase);
-                float free = Mathf.Clamp01(d.baseAlpha * twinkle * (1f + pulse * 0.35f * d.depth));
+                float free = Mathf.Clamp01(d.baseAlpha * twinkle);
                 // 다른 별들은 배경이 어두워지는 만큼 흐려지고, 모인 별은 밝게 또렷해진다.
                 float dimmed = free * (1f - 0.7f * dim);
                 float a = Mathf.Lerp(dimmed, 0.95f, d.amount) * mapFade;

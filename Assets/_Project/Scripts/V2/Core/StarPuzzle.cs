@@ -130,7 +130,7 @@ namespace Dacapo.V2
         /// <summary>방향에 해당하는 대상 칸 (붙임줄·글리산도). 없으면 null</summary>
         public Vector2Int? TargetInDirection(ItemKind item, Direction direction)
         {
-            var d = PuzzleState.ToVector(direction);
+            var d = direction.ToVector();
             var cur = Current;
             var targets = new List<Vector2Int>();
             GetTargets(item, targets);
@@ -146,7 +146,7 @@ namespace Dacapo.V2
         /// <summary>당김음: 2칸 갈 방향과 옆으로 1칸 갈 방향 (서로 직각이어야 함)</summary>
         public static Vector2Int? KnightOffset(Direction two, Direction one)
         {
-            var a = PuzzleState.ToVector(two); var b = PuzzleState.ToVector(one);
+            var a = two.ToVector(); var b = one.ToVector();
             if (a.x * b.x + a.y * b.y != 0) return null;
             return a * 2 + b;
         }
@@ -155,7 +155,7 @@ namespace Dacapo.V2
 
         public bool TryMove(Direction direction)
         {
-            var target = Current + PuzzleState.ToVector(direction);
+            var target = Current + direction.ToVector();
             return TryAct(ActionKind.Move, target);
         }
 
