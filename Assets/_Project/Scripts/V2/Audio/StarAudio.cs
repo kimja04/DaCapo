@@ -39,6 +39,7 @@ namespace Dacapo.V2
         Coroutine replay;
         bool resultAudio;
         const float ReplayDelaySeconds = 1f;
+        const double ReplaySpeed = 1.7;
         const double ReplayFade = 0.25;
         ChordBoard board;
 
@@ -270,17 +271,15 @@ namespace Dacapo.V2
             backing.Play(backing.LoopStartBar);
             while (!backing.IsStarted) yield return null;
             double start = backing.SegmentStartDsp;
-            double beat = backing.Clock.BeatSeconds;
-            // 기록 1개 = 팩의 코드 간격(박). HomeJazz 4박, Dominant7 2박
-            double step = beat * (Pack != null ? Pack.ChordBeats : 1f);
-            double fillOffset = beat * (Pack != null ? Pack.fillOffsetBeats : 1f);
+            double replayBeat = backing.Clock.BeatSeconds / ReplaySpeed;
+            double fillOffset = replayBeat * (Pack != null ? Math.Max(0f, Pack.fillOffsetBeats) : 1f);
+            double nextChord = start;
             for (int i = 0; i < records.Count; i++)
             {
                 var record = records[i];
-                double interval = Math.Min(beat / 4, step / record.Cells.Length);
                 for (int j = 0; j < record.Cells.Length; j++)
                 {
-                    double when = start + i * step + j * interval;
+                    double when = nextChord;
                     while (AudioSettings.dspTime < when - 0.09) yield return null;
                     var cell = map.CellOf(record.Cells[j]);
                     int degree = record.Degrees != null ? record.Degrees[j] : DegreeAt(cell);
@@ -288,14 +287,17 @@ namespace Dacapo.V2
                     int pattern = landing ? record.LandingPattern : 0;
                     if (pattern < 0 || pattern >= source.PatternCount(degree)) pattern = 0;
                     chords.PlayPatternAt(degree, pattern, record.IsHigh(j), when);
-                    // 착지 코드는 플레이 때 고른 fill도 그대로 (지나간 칸은 main만)
-                    if (landing && record.LandingFill >= 0 && record.LandingFill < source.FillCount(degree))
-                        chords.PlayFillAt(degree, record.LandingFill, record.IsHigh(j), when + fillOffset);
+                    // 시연 속도 기준으로 중간 칸은 1/4박, 착지 칸과 필인은 한 박을 준다.
+                    double interval = landing ? replayBeat : replayBeat / 4.0;
+                    if (landing && record.LandingFill >= 0 && record.LandingFill < source.FillCount(degree) &&
+                        chords.PlayFillAt(degree, record.LandingFill, record.IsHigh(j), when + fillOffset))
+                        interval += fillOffset;
+                    nextChord = when + interval;
                     while (AudioSettings.dspTime < when) yield return null;
                     onCell(i + 1, records.Count, cell);
                 }
             }
-            double end = start + records.Count * step;
+            double end = nextChord;
             backing.FadeOut(end, ReplayFade);
             while (AudioSettings.dspTime < end) yield return null;
             chords.Silence();

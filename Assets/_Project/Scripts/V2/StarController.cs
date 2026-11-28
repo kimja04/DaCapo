@@ -143,10 +143,10 @@ namespace Dacapo.V2
                 if (audioOut != null && audioOut.Ready)
                 {
                     result.SetProgress("경로 연주 준비 중  ·  Esc 건너뛰기");
-                    audioOut.BeginReplay(puzzle, (beat, total, cell) =>
+                    audioOut.BeginReplay(puzzle, (played, total, cell) =>
                     {
                         board.PlayEnter(cell);
-                        result.SetProgress($"경로 연주  {beat} / {total}박  ·  Esc 건너뛰기");
+                        result.SetProgress($"경로 연주  {played} / {total}  ·  Esc 건너뛰기");
                     }, () => result.SetProgress("경로 연주 완료"));
                 }
                 if (logActions) Debug.Log("[V2] 완주: 별 " + puzzle.Stars + " / " + puzzle.StarsTotal + ", 별점 " + puzzle.Rating + ", 이동 " + puzzle.BudgetUsed + " / " + puzzle.Map.Budget);
