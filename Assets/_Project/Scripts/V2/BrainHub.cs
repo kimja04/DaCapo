@@ -14,7 +14,10 @@ namespace Dacapo.V2
             public StarStage stage;
             public string sceneName;
             public StarStage itemLesson;
+            [Tooltip("본 스테이지를 클리어하기 전의 이미지")]
             public Sprite nodeImage;
+            [Tooltip("본 스테이지를 클리어한 뒤의 이미지. 비우면 공통 클리어 이미지를 사용합니다.")]
+            public Sprite clearedNodeImage;
             public Sprite stageBackground;
             [Tooltip("뇌 이미지 기준 위치 (왼쪽 아래 0,0 / 오른쪽 위 1,1)")]
             public Vector2 anchor;
@@ -26,6 +29,8 @@ namespace Dacapo.V2
         public Sprite brainImage;
         public Node tutorial;
         public Node[] nodes;
+        [Tooltip("개별 클리어 이미지가 없는 스테이지에 사용할 공통 이미지")]
+        public Sprite defaultClearedNodeImage;
         [Header("스테이지 선택 창")]
         [Tooltip("아이템 아이콘·편지 조각(별)·다이아몬드 그림 (StarArt 파일). 비우면 글자와 도형으로 그림")]
         public StarArt art;
@@ -59,9 +64,11 @@ namespace Dacapo.V2
             {
                 var node = nodes[i];
                 if (node == null || node.stage == null) continue;
+                var sprite = NodeSprite(node, out bool showClearBadge);
                 var pin = MakeButton(picture.rectTransform, "Stage" + (i + 1), (i + 1).ToString("00"),
-                    theme, node.nodeImage, new Vector2(96, 96), () => Open(node));
+                    theme, sprite, new Vector2(96, 96), () => Open(node));
                 pin.anchorMin = pin.anchorMax = node.anchor;
+                if (showClearBadge) AddClearBadge(pin);
                 var name = UiFactory.Label("Name", pin, node.stage.title, 25, theme.textPrimary, TextAnchor.UpperCenter);
                 name.rectTransform.anchorMin = name.rectTransform.anchorMax = new Vector2(0.5f, 0f);
                 name.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -71,6 +78,25 @@ namespace Dacapo.V2
 
             // 선택 창 (X 버튼 위치는 popupSettings.closeButtonPos로 화면에 고정)
             popup = StageSelectPopup.Create(root, theme, art, popupSettings);
+        }
+
+        Sprite NodeSprite(Node node, out bool showClearBadge)
+        {
+            bool cleared = !string.IsNullOrEmpty(node.sceneName) && bestStars.ContainsKey(node.sceneName);
+            var clearedSprite = node.clearedNodeImage != null ? node.clearedNodeImage : defaultClearedNodeImage;
+            showClearBadge = cleared && clearedSprite == null;
+            return cleared && clearedSprite != null ? clearedSprite : node.nodeImage;
+        }
+
+        void AddClearBadge(RectTransform pin)
+        {
+            var badge = UiFactory.Img("ClearBadge", pin, SpriteFactory.RoundedRect(12), theme.playFill, Image.Type.Sliced);
+            var rect = badge.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, 31f);
+            rect.sizeDelta = new Vector2(96f, 34f);
+            var label = UiFactory.Label("Label", rect, "클리어", 21, theme.playIcon, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UiFactory.Stretch(label.rectTransform);
         }
 
         // 게임이 켜져 있는 동안만 기억하는 클리어 기록 (게임을 켤 때 비움)
