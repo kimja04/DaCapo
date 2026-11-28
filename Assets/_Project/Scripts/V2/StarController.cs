@@ -9,8 +9,8 @@ namespace Dacapo.V2
     ///
     /// 조작 (docs/prototype-v2.md 3장)
     ///   이동      : 방향키 / WASD (누르고 있으면 계속), 옆 칸 클릭
-    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키로 도착 칸 고르기(바꿀 수 있음) → 같은 숫자키를 한 번 더 눌러 사용.
-    ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 조준을 시작하면 후보 하나가 이미 골라져 있고(진하게) 나머지는 연하게 보임
+    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키 한 번으로 붙임줄·글리산도, 세 번으로 당김음 사용.
+    ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 붙임줄·글리산도는 강조된 칸을 Enter나 같은 숫자키로도 확정
     ///               다카포·도돌이표는 바로 선택한다. 나들이 중 도돌이표(5)는 이동 전 취소, 이동 후 조기 복귀
     ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중 Z·Esc는 취소, R은 처음부터
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
@@ -185,7 +185,7 @@ namespace Dacapo.V2
             heldDir = null;
             if (aim.Active && aim.Item == item)
             {
-                // 같은 숫자키를 한 번 더 = 고른 칸으로 사용
+                // 붙임줄·글리산도의 기본 착지점을 같은 숫자키로도 확정한다.
                 var chosen = aim.Selected;
                 if (chosen.HasValue) UseAimed(chosen.Value);
                 return;
@@ -382,7 +382,12 @@ namespace Dacapo.V2
             }
 
             if (kb.escapeKey.wasPressedThisFrame && aim.Active) { aim.Cancel(); Render(); return; }
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { Finish(); return; }
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+            {
+                if (aim.Selected.HasValue) UseAimed(aim.Selected.Value);
+                else if (!aim.Active) Finish();
+                return;
+            }
             for (int i = 0; i < StarMap.ItemTypes; i++)
                 if (NumberPressed(kb, i + 1)) { SelectItem((ItemKind)i); return; }
 
@@ -391,8 +396,7 @@ namespace Dacapo.V2
             {
                 heldDir = null;
                 if (!pressed.HasValue) return;
-                if (!aim.OnDirection(puzzle, pressed.Value)) { board.PlayReject(puzzle.Current); if (audioOut != null) audioOut.OnRejected(); }
-                Render(); // 고른 칸 표시 갱신
+                AimDirection(pressed.Value);
                 return;
             }
 
@@ -413,6 +417,19 @@ namespace Dacapo.V2
                 }
             }
             else heldDir = null;
+        }
+
+        void AimDirection(Direction direction)
+        {
+            if (!aim.OnDirection(puzzle, direction))
+            {
+                board.PlayReject(puzzle.Current);
+                if (audioOut != null) audioOut.OnRejected();
+                return;
+            }
+
+            if (aim.Selected.HasValue) UseAimed(aim.Selected.Value);
+            else Render();
         }
 
         void UpdateMouse()
