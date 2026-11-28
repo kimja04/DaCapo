@@ -38,6 +38,7 @@ namespace Dacapo.V2
         StarSfx sfx;
         Coroutine replay;
         bool resultAudio;
+        const float ReplayDelaySeconds = 1f;
         const double ReplayFade = 0.25;
         ChordBoard board;
 
@@ -264,7 +265,7 @@ namespace Dacapo.V2
         IEnumerator ReplayRoute(IReadOnlyList<ActionRecord> records, Action<int, int, Vector2Int> onCell, Action onEnd)
         {
             // 자동 완주는 마지막 이동의 OnAction보다 먼저 통지된다.
-            yield return null;
+            yield return new WaitForSecondsRealtime(ReplayDelaySeconds);
             chords.Silence();
             backing.Play(backing.LoopStartBar);
             while (!backing.IsStarted) yield return null;
