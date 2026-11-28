@@ -13,7 +13,7 @@ namespace Dacapo.EditorTools
         const string Menu = "Dacapo/Replay On Change";
         const string PrefKey = "Dacapo.ReplayOnChange";
         const string Pending = "Dacapo.ReplayOnChange.Pending";
-        const string ShowcaseScene = "Assets/_Project/Scenes/ItemShowcase.unity";
+        const string ScenesFolder = "Assets/_Project/Scenes/";
 
         static bool Enabled { get { return EditorPrefs.GetBool(PrefKey, true); } }
 
@@ -35,8 +35,8 @@ namespace Dacapo.EditorTools
             if (!Enabled || EditorApplication.isCompiling) return;
             if (!EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                // 재생 전이어도 아이템 확인판 씬을 열어 둔 상태라면 바로 재생해서 바뀐 화면을 보여 준다
-                if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path == ShowcaseScene)
+                // 재생 전이어도 우리 씬(타이틀·아이템 확인판 등)을 열어 둔 상태라면 바로 재생해서 바뀐 화면을 보여 준다
+                if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path.StartsWith(ScenesFolder))
                     EditorApplication.delayCall += EditorApplication.EnterPlaymode;
                 return;
             }
