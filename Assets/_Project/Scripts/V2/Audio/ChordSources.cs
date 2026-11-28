@@ -78,8 +78,9 @@ namespace Dacapo.V2
                 else if (pitchUp == 0) set.high[i] = set.low[i];
                 else
                 {
-                    set.high[i] = PitchAudio.CreateVariant(set.low[i], pitchUp);
-                    if (set.high[i] != set.low[i]) created.Add(set.high[i]);
+                    var cached = PitchCache.Get(set.low[i], pitchUp);
+                    set.high[i] = cached != null ? cached : PitchAudio.CreateVariant(set.low[i], pitchUp);
+                    if (cached == null && set.high[i] != set.low[i]) created.Add(set.high[i]);
                 }
             }
             return set;

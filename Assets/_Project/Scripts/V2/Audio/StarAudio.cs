@@ -38,8 +38,8 @@ namespace Dacapo.V2
         StarSfx sfx;
         Coroutine replay;
         bool resultAudio;
-        const float ReplayDelaySeconds = 1f;
-        const double ReplaySpeed = 1.7;
+        internal const float ReplayDelaySeconds = 1f;
+        internal const double ReplaySpeed = 1.7;
         const double ReplayFade = 0.25;
         ChordBoard board;
 
@@ -256,14 +256,54 @@ namespace Dacapo.V2
 
         public void OnRejected() { if (sfx != null) sfx.Play(SfxKind.Soft); }
         public void OnFailed() { if (sfx != null) sfx.Play(SfxKind.Hard); }
-        public void BeginReplay(StarPuzzle puzzle, Action<int, int, Vector2Int> onCell, Action onEnd)
+        internal struct ReplayNote
         {
-            if (!Ready || resultAudio) return;
-            resultAudio = true;
-            replay = StartCoroutine(ReplayRoute(puzzle.Records, onCell, onEnd));
+            public Vector2Int Cell;
+            public double Offset;
+            public int Record, Degree, Pattern, Fill;
+            public bool High;
         }
 
-        IEnumerator ReplayRoute(IReadOnlyList<ActionRecord> records, Action<int, int, Vector2Int> onCell, Action onEnd)
+        public void BeginReplay(StarPuzzle puzzle, Action<int, int, Vector2Int> onCell, Action onEnd)
+        {
+            BeginReplay(puzzle, onCell, onEnd, null);
+        }
+
+        internal void BeginReplay(StarPuzzle puzzle, Action<int, int, Vector2Int> onCell, Action onEnd,
+            Action<double, IReadOnlyList<ReplayNote>> onStart)
+        {
+            if (!Ready || replay != null) return;
+            resultAudio = true;
+            replay = StartCoroutine(ReplayRoute(puzzle.Records, onCell, onEnd, onStart));
+        }
+
+        List<ReplayNote> BuildReplayNotes(IReadOnlyList<ActionRecord> records, double fillOffset, out double end)
+        {
+            var notes = new List<ReplayNote>();
+            double beat = BeatSeconds / ReplaySpeed;
+            end = 0;
+            for (int i = 0; i < records.Count; i++)
+            {
+                var record = records[i];
+                for (int j = 0; j < record.Cells.Length; j++)
+                {
+                    var cell = map.CellOf(record.Cells[j]);
+                    int degree = record.Degrees != null ? record.Degrees[j] : DegreeAt(cell);
+                    bool landing = j == record.Cells.Length - 1;
+                    bool high = record.IsHigh(j);
+                    int pattern = landing ? record.LandingPattern : 0;
+                    if (pattern < 0 || pattern >= source.PatternCount(degree)) pattern = 0;
+                    int fill = landing && source.FillClip(degree, record.LandingFill, high) != null ? record.LandingFill : -1;
+                    notes.Add(new ReplayNote { Cell = cell, Offset = end, Record = i, Degree = degree, Pattern = pattern, Fill = fill, High = high });
+                    end += landing ? beat : beat / 4.0;
+                    if (fill >= 0) end += fillOffset;
+                }
+            }
+            return notes;
+        }
+
+        IEnumerator ReplayRoute(IReadOnlyList<ActionRecord> records, Action<int, int, Vector2Int> onCell, Action onEnd,
+            Action<double, IReadOnlyList<ReplayNote>> onStart)
         {
             // 자동 완주는 마지막 이동의 OnAction보다 먼저 통지된다.
             yield return new WaitForSecondsRealtime(ReplayDelaySeconds);
@@ -273,38 +313,26 @@ namespace Dacapo.V2
             double start = backing.SegmentStartDsp;
             double replayBeat = backing.Clock.BeatSeconds / ReplaySpeed;
             double fillOffset = replayBeat * (Pack != null ? Math.Max(0f, Pack.fillOffsetBeats) : 1f);
-            double nextChord = start;
-            for (int i = 0; i < records.Count; i++)
+            var notes = BuildReplayNotes(records, fillOffset, out double duration);
+            onStart?.Invoke(start, notes);
+            foreach (var note in notes)
             {
-                var record = records[i];
-                for (int j = 0; j < record.Cells.Length; j++)
-                {
-                    double when = nextChord;
-                    while (AudioSettings.dspTime < when - 0.09) yield return null;
-                    var cell = map.CellOf(record.Cells[j]);
-                    int degree = record.Degrees != null ? record.Degrees[j] : DegreeAt(cell);
-                    bool landing = j == record.Cells.Length - 1;
-                    int pattern = landing ? record.LandingPattern : 0;
-                    if (pattern < 0 || pattern >= source.PatternCount(degree)) pattern = 0;
-                    chords.PlayPatternAt(degree, pattern, record.IsHigh(j), when);
-                    // 시연 속도 기준으로 중간 칸은 1/4박, 착지 칸과 필인은 한 박을 준다.
-                    double interval = landing ? replayBeat : replayBeat / 4.0;
-                    if (landing && record.LandingFill >= 0 && record.LandingFill < source.FillCount(degree) &&
-                        chords.PlayFillAt(degree, record.LandingFill, record.IsHigh(j), when + fillOffset))
-                        interval += fillOffset;
-                    nextChord = when + interval;
-                    while (AudioSettings.dspTime < when) yield return null;
-                    onCell(i + 1, records.Count, cell);
-                }
+                double when = start + note.Offset;
+                while (AudioSettings.dspTime < when - 0.09) yield return null;
+                chords.PlayPatternAt(note.Degree, note.Pattern, note.High, when);
+                if (note.Fill >= 0) chords.PlayFillAt(note.Degree, note.Fill, note.High, when + fillOffset);
+                if (onCell == null) continue;
+                while (AudioSettings.dspTime < when) yield return null;
+                onCell(note.Record + 1, records.Count, note.Cell);
             }
-            double end = nextChord;
+            double end = start + duration;
             backing.FadeOut(end, ReplayFade);
             while (AudioSettings.dspTime < end) yield return null;
             chords.Silence();
             while (AudioSettings.dspTime < end + ReplayFade) yield return null;
             backing.Stop();
             replay = null;
-            onEnd();
+            onEnd?.Invoke();
         }
 
         public void SkipReplay()

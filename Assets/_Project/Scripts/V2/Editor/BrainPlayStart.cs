@@ -6,7 +6,7 @@ namespace Dacapo.V2.EditorTools
 {
     internal static class BrainPlayStart
     {
-        const string HubPath = "Assets/_Project/Scenes/BrainHub.unity";
+        const string TitlePath = "Assets/_Project/Scenes/Title.unity";
         const string CurrentSceneKey = "DaCapo.PlayCurrentScene";
         const string MenuPath = "Dacapo/V2/현재 씬에서 시작";
 
@@ -34,7 +34,7 @@ namespace Dacapo.V2.EditorTools
         static void Apply()
         {
             EditorSceneManager.playModeStartScene = SessionState.GetBool(CurrentSceneKey, false)
-                ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(HubPath);
+                ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(TitlePath);
         }
     }
 }

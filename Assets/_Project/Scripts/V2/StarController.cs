@@ -60,8 +60,12 @@ namespace Dacapo.V2
         public StarPuzzle Puzzle { get { return puzzle; } }
         public AimState Aim { get { return aim; } }
 
+        /// <summary>지금 화면의 컨트롤러 (자동 시연·테스트용)</summary>
+        public static StarController Current { get; private set; }
+
         public void Init(StarPuzzle p, StarBoardView b, StarHud h, InventoryBar inv, StarResultPanel r, StarAudio a)
         {
+            Current = this;
             puzzle = p; board = b; hud = h; inventory = inv; result = r; audioOut = a;
             puzzle.Changed += Render;
             puzzle.Rejected += OnRejected;
@@ -140,7 +144,7 @@ namespace Dacapo.V2
             if (status == PlayStatus.Finished)
             {
                 result.Show(puzzle.Stars, puzzle.StarsTotal, puzzle.Rating, puzzle.Map.Settings.starRatingThresholds != null ? puzzle.Map.Settings.starRatingThresholds.Length : 3);
-                if (audioOut != null && audioOut.Ready)
+                if (result.Modern == null && audioOut != null && audioOut.Ready)
                 {
                     result.SetProgress("경로 연주 준비 중  ·  Esc 건너뛰기");
                     audioOut.BeginReplay(puzzle, (played, total, cell) =>
@@ -384,7 +388,7 @@ namespace Dacapo.V2
             {
                 heldDir = null;
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { result.TryStartStage(); return; }
-                if (kb.escapeKey.wasPressedThisFrame && audioOut != null && audioOut.IsReplaying)
+                if (result.Modern == null && kb.escapeKey.wasPressedThisFrame && audioOut != null && audioOut.IsReplaying)
                 {
                     audioOut.SkipReplay();
                     result.SetProgress("경로 연주 건너뜀");

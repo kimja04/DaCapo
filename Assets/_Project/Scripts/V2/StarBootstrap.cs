@@ -36,6 +36,14 @@ namespace Dacapo.V2
 
         System.Collections.IEnumerator Start()
         {
+            bool fromStageSelect = StageSelection.IsVisiting(gameObject.scene.name);
+            int selectedIndex = fromStageSelect ? StageSelection.CurrentIndex : -1;
+            if (fromStageSelect && StageSelection.PendingLesson != null)
+            {
+                stage = StageSelection.PendingLesson;
+                onLessonCompleted = () => BrainHub.MarkLessonCleared(StageSelection.MainScene);
+                startAfterLesson = StageSelection.StartMainStage;
+            }
             if (stage == null || stage.theme == null)
             {
                 Debug.LogError("StarBootstrap: stage 또는 stage.theme이 비어 있습니다. 메뉴 Dacapo > V2 > Setup Scene을 먼저 실행하세요.");
@@ -104,13 +112,20 @@ namespace Dacapo.V2
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
             var inventory = InventoryBar.Build(root, theme, art);
             System.Action returnToMap = null;
-            if (!string.IsNullOrEmpty(hubScene))
+            string returnScene = fromStageSelect ? StageSelection.SelectScene : hubScene;
+            if (!string.IsNullOrEmpty(returnScene))
             {
-                returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(hubScene);
+                returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene);
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
             var itemInfo = ItemInfoPopup.Build(root, theme, art);
+
+            if (fromStageSelect && StageSelection.Arriving)
+            {
+                StageSelection.Arriving = false;
+                WarpArrival.Play(root, boardArea, theme);
+            }
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
@@ -130,17 +145,29 @@ namespace Dacapo.V2
                 }
                 puzzle.Changed += SaveWhenFinished;
             }
-            if (onStageFinished != null)
+            if (onStageFinished != null || (fromStageSelect && !stage.isItemLesson))
             {
                 // 되돌리기로 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
                 bool wasFinished = false;
                 void ReportWhenFinished()
                 {
-                    if (puzzle.IsFinished && !wasFinished) onStageFinished(puzzle.Stars);
+                    if (puzzle.IsFinished && !wasFinished)
+                    {
+                        onStageFinished?.Invoke(puzzle.Stars);
+                        if (selectedIndex >= 0) StageProgress.MarkCleared(selectedIndex, puzzle.Rating, puzzle.Stars);
+                    }
                     wasFinished = puzzle.IsFinished;
                 }
                 puzzle.Changed += ReportWhenFinished;
             }
+            // 모던 UI: 완료 화면을 게임 화면 위에서 이어지는 연출로 (내가 만든 곡 → 별점 → 편지 조각 → 버튼)
+            if (fromStageSelect && !stage.isItemLesson && theme.modernUi)
+            {
+                var complete = StageCompleteView.Create(root, boardArea, board, puzzle, audioOut, theme);
+                complete.RetryClicked += result.RaiseRetry;
+                result.Modern = complete;
+            }
+
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
             controller.SetItemInfo(itemInfo, itemGuide);

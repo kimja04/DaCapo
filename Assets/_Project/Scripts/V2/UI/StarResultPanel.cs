@@ -20,7 +20,13 @@ namespace Dacapo.V2
         Action startStage;      // 연습 뒤 "본 스테이지 시작" (없으면 null)
         bool startRequested;    // 버튼·Enter가 여러 번 눌려도 한 번만 시작한다
 
-        public bool IsVisible { get { return root != null && root.activeSelf; } }
+        /// <summary>모던 UI 완료 화면. 있으면 결과를 이 화면이 대신 보여 준다</summary>
+        public StageCompleteView Modern;
+
+        public bool IsVisible { get { return Modern != null ? Modern.IsVisible : root != null && root.activeSelf; } }
+
+        /// <summary>다른 화면(모던 완료 화면)의 버튼이 "다시 하기"를 부를 때</summary>
+        public void RaiseRetry() { RetryClicked?.Invoke(); }
 
         public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null, StarArt art = null)
         {
@@ -94,6 +100,7 @@ namespace Dacapo.V2
 
         public void Show(int stars, int total, int ratingStars, int maxRating)
         {
+            if (Modern != null) { Modern.Show(stars, total, ratingStars, maxRating); return; }
             title.text = "완주!";
             for (int i = letterRow.childCount - 1; i >= 0; i--)
             {
@@ -130,6 +137,6 @@ namespace Dacapo.V2
         /// <summary>재생 진행 표시 (6단계)</summary>
         public void SetProgress(string text) { if (progress != null) progress.text = text ?? ""; }
 
-        public void Hide() { if (root != null) root.SetActive(false); }
+        public void Hide() { if (Modern != null) Modern.Hide(); if (root != null) root.SetActive(false); }
     }
 }
