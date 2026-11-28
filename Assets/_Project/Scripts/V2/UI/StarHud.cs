@@ -261,7 +261,7 @@ namespace Dacapo.V2
 
         string Guidance(StarPuzzle puzzle)
         {
-            if (!stage.isItemLesson) return "";
+            if (!stage.isItemLesson) return puzzle.BudgetUsed == 0 ? stage.startHint ?? "" : "";
             if (puzzle.Count(stage.lessonItem) > 0) return stage.heldHint;
             var action = StarRules.ActionOf(stage.lessonItem);
             foreach (var record in puzzle.Records)

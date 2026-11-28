@@ -16,6 +16,7 @@ MonoBehaviour:
   title: "\uCCAB \uC2E0\uD638"
   squareGrid: 1
   playHint: "\uBD99\uC784\uC904\uC744 \uC8FC\uC6B4 \uB4A4 1\uB85C \uC870\uC900\uD558\uACE0, \uCC29\uC9C0\uD560 \uCE78\uC744 \uD074\uB9AD\uD558\uAC70\uB098 1\uC744 \uB2E4\uC2DC \uB20C\uB7EC \uAC74\uB108\uC138\uC694."
+  startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
   isItemLesson: 0
   lessonItem: 0
   lessonTerm: 

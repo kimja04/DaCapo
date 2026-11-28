@@ -17,6 +17,8 @@ namespace Dacapo.V2
         public bool squareGrid;
 
         [TextArea] public string playHint;
+        [TextArea, Tooltip("본 스테이지 시작 시 첫 이동 전까지 표시하는 안내")]
+        public string startHint;
 
         [Header("아이템 연습")]
         public bool isItemLesson;
