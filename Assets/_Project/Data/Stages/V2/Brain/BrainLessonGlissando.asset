@@ -15,6 +15,7 @@ MonoBehaviour:
   stageLabel: ITEM LESSON 02
   title: 글리산도
   squareGrid: 1
+  useThemeArtwork: 1
   playHint: "글리산도는 한 박에 막힌 곳까지 미끄러져요. 오른쪽에서 글리산도를 주우세요."
   isItemLesson: 1
   lessonItem: 3

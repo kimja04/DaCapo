@@ -15,8 +15,9 @@ MonoBehaviour:
   stageLabel: BRAIN 04
   title: 되돌아온 신호
   squareGrid: 1
+  useThemeArtwork: 1
   playHint: "도돌이표를 주운 뒤 4로 복귀점을 정하세요. 이동 후 다시 4를 누르면 돌아와요."
-  startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
+  startHint: "아이템을 적절히 활용해 별을 모아보세요"
   layout: "#############\n#*....#...*.#\n###.#.#.###.#\n#...#.@...#.#\n#.#...S.#...#\n#.###.#.###.#\n#~..>.#.N...#\n#*###...###*#\n#############"
   budget: 27
   minStarsToFinish: 2

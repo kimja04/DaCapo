@@ -15,6 +15,8 @@ namespace Dacapo.V2
         public string title = "경로가 곧 음악";
         [Tooltip("켜면 맵을 1차 모던 화면처럼 정방형 격자(칸 사이 틈 없이 빛나는 격자선)로 그립니다.")]
         public bool squareGrid;
+        [Tooltip("스테이지의 테마로 배경·보드·아이템을 그립니다. 씬에 연결된 그림은 기존 스타일로 돌아갈 때 쓸 수 있습니다.")]
+        public bool useThemeArtwork;
 
         [TextArea] public string playHint;
         [TextArea, Tooltip("본 스테이지 시작 시 첫 이동 전까지 표시하는 안내")]

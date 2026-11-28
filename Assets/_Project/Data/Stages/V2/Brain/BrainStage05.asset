@@ -15,8 +15,9 @@ MonoBehaviour:
   stageLabel: BRAIN 05
   title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
   squareGrid: 1
+  useThemeArtwork: 1
   playHint: "\uB2E4\uCE74\uD3EC\uB97C \uC8FC\uC6B4 \uB4A4 5\uB97C \uB204\uB974\uBA74 \uCD9C\uBC1C\uC810\uC73C\uB85C \uB3CC\uC544\uAC00 \uC9C0\uB098\uC628 \uAE38\uC744 \uB2E4\uC2DC \uBC1F\uC744 \uC218 \uC788\uC5B4\uC694."
-  startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
+  startHint: "아이템을 적절히 활용해 별을 모아보세요"
   isItemLesson: 0
   lessonItem: 0
   lessonTerm: 

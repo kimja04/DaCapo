@@ -15,6 +15,7 @@ MonoBehaviour:
   stageLabel: ITEM LESSON 01
   title: 붙임줄
   squareGrid: 1
+  useThemeArtwork: 1
   playHint: "붙임줄은 벽이나 이미 밟은 칸 하나를 건너요. 오른쪽에서 붙임줄을 주우세요."
   isItemLesson: 1
   lessonItem: 1

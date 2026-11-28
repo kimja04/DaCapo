@@ -1,3 +1,4 @@
+using System;
 using Dacapo.V2;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -61,18 +62,21 @@ namespace Dacapo
         public static int ReturningFrom = -1;
     }
 
-    /// <summary>스테이지를 깼는지 기억한다 (이 컴퓨터에 저장)</summary>
+    /// <summary>게임을 실행한 동안만 스테이지의 최고 기록과 잠금 해제 상태를 기억한다.</summary>
     public static class StageProgress
     {
         public const int Count = 5;
-        static string Key(int i) { return "Dacapo.Stage" + i + ".Cleared"; }
+        static readonly int[] ratings = new int[Count];
+        static readonly int[] bestStars = new int[Count];
 
-        public static bool IsCleared(int i) { return PlayerPrefs.GetInt(Key(i), 0) > 0; }
-        public static int Rating(int i) { return PlayerPrefs.GetInt(Key(i), 0); }
-        public static int BestStars(int i) => PlayerPrefs.GetInt(Key(i) + ".Stars", 0);
+        static bool IsValidIndex(int i) => i >= 0 && i < Count;
+
+        public static bool IsCleared(int i) => Rating(i) > 0;
+        public static int Rating(int i) => IsValidIndex(i) ? ratings[i] : 0;
+        public static int BestStars(int i) => IsValidIndex(i) ? bestStars[i] : 0;
 
         /// <summary>앞 스테이지를 깼으면 열린다 (첫 스테이지는 처음부터 열림)</summary>
-        public static bool IsOpen(int i) { return i == 0 || IsCleared(i - 1) || IsCleared(i); }
+        public static bool IsOpen(int i) => IsValidIndex(i) && (i == 0 || IsCleared(i - 1) || IsCleared(i));
 
         public static int ClearedCount()
         {
@@ -83,22 +87,19 @@ namespace Dacapo
 
         public static void MarkCleared(int i, int rating, int stars)
         {
-            if (i < 0 || i >= Count) return;
+            if (!IsValidIndex(i)) return;
             bool first = !IsCleared(i);
-            PlayerPrefs.SetInt(Key(i), Mathf.Max(1, Mathf.Max(rating, Rating(i))));
-            PlayerPrefs.SetInt(Key(i) + ".Stars", Mathf.Max(stars, BestStars(i)));
-            PlayerPrefs.Save();
+            ratings[i] = Mathf.Max(1, Mathf.Max(rating, ratings[i]));
+            bestStars[i] = Mathf.Max(stars, bestStars[i]);
             if (first) StageSelection.JustCleared = i;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetAll()
         {
-            for (int i = 0; i < Count; i++)
-            {
-                PlayerPrefs.DeleteKey(Key(i));
-                PlayerPrefs.DeleteKey(Key(i) + ".Stars");
-            }
-            PlayerPrefs.Save();
+            Array.Clear(ratings, 0, ratings.Length);
+            Array.Clear(bestStars, 0, bestStars.Length);
+            StageSelection.JustCleared = -1;
         }
     }
 }

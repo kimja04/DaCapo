@@ -68,14 +68,16 @@ namespace Dacapo.V2
             var root = (RectTransform)canvas.transform;
 
             // 모던 UI 테마(밤하늘)일 때만 배경 별가루를 깔아 준다. 가장 먼저 만들어 보드 뒤에 그려진다.
-            bool glassGrid = stage.squareGrid && art == null;
+            var boardArt = stage.useThemeArtwork ? null : art;
+            var boardBackground = stage.useThemeArtwork ? null : background;
+            bool glassGrid = stage.squareGrid && boardArt == null;
             BackgroundView.StarsBehindMap = glassGrid;
             var backdrop = theme.modernUi ? BackgroundView.Build(root, theme) : null;
-            if (background != null)
+            if (boardBackground != null)
             {
-                var art = UiFactory.Img("StageBackground", backdrop != null ? backdrop.transform : root, background, Color.white);
-                UiFactory.Stretch(art.rectTransform);
-                art.rectTransform.SetSiblingIndex(1);
+                var image = UiFactory.Img("StageBackground", backdrop != null ? backdrop.transform : root, boardBackground, Color.white);
+                UiFactory.Stretch(image.rectTransform);
+                image.rectTransform.SetSiblingIndex(1);
             }
 
             if (stage.isItemLesson)
@@ -96,7 +98,7 @@ namespace Dacapo.V2
             // 보드: 상단 HUD와 인벤토리 바 사이. 모던 UI는 위 바가 없어 맵을 살짝 위로 올려(위 190, 아래 190) 인벤토리 바와 여유를 둔다. 기존 테마는 위 230, 아래 150
             var boardArea = UiFactory.Rect("BoardArea", root);
             boardArea.anchorMin = Vector2.zero; boardArea.anchorMax = Vector2.one;
-            float side = art != null ? art.boardSideMargin : 64f;
+            float side = boardArt != null ? boardArt.boardSideMargin : 64f;
             boardArea.offsetMin = new Vector2(side, theme.modernUi ? 190f : 150f);
             boardArea.offsetMax = new Vector2(-side, theme.modernUi ? -190f : -230f);
             if (glassGrid && theme.modernUi)
@@ -107,10 +109,10 @@ namespace Dacapo.V2
                 boardArea.offsetMin = new Vector2(-half, 190f);
                 boardArea.offsetMax = new Vector2(half, -190f);
             }
-            var board = StarBoardView.Create(boardArea, map, theme, art, glassGrid);
+            var board = StarBoardView.Create(boardArea, map, theme, boardArt, glassGrid);
 
             var hud = StarHud.Build(root, stage, theme, board.GridRect);
-            var inventory = InventoryBar.Build(root, theme, art);
+            var inventory = InventoryBar.Build(root, theme, boardArt);
             System.Action returnToMap = null;
             string returnScene = fromStageSelect ? StageSelection.SelectScene : hubScene;
             if (!string.IsNullOrEmpty(returnScene))
@@ -119,7 +121,7 @@ namespace Dacapo.V2
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
-            var itemInfo = ItemInfoPopup.Build(root, theme, art);
+            var itemInfo = ItemInfoPopup.Build(root, theme, boardArt);
 
             if (fromStageSelect && StageSelection.Arriving)
             {

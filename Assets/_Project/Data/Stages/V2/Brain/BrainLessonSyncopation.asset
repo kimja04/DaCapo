@@ -15,6 +15,7 @@ MonoBehaviour:
   stageLabel: ITEM LESSON 03
   title: 당김음
   squareGrid: 1
+  useThemeArtwork: 1
   playHint: "당김음은 가로 두 칸과 세로 한 칸, 또는 그 반대로 뛰어요. 오른쪽에서 주우세요."
   isItemLesson: 1
   lessonItem: 2
