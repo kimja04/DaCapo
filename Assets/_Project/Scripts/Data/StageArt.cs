@@ -38,9 +38,5 @@ namespace Dacapo
         public Sprite hintArrow;
         [Tooltip("배경에 떠다니는 음표 모양들 (흰색, 코드에서 색을 입힘)")] public Sprite[] noteGlyphs;
         public bool Dream{get{return boardColor!=null&&boardGray!=null;}}
-        public Sprite Item(TileKind kind)
-        {
-            switch(kind){case TileKind.ItemRest:return rest;case TileKind.ItemRepeatStart:return repeatStart;case TileKind.ItemRepeatEnd:return repeatEnd;case TileKind.ItemDaCapo:return daCapo;default:return null;}
-        }
     }
 }

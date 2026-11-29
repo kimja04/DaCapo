@@ -52,6 +52,11 @@
 - attackSeconds: 0.05 / releaseSeconds: 0.8 / restBars: 1
 - clearTailBars: 4 / clearFadeSeconds: 2
 
+## StageFinale 음원
+- 곡: Assets/_Project/Audio/Finale_Dream_96bpm.wav (StageData의 Song 칸. Leeyejun의 꿈속 연습실 작업에서 연결, smoothMusicPause 켬)
+- Stem Song·Chord Test 칸은 비움 (2026-11-25). Stem Song이 연결돼 있으면 AudioConductor가 스템 방식을 먼저 써서 Dream 곡이 나오지 않는다.
+- 그래서 StageFinale은 이 문서의 스템 방식(방식 A)이 아니라 AudioConductor의 기존 단일 곡 재생으로 동작한다.
+
 ## 칸별 코드 테스트 (Chord Cells)
 - 목적: 칸마다 코드를 정해 두고, 이동하면 도착한 칸의 코드가 울리게 했을 때 음악적으로 괜찮은지 확인
 - 백킹: 기존 스템 재생을 그대로 사용. 멜로디 스템은 끔
@@ -66,7 +71,7 @@
 - 기존 스템 방식(멜로디 열림, 아이템 소리)은 이 테스트 모드가 꺼져 있으면 그대로 동작해야 함
 
 ### 구현
-- 설정: Assets/_Project/Audio/Chords/ChordCellTest.asset (StageData의 Chord Test 칸에 연결, Stage01·StageFinale 공용)
+- 설정: Assets/_Project/Audio/Chords/ChordCellTest.asset (StageData의 Chord Test 칸에 연결. 지금은 Stage01만. StageFinale은 2026-11-25에 연결을 비움, 아래 "StageFinale 음원")
   - Enabled를 끄거나 Chord Test 칸을 비우면 기존 스템 방식 그대로
   - 플레이 중 전환: F5 백킹 / F6 재생 타이밍 / F7 배치 방식 / F8 칸 위 코드 이름 (파일에는 저장되지 않음)
 - 코드 목록: Assets/_Project/Audio/Chords/ChordSet_Eb.asset
@@ -104,6 +109,7 @@
   - Master/Chords: 칸별 코드 (ChordCellTest의 Chords Group)
   - Master/SFX: 피드백 효과음 (StemSong의 Sfx Group)
   - 그룹 칸이 비어 있으면 그 소리는 믹서 없이 바로 출력
+  - 프로토타입 v2는 사운드 팩(SoundPack)의 그룹 칸을 쓴다: Backing Group(backing_full·backing_drums·드럼 루프), Chords Group(main·fill·통 코드 파일), Sfx Group(효과음). HomeJazz·Dominant7 모두 위 세 그룹에 연결
 - Chords 그룹 효과 (위에서 아래 순서): High Pass → SFX Reverb → Attenuation
   - 확정 값 (2026-11-13, 들어 보고 시작 값 그대로 확정): 볼륨 -6dB / High Pass Cutoff 150Hz /
     SFX Reverb는 Dry Level 0mB, Room -10000mB(꺼짐). 코드 음원에 이미 리버브가 있음

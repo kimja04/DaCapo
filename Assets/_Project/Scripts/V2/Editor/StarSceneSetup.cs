@@ -55,7 +55,9 @@ namespace Dacapo.V2.EditorTools
                 if (stage.theme != null) cam.backgroundColor = stage.theme.background;
             }
             var go = new GameObject("StarBootstrap");
-            go.AddComponent<StarBootstrap>().stage = stage;
+            var bootstrap = go.AddComponent<StarBootstrap>();
+            bootstrap.stage = stage;
+            bootstrap.hubScene = "BrainHub";
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             Selection.activeObject = stage;

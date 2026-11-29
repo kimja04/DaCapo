@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Dacapo.V2;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -20,13 +21,19 @@ namespace Dacapo
         [System.Serializable]
         public class Slot
         {
-            public string title = "스테이지";
-            [Tooltip("이 조각을 누르면 할 스테이지 (StarStage). 비우면 게임 씬에 저장된 스테이지")]
-            public ScriptableObject stage;
-            public string scene = "ItemShowcase";
+            public string title;
+            public StarStage stage;
+            public StarStage lesson;
+            public Sprite letterImage;
+            public Sprite nodeImage;
+            public Sprite clearedNodeImage;
+            public string scene;
         }
 
         public StageTheme theme;
+        public StarArt art;
+        public Sprite defaultClearedNodeImage;
+        public StageSelectPopup.Settings popupSettings = new StageSelectPopup.Settings();
         public Slot[] slots = new Slot[StageProgress.Count];
         [Tooltip("다섯 조각을 다 모은 뒤 넘어갈 엔딩 컷신 씬 (엔딩 담당 팀원). 비우면 안내 문구만 보여 주고 선택 화면으로 돌아온다")]
         public string endingScene = "";
@@ -45,7 +52,7 @@ namespace Dacapo
         {
             public RectTransform root;
             public CanvasGroup group, border, tear, writing, number;
-            public Image glow;
+            public Image glow, nodeArt, clearedArt;
             public Vector2 centroid, offset;
             public float rot, radius;
             public bool open, cleared;
@@ -56,6 +63,7 @@ namespace Dacapo
         RectTransform canvasRoot, letter;
         Text info, hint;
         Image dim;
+        StageSelectPopup popup;
         int hovered = -1;
         float assembleK, assembleDelay;
         bool allCleared;
@@ -92,10 +100,17 @@ namespace Dacapo
             BuildTexts();
 
             // 스테이지 소리(높은 버전 코드)를 뒤에서 미리 만들어 둔다: 들어가는 순간 화면이 멈추지 않게
-            if (slots != null) foreach (var sl in slots) if (sl != null && sl.stage is V2.StarStage st) V2.PitchCache.Warm(st);
+            if (slots != null)
+                foreach (var slot in slots)
+                {
+                    if (slot?.stage != null) PitchCache.Warm(slot.stage);
+                    if (slot?.lesson != null) PitchCache.Warm(slot.lesson);
+                }
 
             dim = UiFactory.Img("WarpDim", canvasRoot, null, WithAlpha(theme.background, 0f));
             UiFactory.Stretch(dim.rectTransform);
+            popup = StageSelectPopup.Create(canvasRoot, theme, art, popupSettings);
+            StageSelection.ClearVisit();
             ApplyProgress(true);
 
             // 완료 화면에서 "목차로"로 돌아왔으면: 그 조각 속에서 빠져나오며 편지지가 제 크기로 (들어갈 때의 거꾸로)
@@ -176,6 +191,9 @@ namespace Dacapo
                 pc.group = pc.root.gameObject.AddComponent<CanvasGroup>();
                 pc.glow = UiFactory.Img("Glow", pc.root, SpriteFactory.SoftCircle(), WithAlpha(theme.ringColor, 0f));
                 pc.border = Layer(pc.root, "Border"); pc.tear = Layer(pc.root, "Tear"); pc.writing = Layer(pc.root, "Writing"); pc.number = Layer(pc.root, "Number");
+                var slot = GetSlot(i);
+                pc.nodeArt = BuildNodeArt(pc.root, "NodeImage", slot?.nodeImage);
+                pc.clearedArt = BuildNodeArt(pc.root, "ClearedNodeImage", slot?.clearedNodeImage != null ? slot.clearedNodeImage : defaultClearedNodeImage);
                 pieces.Add(pc);
             }
 
@@ -206,6 +224,16 @@ namespace Dacapo
 
             // 글씨: 손으로 쓴 줄처럼 단어 길이가 들쭉날쭉한 별 줄. 찢어진 선 가까이는 비운다
             foreach (var p in WritingPoints()) WritingDot(p);
+        }
+
+        static Image BuildNodeArt(RectTransform root, string name, Sprite sprite)
+        {
+            if (sprite == null) return null;
+            var image = UiFactory.Img(name, root, sprite, WithAlpha(Color.white, 0f));
+            image.preserveAspect = true;
+            image.rectTransform.sizeDelta = new Vector2(142f, 86f);
+            image.rectTransform.anchoredPosition = new Vector2(0f, -74f);
+            return image;
         }
 
         /// <summary>편지지 위 글씨(별 줄) 자리 전부 (편지지 기준 좌표)</summary>
@@ -378,7 +406,7 @@ namespace Dacapo
             PreviewKeys();
 #endif
             if (returning >= 0) UpdateReturn(dt);
-            else if (!warping && endingT < 0f) UpdateHover();
+            else if (!warping && endingT < 0f && !popup.IsVisible) UpdateHover();
             hint.text = allCleared && assembleK > 0.5f ? "모든 조각이 모였어요  ·  조각을 눌러 다시 들어가기" : "흩어진 조각을 눌러 들어가기";
             hint.color = WithAlpha(theme.textPrimary, (warping ? 0f : 0.35f) * Mathf.Clamp01((time - 1f) / 1.2f));
 
@@ -421,6 +449,8 @@ namespace Dacapo
                 pc.writing.alpha = writing;
                 pc.number.alpha = number * (1f - asm * (1f - pc.hover));
                 pc.glow.color = WithAlpha(theme.ringColor, glow * (1f - 0.5f * asm));
+                if (pc.nodeArt != null) pc.nodeArt.color = WithAlpha(Color.white, (pc.open ? 1f : 0.18f) * (1f - c));
+                if (pc.clearedArt != null) pc.clearedArt.color = WithAlpha(Color.white, c);
 
                 // 다 모이면 흩어져 있던 자리와 기울기가 0으로 → 한 장의 종이
                 pc.root.anchoredPosition = pc.centroid + pc.offset * (1f - asm);
@@ -466,13 +496,34 @@ namespace Dacapo
                 else if (kb.digit5Key.wasPressedThisFrame) pick = 4;
                 if (kb.shiftKey.isPressed) pick = -1;   // Shift+숫자는 편집기 미리 보기용
             }
-            if (pick >= 0 && pieces[pick].open) BeginWarp(pick);
+            if (pick >= 0 && pick < pieces.Count && pieces[pick].open) Open(pick);
         }
+
+        Slot GetSlot(int i) => slots != null && i >= 0 && i < slots.Length ? slots[i] : null;
 
         string SlotTitle(int i)
         {
-            if (slots != null && i < slots.Length && slots[i] != null && !string.IsNullOrEmpty(slots[i].title)) return slots[i].title;
-            return "스테이지 " + (i + 1);
+            var slot = GetSlot(i);
+            if (!string.IsNullOrEmpty(slot?.title)) return slot.title;
+            return slot?.stage != null ? slot.stage.title : "스테이지 " + (i + 1);
+        }
+
+        void Open(int i)
+        {
+            var slot = GetSlot(i);
+            if (slot?.stage == null || !Application.CanStreamedLevelBeLoaded(slot.scene)) return;
+            if (slot.lesson == null) { BeginWarp(i); return; }
+            popup.Show(new StageSelectPopup.Entry
+            {
+                letter = slot.letterImage,
+                itemName = slot.lesson.title,
+                item = slot.lesson.lessonItem,
+                lessonCleared = BrainHub.LessonCleared(slot.scene),
+                bestStars = StageProgress.BestStars(i),
+                totalStars = slot.stage.Map.StarsTotal,
+                openLesson = () => BeginWarp(i, true),
+                openStage = () => BeginWarp(i),
+            });
         }
 
         // ------------------------------------------------------------------ 워프: 조각 속 별 사이로 빨려 들어간다
@@ -484,21 +535,33 @@ namespace Dacapo
             BeginWarp(0);
         }
 
+        /// <summary>아직 안 깬 열린 조각의 안내 창(연습·본 스테이지 고르기)을 연다. practice면 바로 연습으로 워프 (자동 캡처용)</summary>
+        public void OpenNext(bool practice)
+        {
+            int i = 0;
+            for (int k = 0; k < pieces.Count; k++) if (pieces[k].open && !pieces[k].cleared) { i = k; break; }
+            if (practice) BeginWarp(i, true); else Open(i);
+        }
+
         /// <summary>지정한 조각으로 바로 워프를 시작한다 (테스트·자동 캡처용)</summary>
-        public void BeginWarp(int i)
+        public void BeginWarp(int i) => BeginWarp(i, false);
+
+        void BeginWarp(int i, bool practice)
         {
             if (warping || i < 0 || i >= pieces.Count) return;
+            var slot = GetSlot(i);
+            if (slot?.stage == null || (practice && slot.lesson == null)) return;
+            string target = practice ? StageSelection.TutorialScene : slot.scene;
+            if (!Application.CanStreamedLevelBeLoaded(target)) return;
+            popup.Hide();
             warping = true; wt = 0f; warpTarget = i; hovered = i;
             var pc = pieces[i];
             warpLetterPoint = pc.root.anchoredPosition;
             Vector3 world = letter.TransformPoint(warpLetterPoint);
             warpCenter = canvasRoot.InverseTransformPoint(world);
             // 게임 씬을 뒤에서 미리 불러 두고, 씬이 바뀌어도 이어지는 별줄을 띄운다 (어둡게 가리지 않는다)
-            var slot = slots != null && i < slots.Length ? slots[i] : null;
-            StageSelection.PendingStage = slot != null ? slot.stage : null;
-            StageSelection.CurrentIndex = i;
-            StageSelection.Arriving = true;
-            WarpStreaks.Begin(warpCenter, slot != null && !string.IsNullOrEmpty(slot.scene) ? slot.scene : "ItemShowcase", theme);
+            StageSelection.Select(i, slot.scene, practice ? slot.lesson : null);
+            WarpStreaks.Begin(warpCenter, target, theme);
             dim.transform.SetAsLastSibling();
         }
 

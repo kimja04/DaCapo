@@ -4,9 +4,10 @@ using UnityEngine;
 namespace Dacapo.V2
 {
     /// <summary>칸의 종류 (docs/prototype-v2.md 4장 맵 표기)</summary>
-    public enum CellKind : byte { Floor, Wall, Start, Star, DaCapo, Tie, Syncopation, Glissando, Repeat, PitchUp }
+    // Void(_) = 공백: 벽처럼 막히지만 화면에 그리지 않아 배경이 보인다.
+    public enum CellKind : byte { Floor, Wall, Start, Star, DaCapo, Tie, Syncopation, Glissando, Repeat, PitchUp, Void }
 
-    /// <summary>액티브 아이템. 값 순서가 인벤토리 슬롯 순서(숫자키 1~5)입니다.</summary>
+    /// <summary>액티브 아이템. 값은 스테이지 에셋과 아이템 데이터의 저장에 사용합니다.</summary>
     public enum ItemKind { DaCapo = 0, Tie = 1, Syncopation = 2, Glissando = 3, Repeat = 4 }
 
     /// <summary>규칙에 필요한 스테이지 값 (StarStage에서 복사)</summary>
@@ -105,6 +106,7 @@ namespace Dacapo.V2
                         case '>': kind = CellKind.Glissando; break;
                         case '@': kind = CellKind.Repeat; break;
                         case '^': kind = CellKind.PitchUp; break;
+                        case '_': kind = CellKind.Void; break;
                         default: kind = CellKind.Floor; unknown.Add(ch); break;
                     }
                     kinds[i] = kind;
@@ -168,7 +170,8 @@ namespace Dacapo.V2
         /// <summary>맵 밖은 벽으로 취급합니다.</summary>
         public CellKind KindAt(int x, int y) { return InBounds(x, y) ? kinds[y * Width + x] : CellKind.Wall; }
         public CellKind KindAt(int index) { return kinds[index]; }
-        public bool IsWalkable(int index) { return kinds[index] != CellKind.Wall; }
+        /// <summary>벽과 공백(_)은 걸을 수 없습니다.</summary>
+        public bool IsWalkable(int index) { return kinds[index] != CellKind.Wall && kinds[index] != CellKind.Void; }
 
         public int PickupCount { get { return cellOfPickup.Length; } }
         /// <summary>칸의 줍기 번호. 없으면 -1</summary>

@@ -11,15 +11,14 @@ namespace Dacapo.V2
     {
         public event Action UndoClicked;
         public event Action RetryClicked;
-        /// <summary>"목차로" 버튼 (스테이지 선택 화면에서 들어왔을 때만 보인다)</summary>
-        public event Action MenuClicked;
-        /// <summary>결과가 뜰 때 (별점). 스테이지를 깼다고 기록할 때 쓴다</summary>
-        public event Action<int> Shown;
-        RectTransform cardRt;
 
         StageTheme theme;
+        StarArt art;            // 그림 묶음이 있으면(Brain 스테이지) 별점 대신 편지 그림으로 보여 준다
         GameObject root;
         Text title, starsText, rating, progress;
+        RectTransform letterRow;
+        Action startStage;      // 연습 뒤 "본 스테이지 시작" (없으면 null)
+        bool startRequested;    // 버튼·Enter가 여러 번 눌려도 한 번만 시작한다
 
         /// <summary>모던 UI 완료 화면. 있으면 결과를 이 화면이 대신 보여 준다</summary>
         public StageCompleteView Modern;
@@ -29,14 +28,14 @@ namespace Dacapo.V2
         /// <summary>다른 화면(모던 완료 화면)의 버튼이 "다시 하기"를 부를 때</summary>
         public void RaiseRetry() { RetryClicked?.Invoke(); }
 
-        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme)
+        public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null, StarArt art = null)
         {
-            var panel = new StarResultPanel { theme = theme };
-            panel.Create(canvasRoot);
+            var panel = new StarResultPanel { theme = theme, art = art };
+            panel.Create(canvasRoot, returnToMap, startStage);
             return panel;
         }
 
-        void Create(RectTransform canvasRoot)
+        void Create(RectTransform canvasRoot, Action returnToMap, Action startStage)
         {
             var dim = UiFactory.Img("ResultDim", canvasRoot, null, theme.resultDim);
             UiFactory.Stretch(dim.rectTransform);
@@ -44,19 +43,37 @@ namespace Dacapo.V2
             root = dim.gameObject;
 
             var card = UiFactory.Img("Card", dim.rectTransform, SpriteFactory.RoundedRect(36), theme.resultCard, Image.Type.Sliced);
-            card.rectTransform.sizeDelta = new Vector2(760f, 520f);
+            card.rectTransform.sizeDelta = new Vector2(760f, startStage == null ? 520f : 710f);
             var border = UiFactory.Img("Border", card.rectTransform, SpriteFactory.RoundedOutline(36, 4), theme.resultBorder, Image.Type.Sliced);
             UiFactory.Stretch(border.rectTransform);
 
             title = Line(card.rectTransform, "Title", "완주!", 64, theme.textPrimary, 170f, FontStyle.Bold);
             starsText = Line(card.rectTransform, "Stars", "", 36, theme.textMuted, 90f, FontStyle.Normal);
             rating = Line(card.rectTransform, "Rating", "", 84, theme.starOn, 0f, FontStyle.Bold);
+            letterRow = UiFactory.Rect("Letters", card.rectTransform);   // 편지 그림 줄 (별점 자리)
+            letterRow.anchoredPosition = new Vector2(0f, 0f);
             progress = Line(card.rectTransform, "Progress", "", 24, theme.textMuted, -80f, FontStyle.Normal);
 
-            cardRt = card.rectTransform;
-            Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(-170f, -180f), theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
-            Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(170f, -180f), theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
+            float width = returnToMap == null ? 300f : 220f;
+            float undoX = returnToMap == null ? -170f : -236f;
+            float retryX = returnToMap == null ? 170f : 0f;
+            Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(undoX, -180f), width, theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
+            Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(retryX, -180f), width, theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
+            if (returnToMap != null)
+                Button(card.rectTransform, "MapSelectButton", "맵 선택", new Vector2(236f, -180f), width, theme.buttonFill, theme.textPrimary, returnToMap);
+            this.startStage = startStage;
+            if (startStage != null)
+                Button(card.rectTransform, "StartStage", "본 스테이지 시작 (Enter)", new Vector2(0f, -280f), 380f, theme.playFill, theme.playIcon, () => TryStartStage());
             root.SetActive(false);
+        }
+
+        /// <summary>결과 화면이 보이고 "본 스테이지 시작" 버튼이 있으면 본 스테이지로 넘어간다 (한 번만). Enter와 버튼이 함께 쓴다.</summary>
+        public bool TryStartStage()
+        {
+            if (startStage == null || !IsVisible || startRequested) return false;
+            startRequested = true;
+            startStage();
+            return true;
         }
 
         static Text Line(RectTransform parent, string name, string text, int size, Color color, float y, FontStyle style)
@@ -67,11 +84,11 @@ namespace Dacapo.V2
             return t;
         }
 
-        void Button(RectTransform parent, string name, string text, Vector2 pos, Color fill, Color textColor, Action onClick)
+        void Button(RectTransform parent, string name, string text, Vector2 pos, float width, Color fill, Color textColor, Action onClick)
         {
             var bg = UiFactory.Img(name, parent, SpriteFactory.RoundedRect(26), fill, Image.Type.Sliced);
             bg.raycastTarget = true;
-            bg.rectTransform.sizeDelta = new Vector2(300f, 84f);
+            bg.rectTransform.sizeDelta = new Vector2(width, 84f);
             bg.rectTransform.anchoredPosition = pos;
             var label = UiFactory.Label("Label", bg.rectTransform, text, 30, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(label.rectTransform);
@@ -83,27 +100,38 @@ namespace Dacapo.V2
 
         public void Show(int stars, int total, int ratingStars, int maxRating)
         {
-            if (Modern != null) { Modern.Show(stars, total, ratingStars, maxRating); Shown?.Invoke(ratingStars); return; }
+            if (Modern != null) { Modern.Show(stars, total, ratingStars, maxRating); return; }
             title.text = "완주!";
-            starsText.text = "별 " + stars + " / " + total;
-            string on = ColorUtility.ToHtmlStringRGB(theme.starOn), off = ColorUtility.ToHtmlStringRGB(theme.starOff);
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < maxRating; i++) sb.Append("<color=#").Append(i < ratingStars ? on : off).Append(">★</color>");
-            rating.text = sb.ToString();
-            progress.text = "경로 재생은 6단계에서 추가됩니다";
+            for (int i = letterRow.childCount - 1; i >= 0; i--)
+            {
+                var old = letterRow.GetChild(i).gameObject;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(old); else UnityEngine.Object.DestroyImmediate(old);
+            }
+            if (art != null && art.star != null)
+            {
+                // Brain 스테이지: 편지(별) 수로 통일. 허브 선택 창의 편지 칸과 같은 값(얻은 편지 수)이다
+                starsText.text = "편지 " + stars + " / " + total;
+                rating.text = "";
+                const float size = 84f, gap = 16f;
+                float left = -(total - 1) * (size + gap) * 0.5f;
+                for (int i = 0; i < total; i++)
+                {
+                    var img = UiFactory.Img("Letter" + (i + 1), letterRow, art.star, i < stars ? Color.white : new Color(0.22f, 0.22f, 0.22f, 0.95f));
+                    img.preserveAspect = true;
+                    img.rectTransform.sizeDelta = new Vector2(size, size);
+                    img.rectTransform.anchoredPosition = new Vector2(left + i * (size + gap), 0f);
+                }
+            }
+            else
+            {
+                starsText.text = "별 " + stars + " / " + total;
+                string on = ColorUtility.ToHtmlStringRGB(theme.starOn), off = ColorUtility.ToHtmlStringRGB(theme.starOff);
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < maxRating; i++) sb.Append("<color=#").Append(i < ratingStars ? on : off).Append(">★</color>");
+                rating.text = sb.ToString();
+            }
+            progress.text = "";
             root.SetActive(true);
-            Shown?.Invoke(ratingStars);
-        }
-
-        /// <summary>세 번째 버튼 "목차로"를 더한다. 버튼 셋이 한 줄에 들어가게 자리를 다시 잡는다</summary>
-        public void EnableMenu()
-        {
-            if (cardRt == null || cardRt.Find("MenuButton") != null) return;
-            var undo = (RectTransform)cardRt.Find("UndoButton"); var retry = (RectTransform)cardRt.Find("RetryButton");
-            foreach (var b in new[] { undo, retry }) if (b != null) b.sizeDelta = new Vector2(220f, 84f);
-            if (undo != null) undo.anchoredPosition = new Vector2(-240f, -180f);
-            if (retry != null) retry.anchoredPosition = new Vector2(0f, -180f);
-            Button(cardRt, "MenuButton", "목차로", new Vector2(240f, -180f), theme.buttonFill, theme.textPrimary, () => MenuClicked?.Invoke());
         }
 
         /// <summary>재생 진행 표시 (6단계)</summary>

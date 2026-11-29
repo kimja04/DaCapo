@@ -8,6 +8,8 @@ namespace Dacapo.V2
     public sealed class PlacementSettings
     {
         public float[,] Affinity;
+        /// <summary>집 코드의 도수 (출발 칸, StarTonic이면 별 칸도). 범위를 벗어나면 1</summary>
+        public int Tonic = 1;
         public bool StarTonic;
         public float MaxShare;
         public int MaxAttempts;
@@ -28,7 +30,7 @@ namespace Dacapo.V2
     /// <summary>
     /// 규칙 기반 무작위 코드 배치 (docs/prototype-v2.md 5장).
     /// 1) 시드를 정한다 (같은 시드 = 같은 배치).
-    /// 2) 출발 칸은 1도, 별 칸도 1도(StarTonic).
+    /// 2) 출발 칸은 집 코드(Tonic, 기본 1도), 별 칸도 집 코드(StarTonic).
     /// 3) 나머지 칸은 출발 칸에서 걸어서 가까운 순서(같으면 위→아래, 왼쪽→오른쪽, 걸어서 못 가는 칸은 맨해튼 거리로 맨 뒤)로 정한다.
     ///    후보 도수의 가중치 = 이미 정해진 상하좌우 이웃들과의 친화도를 곱한 값. 가중치에 비례해 고른다.
     /// 4) 모든 도수가 한 번 이상, 한 도수가 MaxShare 이하인지 검사하고, 아니면 시드를 1 올려 다시 만든다.
@@ -94,11 +96,12 @@ namespace Dacapo.V2
             var d = new int[m.Width, m.Height];
             if (n <= 0) return d;
             var fixedCell = new bool[m.CellCount];
+            int tonic = s.Tonic >= 1 && s.Tonic <= n ? s.Tonic : 1;
             var start = m.CellOf(m.StartIndex);
-            d[start.x, start.y] = 1; fixedCell[m.StartIndex] = true;
+            d[start.x, start.y] = tonic; fixedCell[m.StartIndex] = true;
             if (s.StarTonic)
                 for (int i = 0; i < m.CellCount; i++)
-                    if (m.KindAt(i) == CellKind.Star) { var c = m.CellOf(i); d[c.x, c.y] = 1; fixedCell[i] = true; }
+                    if (m.KindAt(i) == CellKind.Star) { var c = m.CellOf(i); d[c.x, c.y] = tonic; fixedCell[i] = true; }
 
             var weights = new double[n + 1];
             foreach (int i in order)
@@ -139,7 +142,7 @@ namespace Dacapo.V2
             for (int y = 0; y < m.Height; y++)
                 for (int x = 0; x < m.Width; x++)
                 {
-                    if (m.KindAt(x, y) == CellKind.Wall) continue;
+                    if (!m.IsWalkable(m.Index(x, y))) continue;
                     total++;
                     int v = d[x, y];
                     if (v >= 1 && v <= n) counts[v]++;
@@ -175,7 +178,7 @@ namespace Dacapo.V2
             for (int y = 0; y < m.Height; y++)
                 for (int x = 0; x < m.Width; x++)
                 {
-                    if (m.KindAt(x, y) == CellKind.Wall) continue;
+                    if (!m.IsWalkable(m.Index(x, y))) continue;
                     char ch = lines[y][x];
                     int v = ch >= '1' && ch <= '9' ? ch - '0' : 0;
                     if (v > n) v = 0;

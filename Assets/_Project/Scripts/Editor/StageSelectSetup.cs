@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using Dacapo.V2;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -11,7 +11,9 @@ namespace Dacapo.EditorTools
     {
         public const string ScenePath = "Assets/_Project/Scenes/StageSelect.unity";
         const string ThemePath = "Assets/_Project/Data/Themes/Theme_Night.asset";
-        const string StagePath = "Assets/_Project/Data/Stages/V2/ItemShowcase.asset";
+        const string StageFolder = "Assets/_Project/Data/Stages/V2/Brain/";
+        const string ArtPath = "Assets/_Project/Data/Art/V2/StarArt_Concept.asset";
+        static readonly string[] Lessons = { "BrainLessonTie", "BrainLessonGlissando", "BrainLessonSyncopation", "BrainLessonRepeat", "BrainTutorial" };
 
         [MenuItem("Dacapo/UI/Build Stage Select Scene")]
         public static void Build()
@@ -29,11 +31,20 @@ namespace Dacapo.EditorTools
 
             var view = new GameObject("StageSelect").AddComponent<StageSelectView>();
             view.theme = theme;
-            // 팀원 스테이지가 들어오기 전까지는 다섯 조각 모두 아이템 확인판 스테이지로 연결해 둔다
-            var stage = AssetDatabase.LoadAssetAtPath<ScriptableObject>(StagePath);
+            view.art = AssetDatabase.LoadAssetAtPath<StarArt>(ArtPath);
             view.slots = new StageSelectView.Slot[StageProgress.Count];
             for (int i = 0; i < view.slots.Length; i++)
-                view.slots[i] = new StageSelectView.Slot { title = "스테이지 " + (i + 1), stage = stage, scene = "ItemShowcase" };
+            {
+                string number = (i + 1).ToString("D2");
+                string stage = "BrainStage" + number;
+                view.slots[i] = new StageSelectView.Slot
+                {
+                    stage = AssetDatabase.LoadAssetAtPath<StarStage>(StageFolder + stage + ".asset"),
+                    lesson = AssetDatabase.LoadAssetAtPath<StarStage>(StageFolder + Lessons[i] + ".asset"),
+                    letterImage = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_Project/Art/Concept/Letters/stage_letter_" + number + ".png"),
+                    scene = stage,
+                };
+            }
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuild(ScenePath, 1);

@@ -25,7 +25,7 @@ namespace Dacapo.V2.EditorTools
             Check("박·마디 경계 계산 (110BPM, 루프 뒤 구간 포함)", Clock);
             Check("패턴: 직전 패턴 피하기", Patterns);
             Check("조준: 붙임줄·글리산도 방향, 글리산도 경로 강조, 클릭, 취소", AimTieGlide);
-            Check("조준: 당김음 후보 중 하나를 진하게 표시하고 방향키·클릭으로 착지 지정", AimKnight);
+            Check("조준: 당김음 방향 세 번, 입력 순서, 잘못된 방향, 클릭과 조준 취소", AimKnight);
             Check("당김음: 경로를 따라 이동하고 착지할 때만 소비·수집·기록, 취소와 Undo", SyncopationTravel);
             Check("아이템 이동 연출 계획: 되감기·글리산도·붙임줄·복귀의 경로와 박 맞춤, 소리 시각", ItemTravelPlans);
             Check("조준: 대상 없으면 들어가지 않음, 다카포·도돌이표는 조준 없음", AimNoTarget);
@@ -113,36 +113,31 @@ namespace Dacapo.V2.EditorTools
             var p = new StarPuzzle(Map(".....|.....|..SN.|.....|.....", 20));
             Require(p.TryMove(Direction.Right), "당김음 줍기");
             var aim = new AimState();
-            Require(aim.Begin(p, ItemKind.Syncopation) && aim.Targets.Count == 6, "대상 6곳");
-            Require(aim.Selected.HasValue && aim.Targets.Contains(aim.Selected.Value) && aim.Path.Count == 0, "후보 하나가 골라져 있음");
-            // 위쪽으로 계속 옮기면 가장 위 후보에서 멈춘다. 옮길 수 없으면 선택이 그대로
-            for (int i = 0; i < 8 && aim.OnDirection(p, Direction.Up); i++) { }
-            Require(aim.Selected.Value.y == 0 && !aim.OnDirection(p, Direction.Up) && aim.Selected.Value.y == 0, "위로 옮기기: 맨 위 후보에서 멈춤 " + aim.Selected);
-            Require(aim.OnDirection(p, Direction.Down) && aim.Selected.Value.y > 0, "아래로 옮기면 다른 후보");
-            Require(aim.OnDirection(p, Direction.Up) && aim.Selected.Value.y == 0, "위로 되돌아옴 " + aim.Selected);
-            Require(SelectCell(aim, p, new Vector2Int(1, 1)) && aim.Selected == new Vector2Int(1, 1), "방향키로 아무 후보나 고를 수 있음");
-            Require(SelectCell(aim, p, new Vector2Int(4, 4)) && aim.Selected == new Vector2Int(4, 4), "반대편 후보도 고를 수 있음");
-            Require(aim.OnClick(new Vector2Int(4, 0)) == new Vector2Int(4, 0) && aim.OnClick(new Vector2Int(0, 0)) == null, "클릭은 후보 칸만");
-        }
-
-        // 조준을 새로 시작해서 방향키 몇 번(4번 이하)으로 target 후보까지 선택이 옮겨지는지 본다 (검사용)
-        static bool SelectCell(AimState aim, StarPuzzle p, Vector2Int target)
-        {
-            var item = aim.Item.Value;
-            var dirs = new[] { Direction.Up, Direction.Down, Direction.Left, Direction.Right };
-            for (int length = 0; length <= 4; length++)
+            var target = new Vector2Int(1, 1);
+            var patterns = new[]
             {
-                int combos = 1;
-                for (int i = 0; i < length; i++) combos *= 4;
-                for (int c = 0; c < combos; c++)
+                new[] { Direction.Left, Direction.Up, Direction.Left },
+                new[] { Direction.Left, Direction.Left, Direction.Up },
+                new[] { Direction.Up, Direction.Left, Direction.Left }
+            };
+            foreach (var pattern in patterns)
+            {
+                Require(aim.Begin(p, ItemKind.Syncopation) && aim.VisibleTargets.Count == 6 && !aim.Selected.HasValue, "당김음 후보 표시");
+                for (int i = 0; i < pattern.Length; i++)
                 {
-                    aim.Begin(p, item);
-                    int rest = c;
-                    for (int i = 0; i < length; i++) { aim.OnDirection(p, dirs[rest % 4]); rest /= 4; }
-                    if (aim.Selected == target) return true;
+                    Require(aim.OnDirection(p, pattern[i]) && aim.Path.Count == i + 1, "경로 입력 표시");
+                    Require(p.Current == new Vector2Int(3, 2), "조준 중 실제 위치 유지");
+                    if (i < 2) Require(!aim.Selected.HasValue, "세 번째 입력 전에는 착지하지 않음");
                 }
+                Require(aim.Selected == target && aim.VisibleTargets.Count == 1, "세 입력 순서 모두 같은 착지점");
             }
-            return false;
+
+            aim.Begin(p, ItemKind.Syncopation);
+            Require(aim.OnDirection(p, Direction.Left), "첫 방향 입력");
+            Require(!aim.OnDirection(p, Direction.Right) && aim.Path.Count == 1, "반대 방향은 경로를 바꾸지 않음");
+            Require(aim.OnClick(target) == target && aim.OnClick(new Vector2Int(0, 0)) == null, "클릭은 후보 칸만");
+            aim.Cancel();
+            Require(!aim.Active && aim.Path.Count == 0, "취소 시 경로 초기화");
         }
 
         static void SyncopationTravel()
@@ -176,9 +171,10 @@ namespace Dacapo.V2.EditorTools
                 void Begin()
                 {
                     Require(controller.Aim.Begin(p, ItemKind.Syncopation), "조준 시작");
-                    Require(SelectCell(controller.Aim, p, target), "방향키로 도착 칸 고름");
-                    Require(Plan() == null && p.Records.Count == 1, "고르기만 해서는 사용되지 않음");
-                    Invoke("SelectItem", ItemKind.Syncopation);   // 같은 숫자키 한 번 더 = 사용
+                    Invoke("AimDirection", Direction.Left);
+                    Invoke("AimDirection", Direction.Up);
+                    Require(Plan() == null && p.Records.Count == 1, "두 번째 입력까지 이동하지 않음");
+                    Invoke("AimDirection", Direction.Left);
                 }
 
                 Begin();
@@ -189,7 +185,7 @@ namespace Dacapo.V2.EditorTools
                 AdvanceAt((plan.Times[0] + plan.Times[1]) * 0.5);
                 Vector2 middle = player.anchoredPosition;
                 Require(Mathf.Abs(middle.x - 250f) < 0.01f && Mathf.Abs(middle.y + 138f) < 0.01f &&   // 두 칸 가운데에서 칸의 62%만큼 위로 솟아 있음
-                    
+
                     p.Current == origin && p.Records.Count == 1, "이동 표시가 포물선 한가운데에 있지 않음");
                 Invoke("Undo");
                 Require(!layer.gameObject.activeSelf && originPlayer.enabled && p.Current == origin &&
@@ -246,14 +242,25 @@ namespace Dacapo.V2.EditorTools
             Require(plan != null && plan.Cells.Length == 6 && plan.Sounds.Count == 5, "글리산도: 5칸, 소리 5번 (" + (plan != null ? plan.Sounds.Count : -1) + ")");
             for (int i = 0; i < plan.Sounds.Count; i++)
             {
-                Require(plan.Sounds[i].Cell == new Vector2Int(2 + i, 0) && OnGrid(plan.Sounds[i].Time, 2), "글리산도 소리 " + i + ": 칸과 박 경계");
-                if (i > 0) Require(Math.Abs(plan.Sounds[i].Time - plan.Sounds[i - 1].Time - 0.25) < 1e-6, "글리산도: 8분음표 간격");
+                Require(plan.Sounds[i].Cell == new Vector2Int(2 + i, 0) && OnGrid(plan.Sounds[i].Time, 16), "글리산도 소리 " + i + ": 칸과 박 경계");
+                if (i > 0) Require(Math.Abs(plan.Sounds[i].Time - plan.Sounds[i - 1].Time - 0.09375) < 1e-6, "짧은 글리산도도 3/16박 간격");
             }
             Require(plan.Flash[1] && plan.Flash[5] && plan.Styles[2] == TravelStyle.Glide, "글리산도: 칸마다 번쩍");
+            var singleGlide = new StarPuzzle(Map("S>."));
+            Require(singleGlide.TryMove(Direction.Right), "한 칸 글리산도 줍기");
+            plan = StarTravel.Plan(singleGlide, ItemKind.Glissando, new Vector2Int(2, 0), FakeTiming(10.0), FakeSettings);
+            Require(plan != null && plan.Sounds.Count == 1 && OnGrid(plan.EndTime, 16) &&
+                plan.EndTime - plan.StartTime <= 0.132, "한 칸도 바로 미끄러지고 도착에 소리가 맞음");
             var longGlide = new StarPuzzle(Map("S>............|..............", 40));
             Require(longGlide.TryMove(Direction.Right), "긴 글리산도 줍기");
             plan = StarTravel.Plan(longGlide, ItemKind.Glissando, new Vector2Int(13, 0), FakeTiming(10.0), FakeSettings);
-            Require(plan != null && plan.Sounds.Count == 12 && Math.Abs(plan.Sounds[1].Time - plan.Sounds[0].Time - 0.125) < 1e-6, "긴 글리산도: 16분음표 간격");
+            Require(plan != null && plan.Sounds.Count == 12 && OnGrid(plan.Sounds[1].Time, 16) &&
+                Math.Abs(plan.Sounds[1].Time - plan.Sounds[0].Time - 0.09375) < 1e-6, "긴 글리산도: 3/16박 간격");
+
+            var noGrid = FakeTiming(10.0);
+            noGrid.Grid = null;
+            plan = StarTravel.Plan(g, ItemKind.Glissando, new Vector2Int(6, 0), noGrid, FakeSettings);
+            Require(Math.Abs(plan.Times[2] - plan.Times[1] - 0.046875) < 1e-6, "백킹 없이도 짧은 칸 이동 간격을 단축");
 
             // 붙임줄: 건너뛰는 한 구간, 도착 때 소리 한 번
             var tp = new StarPuzzle(Map("S~#..|....."));
@@ -293,7 +300,7 @@ namespace Dacapo.V2.EditorTools
             {
                 string g; Color c;
                 bool has = StarVisuals.CellGlyph(k, out g, out c);
-                bool should = k != CellKind.Floor && k != CellKind.Wall && k != CellKind.Start;
+                bool should = k != CellKind.Floor && k != CellKind.Wall && k != CellKind.Start && k != CellKind.Void;
                 Require(has == should && (!has || !string.IsNullOrEmpty(g)), "글자: " + k);
             }
             foreach (ItemKind i in Enum.GetValues(typeof(ItemKind)))

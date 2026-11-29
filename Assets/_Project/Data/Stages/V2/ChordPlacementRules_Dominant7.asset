@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf89c4eb12444da9b0b0ce4ed2cadfe8, type: 3}
+  m_Name: ChordPlacementRules_Dominant7
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.ChordPlacementRules
+  pairs:
+  - a: 1
+    b: 2
+    affinity: 3
+  - a: 2
+    b: 3
+    affinity: 3
+  - a: 3
+    b: 4
+    affinity: 3
+  - a: 4
+    b: 5
+    affinity: 3
+  - a: 5
+    b: 6
+    affinity: 3
+  - a: 1
+    b: 3
+    affinity: 1
+  - a: 1
+    b: 4
+    affinity: 1
+  - a: 1
+    b: 5
+    affinity: 1
+  - a: 1
+    b: 6
+    affinity: 1
+  - a: 2
+    b: 4
+    affinity: 1
+  - a: 2
+    b: 5
+    affinity: 1
+  - a: 2
+    b: 6
+    affinity: 1
+  - a: 3
+    b: 5
+    affinity: 1
+  - a: 3
+    b: 6
+    affinity: 1
+  - a: 4
+    b: 6
+    affinity: 1
+  sameChord: 0.1
+  unlisted: 1
+  chords:
+  - D7
+  - G7
+  - C7
+  - F7
+  - Bb7
+  - Eb7
+  starCellsTonic: 1
+  maxShare: 0.35
+  maxAttempts: 200

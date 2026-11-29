@@ -26,8 +26,14 @@ MonoBehaviour:
   - Abmaj7
   - Bb7
   - Cm7
+  homeChord: 
   chordLengthBeats: 5
+  fillLengthBeats: 0
+  chordStepBeats: 4
   defaultInstrument: piano
+  chordRules: {fileID: 0}
+  drumLoopBars: 4
+  drumFillBars: 1
   backingGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   chordsGroup: {fileID: -5012824528245185323, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
@@ -38,34 +44,42 @@ MonoBehaviour:
   sfxHard: {fileID: 8300000, guid: 27a4b7cb3fab6a740a7cb9b8eabedfbf, type: 3}
   backingFull: {fileID: 8300000, guid: 84ea580b6bf07824f866175dbda4a69a, type: 3}
   backingDrums: {fileID: 8300000, guid: f8a49e21c9dde9147bbdc16762f01b77, type: 3}
+  drumLoops: []
+  drumFills: []
   chordClips:
   - instrument: piano
     chord: Abmaj7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: 24daa0441825a3f498cfdd84815974d7, type: 3}
   - instrument: piano
     chord: Bb7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: 262bccbd87276af4992fffebb0ef0a72, type: 3}
   - instrument: piano
     chord: Cm7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: c27a460c90090cc4ab50e7c904e82c5d, type: 3}
   - instrument: piano
     chord: Ebmaj7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: 880218c9a836369419b2a1c3958f146e, type: 3}
   - instrument: piano
     chord: Fm7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: 4e2830fe5426e2a4a8e8130a0ed36bfc, type: 3}
   - instrument: piano
     chord: Gm7
     pattern: a
     high: 0
+    part: 0
     clip: {fileID: 8300000, guid: d5c4a89d0fc61d74b9db87fcad25d02b, type: 3}

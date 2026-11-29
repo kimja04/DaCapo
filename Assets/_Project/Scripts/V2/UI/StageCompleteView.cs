@@ -41,9 +41,8 @@ namespace Dacapo.V2
 
         // 내가 만든 곡
         readonly List<Vector2Int> cells = new List<Vector2Int>();
-        readonly List<bool> highs = new List<bool>();
         readonly List<double> times = new List<double>();
-        int scheduled;
+        double silentReplayEnd;
         Image comet, cometHalo;
         readonly List<Image> flares = new List<Image>();
         readonly List<float> flareAge = new List<float>();
@@ -128,17 +127,6 @@ namespace Dacapo.V2
 
         void BuildReplay()
         {
-            cells.Clear(); highs.Clear();
-            var map = puzzle.Map;
-            var records = puzzle.Records;
-            if (records.Count > 0) { cells.Add(map.CellOf(records[0].From)); highs.Add(false); }
-            else { cells.Add(puzzle.Current); highs.Add(false); }
-            foreach (var r in records)
-            {
-                if (r.Kind == ActionKind.RepeatStart) continue;
-                for (int i = 0; i < r.Cells.Length; i++) { cells.Add(map.CellOf(r.Cells[i])); highs.Add(r.IsHigh(i)); }
-            }
-
             // 맵 격자 위에 겹치는 층: 왼쪽 위가 (0,0), 아래로 -y (StarBoardView 칸 좌표와 같다)
             var grid = board.GridRect;
             pathLayer = UiFactory.Rect("SongReplay", grid);
@@ -157,20 +145,52 @@ namespace Dacapo.V2
         void StartReplay()
         {
             phase = Phase.Replay; t = 0f;
-            times.Clear(); scheduled = 0; litCount = 0;
+            cells.Clear(); times.Clear(); litCount = 0;
+            silentReplayEnd = double.PositiveInfinity;
             foreach (var f in flares) if (f != null) Destroy(f.gameObject);
             flares.Clear(); flareAge.Clear();
-            // 한 칸에 한 박. 길이 길면 반 박, 더 길면 4분의 1박으로 (다시 듣기가 8초 안쪽이 되게). 소리가 준비 안 됐으면 시계만 쓴다
-            double beat = audioOut != null ? audioOut.BeatSeconds : 0.55;
-            int div = 1;
-            while (div < 4 && cells.Count * beat / div > 8.0) div *= 2;
-            double step = beat / div;
-            double now = AudioSettings.dspTime;
-            double start = audioOut != null && audioOut.GridReady ? audioOut.GridTime(now + 0.35, div) : now + 0.35;
-            for (int i = 0; i < cells.Count; i++) times.Add(start + i * step);
+            if (audioOut != null && audioOut.Ready)
+                audioOut.BeginReplay(puzzle, null, FinishReplay, SetReplayTimeline);
+            else
+                StartSilentReplay();
             caption.text = "내가 만든 곡  ·  Space 건너뛰기";
             if (ratingGroup != null && sky != null) { sky.ReleaseStars(ratingGroup); sky.ReleaseStars(countGroup); ratingGroup = countGroup = null; }
             SetResultVisible(false);
+        }
+
+        void SetReplayTimeline(double start, IReadOnlyList<StarAudio.ReplayNote> notes)
+        {
+            foreach (var note in notes)
+            {
+                cells.Add(note.Cell);
+                times.Add(start + note.Offset);
+            }
+        }
+
+        void StartSilentReplay()
+        {
+            double when = AudioSettings.dspTime + StarAudio.ReplayDelaySeconds;
+            double beat = (audioOut != null ? audioOut.BeatSeconds : 60.0 / 110.0) / StarAudio.ReplaySpeed;
+            foreach (var record in puzzle.Records)
+            {
+                for (int i = 0; i < record.Cells.Length; i++)
+                {
+                    cells.Add(puzzle.Map.CellOf(record.Cells[i]));
+                    times.Add(when);
+                    when += i == record.Cells.Length - 1 ? beat : beat / 4.0;
+                }
+            }
+            silentReplayEnd = when;
+        }
+
+        void FinishReplay()
+        {
+            if (phase != Phase.Replay) return;
+            comet.color = A(comet.color, 0f);
+            cometHalo.color = A(cometHalo.color, 0f);
+            phase = Phase.Result;
+            t = 0f;
+            caption.text = "완주";
         }
 
         void UpdateReplay(float dt)
@@ -183,20 +203,21 @@ namespace Dacapo.V2
             caption.color = A(theme.textPrimary, Mathf.MoveTowards(caption.color.a, 0.6f, dt * 2f));
 
             double now = AudioSettings.dspTime;
-            // 코드는 조금 앞서 예약한다 (박에 정확히 맞게)
-            while (scheduled < cells.Count && times[scheduled] < now + 0.12)
+            if (SkipPressed())
             {
-                if (audioOut != null && times[scheduled] >= now - 0.02) audioOut.PlayChordAt(cells[scheduled], highs[scheduled], times[scheduled]);
-                scheduled++;
+                audioOut?.SkipReplay();
+                FinishReplay();
+                return;
             }
+            if (now >= silentReplayEnd) { FinishReplay(); return; }
+            if (times.Count == 0 || now < times[0]) return;
             // 빛: 지금 박과 다음 박 사이를 미끄러진다. 칸에 닿을 때마다 그 별이 번쩍
             int i = 0;
             while (i + 1 < times.Count && times[i + 1] <= now) i++;
             while (litCount < times.Count && times[litCount] <= now) { Flare(cells[litCount]); litCount++; }
             float cs = CellSize;
             Vector2 pos;
-            if (now < times[0]) pos = CellPos(cells[0]);
-            else if (i + 1 < times.Count)
+            if (i + 1 < times.Count)
             {
                 float f = (float)((now - times[i]) / Math.Max(1e-3, times[i + 1] - times[i]));
                 f = f * f * (3f - 2f * f);
@@ -211,15 +232,6 @@ namespace Dacapo.V2
             comet.color = A(Color.white, 0.95f * on);
             cometHalo.color = A(cometHalo.color, 0.55f * on * theme.glowStrength);
             UpdateFlares(dt);
-
-            bool skip = SkipPressed();
-            if (now > times[times.Count - 1] + 0.7 || skip)
-            {
-                if (skip && audioOut != null) audioOut.OnUndoOrReset();   // 남은 예약 코드 멈춤
-                comet.color = A(comet.color, 0f); cometHalo.color = A(cometHalo.color, 0f);
-                phase = Phase.Result; t = 0f;
-                caption.text = "완주";
-            }
         }
 
         void Flare(Vector2Int c)
@@ -247,7 +259,7 @@ namespace Dacapo.V2
         {
             if (t < 0.4f) return false;
             var kb = Keyboard.current; var mouse = Mouse.current;
-            return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) || (mouse != null && mouse.leftButton.wasPressedThisFrame);
+            return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)) || (mouse != null && mouse.leftButton.wasPressedThisFrame);
         }
 
         // ------------------------------------------------------------------ 2)·3)·4) 결과, 편지 조각, 버튼

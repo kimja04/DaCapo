@@ -238,25 +238,47 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1e5bc8954571242d69762e037e5c234e, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StageSelectView
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
+  art: {fileID: 11400000, guid: 5f15646eb9c6cf343a65f2f1875f93df, type: 2}
+  defaultClearedNodeImage: {fileID: 0}
   slots:
-  - title: "\uC2A4\uD14C\uC774\uC9C0 1"
-    stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
-    scene: ItemShowcase
-  - title: "\uC5F0\uC2B5 \uC2A4\uD14C\uC774\uC9C0"
-    stage: {fileID: 11400000, guid: 2bbdd1c1e4d7248d9a613d1b8c5daf7a, type: 2}
-    scene: ItemShowcase
-  - title: "\uC2A4\uD14C\uC774\uC9C0 3"
-    stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
-    scene: ItemShowcase
-  - title: "\uC2A4\uD14C\uC774\uC9C0 4"
-    stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
-    scene: ItemShowcase
-  - title: "\uC2A4\uD14C\uC774\uC9C0 5"
-    stage: {fileID: 11400000, guid: 77cd092d89ef42bd869deb010a37cb02, type: 2}
-    scene: ItemShowcase
+  - title:
+    stage: {fileID: 11400000, guid: 6911803b7bcf47a3a207044a5443f176, type: 2}
+    lesson: {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
+    letterImage: {fileID: 21300000, guid: 04a3b0ce160fff54faf16004deef59ec, type: 3}
+    nodeImage: {fileID: 0}
+    clearedNodeImage: {fileID: 0}
+    scene: BrainStage01
+  - title:
+    stage: {fileID: 11400000, guid: f80294bb5093415fb5ca07deb88ca427, type: 2}
+    lesson: {fileID: 11400000, guid: b28477de086545f8af61a5be35b59f90, type: 2}
+    letterImage: {fileID: 21300000, guid: 60e098e99a031164c9dbde804b5d733a, type: 3}
+    nodeImage: {fileID: 0}
+    clearedNodeImage: {fileID: 0}
+    scene: BrainStage02
+  - title:
+    stage: {fileID: 11400000, guid: 3c33d2aee5fe4e7a80011776b59b7808, type: 2}
+    lesson: {fileID: 11400000, guid: ab3e5dfa09ba4c08bd6c21143dc2a143, type: 2}
+    letterImage: {fileID: 21300000, guid: 0471e5d44c5501444b794cbe572b2d2b, type: 3}
+    nodeImage: {fileID: 0}
+    clearedNodeImage: {fileID: 0}
+    scene: BrainStage03
+  - title:
+    stage: {fileID: 11400000, guid: 68c395e3e7854b8e96095a4dd895acc5, type: 2}
+    lesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
+    letterImage: {fileID: 21300000, guid: 9b8bdb6de75751b42ac2eec80409571c, type: 3}
+    nodeImage: {fileID: 0}
+    clearedNodeImage: {fileID: 0}
+    scene: BrainStage04
+  - title:
+    stage: {fileID: 11400000, guid: 50db3436b4244f97b7968d02d679714d, type: 2}
+    lesson: {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
+    letterImage: {fileID: 21300000, guid: b3c7f8604e2f1ac4180ae2fb5477319d, type: 3}
+    nodeImage: {fileID: 0}
+    clearedNodeImage: {fileID: 0}
+    scene: BrainStage05
 --- !u!4 &1064491215
 Transform:
   m_ObjectHideFlags: 0

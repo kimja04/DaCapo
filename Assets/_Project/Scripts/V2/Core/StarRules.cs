@@ -165,6 +165,11 @@ namespace Dacapo.V2
 
         static readonly int[] scratch = new int[MaxTargets];
 
+        public static bool CanCancelRepeat(StarMap m, in StarState s)
+        {
+            return !s.Finished && s.InExcursion && s.ExcursionLeft == m.Settings.repeatMaxMoves;
+        }
+
         /// <summary>대상이 하나라도 있는지 (스레드 하나에서만 호출)</summary>
         public static bool Any(StarMap m, in StarState s, ActionKind kind) { return Targets(m, s, kind, scratch) > 0; }
 
@@ -186,6 +191,8 @@ namespace Dacapo.V2
             result.Clear();
             for (int k = 0; k <= (int)ActionKind.RepeatReturn; k++)
             {
+                // 제자리에서 취소하면 시작 전 상태로 돌아가므로 탐색할 경로가 되지 않는다.
+                if ((ActionKind)k == ActionKind.RepeatReturn && CanCancelRepeat(m, s)) continue;
                 int n = Targets(m, s, (ActionKind)k, buffer);
                 for (int i = 0; i < n; i++) result.Add(new StarAction((ActionKind)k, buffer[i]));
             }

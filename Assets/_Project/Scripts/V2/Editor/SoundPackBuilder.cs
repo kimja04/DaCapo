@@ -11,8 +11,8 @@ namespace Dacapo.V2.EditorTools
     /// Assets/_Project/Audio/Packs/ 아래 폴더마다:
     ///  1) 팩 에셋(&lt;폴더&gt;/&lt;폴더이름&gt;.asset)이 없으면 만듭니다. 직접 적는 값(bpm, 대응표 등)은 건드리지 않습니다.
     ///  2) wav 파일 이름을 해석해 자동으로 채우는 값(백킹, 코드 음원 목록)을 다시 채웁니다.
-    ///  3) 가져오기 설정을 맞춥니다: Normalize 끔, Preload 켬, 코드 파일은 Decompress On Load (PitchAudio가 읽을 수 있게).
-    ///  4) 문제를 Console에 알려 줍니다 (이름 규칙, 대응표에 없는 코드, 길이·샘플레이트, 빠진 코드).
+    ///  3) 가져오기 설정을 맞춥니다: Normalize 끔, Preload 켬, 코드·드럼 루프·필인 파일은 Decompress On Load (PitchAudio가 읽을 수 있게).
+    ///  4) 문제를 Console에 알려 줍니다 (이름 규칙, 대응표에 없는 코드, 길이·샘플레이트, 빠진 코드, main/fill, 드럼 길이, 집 코드, 친화도 표의 코드 순서).
     /// 마지막으로 모든 팩을 StarSoundSettings의 Packs(F9 전환 목록)에 넣습니다.
     /// </summary>
     public static class SoundPackBuilder
@@ -88,6 +88,7 @@ namespace Dacapo.V2.EditorTools
                     importNotes.Add("wav가 아닌 오디오 파일은 쓰지 않습니다: " + Path.GetFileName(path));
                     continue;
                 }
+                // 긴 백킹만 Load Type을 그대로 둔다. 코드·드럼 루프·필인은 Decompress On Load (예약 재생을 샘플 단위로 맞추고, PitchAudio가 읽을 수 있게)
                 bool isBacking = file == SoundPackScan.BackingFull || file == SoundPackScan.BackingDrums;
                 string note = FixImport(path, !isBacking);
                 if (note != null) importNotes.Add(note);
@@ -97,7 +98,7 @@ namespace Dacapo.V2.EditorTools
                 infos.Add(new PackFileInfo { fileName = file, frequency = clip.frequency, channels = clip.channels, samples = clip.samples, lengthSeconds = clip.length });
             }
 
-            var result = SoundPackScan.Analyze(infos, pack.degreeChords, pack.bpm, pack.chordLengthBeats);
+            var result = SoundPackScan.Analyze(infos, PackScanSettings.Of(pack));
             pack.backingFull = result.BackingFullFile != null ? clips[result.BackingFullFile] : null;
             pack.backingDrums = result.BackingDrumsFile != null ? clips[result.BackingDrumsFile] : null;
             pack.chordClips.Clear();
@@ -106,13 +107,26 @@ namespace Dacapo.V2.EditorTools
                 pair.Value.clip = clips[pair.Key];
                 pack.chordClips.Add(pair.Value);
             }
+            pack.drumLoops.Clear();
+            foreach (var pair in result.DrumLoops) { pair.Value.clip = clips[pair.Key]; pack.drumLoops.Add(pair.Value); }
+            pack.drumLoops.Sort((a, b) => string.CompareOrdinal(a.pattern, b.pattern));
+            pack.drumFills.Clear();
+            foreach (var pair in result.DrumFills) { pair.Value.clip = clips[pair.Key]; pack.drumFills.Add(pair.Value); }
+            pack.drumFills.Sort((a, b) => string.CompareOrdinal(a.pattern, b.pattern));
             if (!string.IsNullOrEmpty(pack.defaultInstrument) && pack.chordClips.Count > 0 && !pack.Instruments().Contains(pack.defaultInstrument))
                 result.Problems.Add("defaultInstrument '" + pack.defaultInstrument + "'의 코드 파일이 없습니다. 있는 악기: " + string.Join(", ", pack.Instruments()));
+            string rulesProblem = pack.chordRules != null ? pack.chordRules.CheckChords(pack.degreeChords) : null;
+            if (rulesProblem != null) result.Problems.Add(rulesProblem);
             EditorUtility.SetDirty(pack);
 
+            int mains = pack.chordClips.FindAll(c => c.part == ChordPart.Main).Count, fills = pack.chordClips.FindAll(c => c.part == ChordPart.Fill).Count;
             problems = result.Problems.Count;
-            sb.AppendLine("[" + pack.DisplayName + "] 파일 " + infos.Count + "개, 코드 음원 " + pack.chordClips.Count + "개, 악기 " +
-                string.Join(", ", pack.Instruments()) + ", 백킹 " + (pack.backingFull != null ? "있음" : "없음") + ", 드럼만 " + (pack.backingDrums != null ? "있음" : "없음"));
+            sb.AppendLine("[" + pack.DisplayName + "] 파일 " + infos.Count + "개, 코드 음원 " + pack.chordClips.Count + "개" +
+                (mains + fills > 0 ? " (main " + mains + ", fill " + fills + ")" : "") + ", 악기 " +
+                string.Join(", ", pack.Instruments()) + ", 백킹 " + (pack.backingFull != null ? "있음" : "없음") + ", 드럼만 " + (pack.backingDrums != null ? "있음" : "없음") +
+                ", 드럼 루프 " + pack.drumLoops.Count + ", 필인 " + pack.drumFills.Count +
+                ", 집 코드 " + pack.ChordOf(pack.HomeDegree) + ", 코드 간격 " + pack.ChordBeats + "박 (파일 " + pack.chordLengthBeats + "박" + (pack.fillLengthBeats > 0f ? ", fill " + pack.fillLengthBeats + "박" : "") + ")" +
+                ", 친화도 표 " + (pack.chordRules != null ? pack.chordRules.name : "스테이지 것"));
             foreach (var p in result.Problems) sb.AppendLine("  문제: " + p);
             foreach (var p in result.Notes) sb.AppendLine("  참고: " + p);
             foreach (var p in importNotes) sb.AppendLine("  가져오기: " + p);

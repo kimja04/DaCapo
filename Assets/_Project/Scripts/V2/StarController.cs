@@ -9,9 +9,9 @@ namespace Dacapo.V2
     ///
     /// 조작 (docs/prototype-v2.md 3장)
     ///   이동      : 방향키 / WASD (누르고 있으면 계속), 옆 칸 클릭
-    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키로 도착 칸 고르기(바꿀 수 있음) → 같은 숫자키를 한 번 더 눌러 사용.
-    ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 조준을 시작하면 후보 하나가 이미 골라져 있고(진하게) 나머지는 연하게 보임
-    ///               다카포·도돌이표는 고르는 즉시 발동. 나들이 중 도돌이표(5)는 조기 복귀
+    ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키 한 번으로 붙임줄·글리산도, 세 번으로 당김음 사용.
+    ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 붙임줄·글리산도는 강조된 칸을 Enter나 같은 숫자키로도 확정
+    ///               다카포·도돌이표는 바로 선택한다. 나들이 중 도돌이표(5)는 이동 전 취소, 이동 후 조기 복귀
     ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중 Z·Esc는 취소, R은 처음부터
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
     ///   되돌리기  : Z / Backspace,  처음부터: R  (결과 화면에서도)
@@ -43,6 +43,9 @@ namespace Dacapo.V2
         InventoryBar inventory;
         StarResultPanel result;
         StarAudio audioOut;
+        ItemInfoPopup itemInfo;
+        int itemInfoClosedFrame = -1;
+        ItemGuide itemGuide;
         readonly AimState aim = new AimState();
         TravelPlan travel;          // 아이템 이동 연출 중이면 그 계획 (끝나면 퍼즐 행동을 실제로 적용)
         string travelLabel;
@@ -70,10 +73,52 @@ namespace Dacapo.V2
             hud.ResetClicked += ResetPuzzle;
             hud.FinishClicked += Finish;
             inventory.SlotClicked += SelectItem;
+            inventory.InfoClicked += ShowItemInfo;
             result.UndoClicked += Undo;
             result.RetryClicked += ResetPuzzle;
             if (audioOut != null) audioOut.Changed += Render;
             Render();
+        }
+
+        /// <summary>아이템 시연 팝업과 선택적인 설명 에셋을 연결한다.</summary>
+        public void SetItemInfo(ItemInfoPopup popup, ItemGuide guide)
+        {
+            itemInfo = popup; itemGuide = guide;
+        }
+
+        bool ItemInfoOpen { get { return itemInfo != null && itemInfo.IsVisible; } }
+
+        /// <summary>
+        /// 이 칸에 아직 줍지 않은 아이템이 있으면 그 아이템 (우클릭 설명용). 이미 주운 아이템 칸은 그림이 사라지므로 false.
+        /// 다카포·도돌이표 복귀는 지나온 칸만 지우고 얻은 것은 그대로라(IsPicked 유지) 다시 뜨지 않고, 되돌리기로 줍기를 취소하면 다시 뜬다.
+        /// </summary>
+        bool ItemAtCell(Vector2Int cell, out ItemKind item)
+        {
+            item = default;
+            var map = puzzle.Map;
+            if (!map.InBounds(cell.x, cell.y) || puzzle.IsPicked(cell)) return false;
+            return StarMap.TryItemOf(map.KindAt(cell.x, cell.y), out item);
+        }
+
+        // 우클릭한 곳이 아이템 바 슬롯이나 맵의 아이템 칸이면 그 아이템의 게임 상 기능 설명을 띄운다
+        void TryShowItemInfo(Vector2 screenPoint)
+        {
+            ItemKind item;
+            bool found = inventory.TryGetSlot(screenPoint, out item);
+            Vector2Int cell;
+            if (!found && board.TryGetCell(screenPoint, out cell))
+                found = ItemAtCell(cell, out item);
+            if (found) ShowItemInfo(item);
+        }
+
+        void ShowItemInfo(ItemKind item)
+        {
+            if (itemInfo == null || travel != null || result.IsVisible) return;
+            heldDir = null;
+            string title = StarVisuals.ItemName(item);
+            string effect = null;
+            if (itemGuide != null) itemGuide.TryGet(item, out title, out effect);
+            itemInfo.Show(item, title, effect);
         }
 
         // ---------------- 화면 ----------------
@@ -84,7 +129,8 @@ namespace Dacapo.V2
             bool labels = showChordNames && audioOut != null && audioOut.Ready && audioOut.ShowLabels;
             board.Render(puzzle, aim, labels ? (System.Func<Vector2Int, string>)audioOut.NameAt : null);
             hud.Render(puzzle, aim);
-            hud.SetTestInfo(audioOut != null ? audioOut.StatusText() : "소리 없음");
+            // F1로 테스트 키를 끄면 정보 줄도 숨긴다
+            hud.SetTestInfo(audioOut == null ? "소리 없음" : audioOut.TestKeysOn ? audioOut.StatusText() : "");
             inventory.Render(puzzle, aim.Item);
             UpdateStatus();
         }
@@ -98,6 +144,15 @@ namespace Dacapo.V2
             if (status == PlayStatus.Finished)
             {
                 result.Show(puzzle.Stars, puzzle.StarsTotal, puzzle.Rating, puzzle.Map.Settings.starRatingThresholds != null ? puzzle.Map.Settings.starRatingThresholds.Length : 3);
+                if (result.Modern == null && audioOut != null && audioOut.Ready)
+                {
+                    result.SetProgress("경로 연주 준비 중  ·  Esc 건너뛰기");
+                    audioOut.BeginReplay(puzzle, (played, total, cell) =>
+                    {
+                        board.PlayEnter(cell);
+                        result.SetProgress($"경로 연주  {played} / {total}  ·  Esc 건너뛰기");
+                    }, () => result.SetProgress("경로 연주 완료"));
+                }
                 if (logActions) Debug.Log("[V2] 완주: 별 " + puzzle.Stars + " / " + puzzle.StarsTotal + ", 별점 " + puzzle.Rating + ", 이동 " + puzzle.BudgetUsed + " / " + puzzle.Map.Budget);
             }
             else if (before == PlayStatus.Finished) result.Hide();
@@ -137,17 +192,24 @@ namespace Dacapo.V2
         void SelectItem(ItemKind item)
         {
             if (travel != null || result.IsVisible || puzzle.IsFinished) return;
+            if (puzzle.Count(item) == 0 && !(item == ItemKind.Repeat && puzzle.InExcursion)) return;
             heldDir = null;
             if (aim.Active && aim.Item == item)
             {
-                // 같은 숫자키를 한 번 더 = 고른 칸으로 사용
+                // 붙임줄·글리산도의 기본 착지점을 같은 숫자키로도 확정한다.
                 var chosen = aim.Selected;
                 if (chosen.HasValue) UseAimed(chosen.Value);
                 return;
             }
             if (!AimState.NeedsTarget(item))
             {
-                // 다카포·도돌이표: 바로 발동 (나들이 중 도돌이표 = 조기 복귀)
+                if (item == ItemKind.Repeat && puzzle.CanCancelRepeat)
+                {
+                    aim.Cancel();
+                    puzzle.TryUse(item);
+                    return;
+                }
+
                 bool earlyReturn = item == ItemKind.Repeat && puzzle.InExcursion;
                 string label = earlyReturn ? "조기 복귀" : StarVisuals.ItemName(item);
                 if (item == ItemKind.DaCapo && BeginTravel(item, puzzle.Map.CellOf(puzzle.Map.StartIndex), label)) { Render(); return; }
@@ -261,6 +323,7 @@ namespace Dacapo.V2
         void Finish()
         {
             if (travel != null || result.IsVisible) return;
+            if (ItemInfoOpen || itemInfoClosedFrame == Time.frameCount) return;
             aim.Cancel();
             puzzle.Finish();
         }
@@ -302,6 +365,17 @@ namespace Dacapo.V2
                 else AdvanceTravel(TravelNow());
                 return;
             }
+            if (ItemInfoOpen)
+            {
+                heldDir = null;
+                if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
+                {
+                    itemInfoClosedFrame = Time.frameCount;
+                    itemInfo.Hide();
+                }
+                else itemInfo.Tick(Time.unscaledDeltaTime);
+                return;
+            }
             if (kb != null) UpdateKeyboard(kb);
             if (travel == null) UpdateMouse();
         }
@@ -310,20 +384,34 @@ namespace Dacapo.V2
         {
             if (kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame) { Undo(); return; }
             if (kb.rKey.wasPressedThisFrame) { ResetPuzzle(); return; }
-            if (result.IsVisible) { heldDir = null; return; }
+            if (result.IsVisible)
+            {
+                heldDir = null;
+                if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { result.TryStartStage(); return; }
+                if (result.Modern == null && kb.escapeKey.wasPressedThisFrame && audioOut != null && audioOut.IsReplaying)
+                {
+                    audioOut.SkipReplay();
+                    result.SetProgress("경로 연주 건너뜀");
+                }
+                return;
+            }
 
             if (kb.escapeKey.wasPressedThisFrame && aim.Active) { aim.Cancel(); Render(); return; }
-            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { Finish(); return; }
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+            {
+                if (aim.Selected.HasValue) UseAimed(aim.Selected.Value);
+                else if (!aim.Active) Finish();
+                return;
+            }
             for (int i = 0; i < StarMap.ItemTypes; i++)
-                if (NumberPressed(kb, i + 1)) { SelectItem((ItemKind)i); return; }
+                if (NumberPressed(kb, i + 1)) { SelectItem(InventoryBar.ItemAtSlot(i)); return; }
 
             Direction? pressed = PressedThisFrame(kb);
             if (aim.Active)
             {
                 heldDir = null;
                 if (!pressed.HasValue) return;
-                if (!aim.OnDirection(puzzle, pressed.Value)) { board.PlayReject(puzzle.Current); if (audioOut != null) audioOut.OnRejected(); }
-                Render(); // 고른 칸 표시 갱신
+                AimDirection(pressed.Value);
                 return;
             }
 
@@ -346,12 +434,27 @@ namespace Dacapo.V2
             else heldDir = null;
         }
 
+        void AimDirection(Direction direction)
+        {
+            if (!aim.OnDirection(puzzle, direction))
+            {
+                board.PlayReject(puzzle.Current);
+                if (audioOut != null) audioOut.OnRejected();
+                return;
+            }
+
+            if (aim.Selected.HasValue) UseAimed(aim.Selected.Value);
+            else Render();
+        }
+
         void UpdateMouse()
         {
             var mouse = Mouse.current;
-            if (mouse == null || !mouse.leftButton.wasPressedThisFrame || result.IsVisible) return;
-            Vector2Int cell;
-            if (!board.TryGetCell(mouse.position.ReadValue(), out cell)) return;
+            if (mouse == null || result.IsVisible) return;
+            if (mouse.rightButton.wasPressedThisFrame) { TryShowItemInfo(mouse.position.ReadValue()); return; }
+            if (!mouse.leftButton.wasPressedThisFrame) return;
+            var screenPoint = mouse.position.ReadValue();
+            if (inventory.TryGetSlot(screenPoint, out _) || !board.TryGetCell(screenPoint, out var cell)) return;
             if (aim.Active)
             {
                 var target = aim.OnClick(cell);

@@ -4,7 +4,7 @@ namespace Dacapo.V2
 {
     /// <summary>
     /// 프로토타입 v2 스테이지 (docs/prototype-v2.md). 기존 StageData와 별개의 에셋입니다.
-    /// 맵 기호: # 벽(허공 포함)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
+    /// 맵 기호: # 벽  _ 공백(벽처럼 막히고 그리지 않음)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
     /// 조정할 값은 모두 여기에 있습니다. 규칙 코드는 이 값을 StarMap으로 한 번 해석해 씁니다.
     /// </summary>
     [CreateAssetMenu(menuName = "Dacapo/V2/Star Stage", fileName = "StarStage")]
@@ -15,8 +15,24 @@ namespace Dacapo.V2
         public string title = "경로가 곧 음악";
         [Tooltip("켜면 맵을 1차 모던 화면처럼 정방형 격자(칸 사이 틈 없이 빛나는 격자선)로 그립니다.")]
         public bool squareGrid;
+        [Tooltip("스테이지의 테마로 배경·보드·아이템을 그립니다. 씬에 연결된 그림은 기존 스타일로 돌아갈 때 쓸 수 있습니다.")]
+        public bool useThemeArtwork;
 
-        [Header("맵: # 벽  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
+        [TextArea] public string playHint;
+        [TextArea, Tooltip("본 스테이지 시작 시 첫 이동 전까지 표시하는 안내")]
+        public string startHint;
+
+        [Header("아이템 연습")]
+        public bool isItemLesson;
+        public ItemKind lessonItem;
+        public string lessonTerm;
+        [TextArea] public string lessonMeaning;
+        [TextArea] public string lessonEffect;
+        [TextArea] public string lessonGoal;
+        [TextArea] public string heldHint;
+        [TextArea] public string usedHint;
+
+        [Header("맵: # 벽  _ 공백  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이")]
         [TextArea(7, 14)]
         public string layout =
             ".............\n" +

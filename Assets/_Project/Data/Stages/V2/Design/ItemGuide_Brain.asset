@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6fbde92bcecc6b4983d3deecbb12e43, type: 3}
+  m_Name: ItemGuide_Brain
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.ItemGuide
+  lessons:
+  - {fileID: 11400000, guid: ecae0faaeb3d447cbe339a765831770c, type: 2}
+  - {fileID: 11400000, guid: f3b5595e89bf46f8b3af23a9d362bebe, type: 2}
+  - {fileID: 11400000, guid: ab3e5dfa09ba4c08bd6c21143dc2a143, type: 2}
+  - {fileID: 11400000, guid: b28477de086545f8af61a5be35b59f90, type: 2}
+  - {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}

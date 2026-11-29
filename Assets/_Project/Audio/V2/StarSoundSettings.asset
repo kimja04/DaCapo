@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarSoundSettings
   packs:
   - {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  - {fileID: 11400000, guid: d4be65b396d64567b37beda677060069, type: 2}
   fadeSeconds: 0.08
   timing: 0
   autoReturnTiming: 1
   backing: 0
   patternSeed: 1
   showLabels: 1
-  chordSeed: 1

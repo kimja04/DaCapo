@@ -23,7 +23,7 @@ namespace Dacapo.V2
         public int[,] Degrees { get; private set; }
         /// <summary>직접 배치를 쓸 수 없는 이유, 또는 참고 사항. 없으면 null</summary>
         public string Note { get; private set; }
-        public bool UsingRulesAsset { get { return stage.chordRules != null; } }
+        public bool UsingRulesAsset { get { return Rules != null; } }
 
         public ChordBoard(StarStage starStage)
         {
@@ -33,9 +33,20 @@ namespace Dacapo.V2
             Mode = string.IsNullOrWhiteSpace(stage.chordLayout) ? ChordLayoutSource.Rules : ChordLayoutSource.Designed;
         }
 
-        /// <summary>도수 개수(팩)에 맞춰 배치를 다시 만듭니다.</summary>
-        public void Rebuild(int degrees)
+        ChordPlacementRules packRules;
+        int tonic = 1;
+
+        /// <summary>쓰고 있는 친화도 표 (팩의 표 → 스테이지의 표 순서). 둘 다 없으면 null (문서 기본값)</summary>
+        public ChordPlacementRules Rules { get { return packRules != null ? packRules : stage.chordRules; } }
+
+        /// <summary>도수 개수(팩)에 맞춰 배치를 다시 만듭니다. 팩의 표·집 코드는 마지막으로 받은 값을 씁니다.</summary>
+        public void Rebuild(int degrees) { Rebuild(degrees, packRules, tonic); }
+
+        /// <summary>팩의 도수 개수·친화도 표(비우면 스테이지의 표)·집 코드 도수에 맞춰 배치를 다시 만듭니다.</summary>
+        public void Rebuild(int degrees, ChordPlacementRules rulesFromPack, int homeDegree)
         {
+            packRules = rulesFromPack;
+            tonic = homeDegree;
             degreeCount = degrees;
             Note = null;
             if (Mode == ChordLayoutSource.Designed)
@@ -50,7 +61,8 @@ namespace Dacapo.V2
                 Note = problem + " 규칙 배치로 대신합니다.";
                 Debug.LogWarning("[V2 배치] " + Note, stage);
             }
-            var settings = stage.chordRules != null ? stage.chordRules.BuildSettings(degreeCount) : ChordPlacementRules.DefaultSettings(degreeCount);
+            var rules = Rules;
+            var settings = rules != null ? rules.BuildSettings(degreeCount, tonic) : ChordPlacementRules.DefaultSettings(degreeCount, tonic);
             Last = ChordPlacement.Generate(map, degreeCount, settings, Seed);
             Degrees = Last.Degrees;
             if (!Last.Passed) Debug.LogWarning("[V2 배치] " + Last.Attempts + "번 시도해도 분포 검사를 통과하지 못했습니다: " + Last.Problem, stage);

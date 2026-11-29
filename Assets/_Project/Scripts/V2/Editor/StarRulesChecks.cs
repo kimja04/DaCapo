@@ -27,9 +27,11 @@ namespace Dacapo.V2.EditorTools
             Check("아이템 획득과 되돌리기", ItemPickup);
             Check("다카포: 출발 복귀, 길 해제, 별·아이템 유지, 다시 생기지 않음, 쓸모없을 때·예산 0 금지(R3)", DaCapo);
             Check("붙임줄: 벽·지나온 칸만 건너뜀, 맵 밖 금지(R5)", Tie);
+            Check("공백(_): 벽처럼 막힘, 붙임줄로 건너뜀", VoidCells);
             Check("당김음: 나이트 8곳, 사이 칸 무시", Syncopation);
             Check("글리산도: 막힐 때까지, 지나간 칸 획득, 출발 칸 앞 정지(R6), ^ 통과 발동", Glissando);
             Check("도돌이표: 8번 뒤 자동 복귀, 자동 복귀는 묶어서 되돌림(R1), 조기 복귀는 따로(R4)", RepeatBasics);
+            Check("도돌이표: 이동 전 재입력은 아이템과 경로 기록 복원", RepeatCancel);
             Check("도돌이표: 막히면 자동 복귀, 예산 소진 복귀, 나들이 중 재사용 금지, 다카포로 종료", RepeatEdges);
             Check("도돌이표: repeatClearsExcursion, 막힌 자리에서는 쓸 수 없음(R2)", RepeatOptions);
             Check("진행 불가 판정: 다카포를 가지면 막히지 않음, Blocked/Failed", StuckStatus);
@@ -238,6 +240,22 @@ namespace Dacapo.V2.EditorTools
             Require(SameCells(t, V(2, 0)), "지나온 칸(출발) 건너뛰기: " + Show(t));
         }
 
+        static void VoidCells()
+        {
+            var m = Map("S~_..|.....", budget: 10);
+            Require(m.Problems.Count == 0, "문제 없어야 함: " + string.Join(", ", m.Problems));
+            Require(m.KindAt(2, 0) == CellKind.Void && !m.IsWalkable(m.Index(2, 0)), "_ = 걸을 수 없는 공백");
+            var r = new Run1(m);
+            r.Go(R);
+            r.Refuse(R, RejectReason.Blocked);           // 공백으로 이동 불가
+            var t = new List<Vector2Int>();
+            r.P.GetTargets(ItemKind.Tie, t);
+            Require(SameCells(t, V(3, 0)), "붙임줄로 공백 건너뛰기: " + Show(t));
+            var g = new Run1(Map("S>.._.", budget: 10));
+            g.Go(R);
+            Require(g.P.TryUse(ItemKind.Glissando, V(3, 0)) && g.P.Current == V(3, 0), "글리산도는 공백 앞에서 멈춤");
+        }
+
         static void Syncopation()
         {
             var r = new Run1(Map(".....|.....|..SN.|.....|.....", budget: 10));
@@ -304,6 +322,23 @@ namespace Dacapo.V2.EditorTools
             var last = r.P.Records[r.P.Records.Count - 1];
             Require(last.Kind == ActionKind.RepeatReturn && !last.Auto, "조기 복귀 기록");
             Require(r.P.Undo() && r.P.InExcursion && r.P.Current == V(8, 0), "조기 복귀는 따로 취소");
+        }
+
+        static void RepeatCancel()
+        {
+            var r = new Run1(Map("S@*..", clears: true));
+            r.Go(R);
+            var before = r.P.State;
+            int records = r.P.Records.Count;
+            Require(r.P.TryUse(ItemKind.Repeat) && r.P.CanCancelRepeat, "도돌이표 시작");
+            r.Refuse(L, RejectReason.Blocked);
+            Require(r.P.TryUse(ItemKind.Repeat) && !r.P.InExcursion, "이동 전 재입력은 취소");
+            Require(r.P.State.Equals(before) && r.P.Records.Count == records, "아이템·위치·박·기록 복원");
+
+            Require(r.P.TryUse(ItemKind.Repeat), "돌려받은 아이템 다시 사용");
+            r.Go(R);
+            Require(!r.P.CanCancelRepeat && r.P.TryUse(ItemKind.Repeat), "이동 후 재입력은 복귀");
+            Require(r.P.Count(ItemKind.Repeat) == 0 && r.P.Stars == 1 && r.P.Current == V(1, 0), "복귀는 별을 유지하고 아이템 소비");
         }
 
         static void RepeatEdges()

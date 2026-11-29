@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
+  m_Name: BrainTutorial
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
+  stageLabel: ITEM LESSON 05
+  title: 다카포
+  squareGrid: 1
+  useThemeArtwork: 1
+  playHint: "다카포는 출발점으로 돌아가는 아이템이에요. 오른쪽으로 세 칸 가서 별과 다카포를 주우세요."
+  isItemLesson: 1
+  lessonItem: 0
+  lessonTerm: "Da Capo · D.C."
+  lessonMeaning: "실제 음악에서의 다카포는 곡의 처음으로 돌아가 다시 연주하라는 지시예요. 악보에는 D.C.라고 적혀 있어요."
+  lessonEffect: "다카포를 쓰면 출발점으로 돌아가요. 밟았던 길이 다시 열리고, 모은 별과 사용한 박 수는 그대로예요."
+  lessonGoal: "오른쪽 끝에서 다카포를 주운 뒤 5를 눌러 보세요. 돌아온 길에서 위쪽 별까지 모으면 성공이에요."
+  heldHint: "막다른 길이에요. 5 또는 다카포 슬롯을 눌러 출발점으로 돌아가세요."
+  usedHint: "별은 그대로예요. 다시 오른쪽 한 칸, 위 한 칸으로 남은 별을 모으세요."
+  layout: "#########\n#####*###\n####S.*D#\n#########\n#########"
+  budget: 6
+  minStarsToFinish: 2
+  autoFinishAtStars: 2
+  starRatingThresholds: 0100000002000000
+  repeatMaxMoves: 8
+  repeatClearsExcursion: 0
+  pitchUpSemitones: 12
+  theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
+  sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
+  soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
+  chordSeed: 86808
+  chordLayout: ""
