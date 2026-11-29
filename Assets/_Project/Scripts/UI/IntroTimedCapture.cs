@@ -30,15 +30,19 @@ namespace Dacapo
             float act = UnityEditor.SessionState.GetFloat("Dacapo.IntroTimedCaptureAct", -1f);
             UnityEditor.SessionState.EraseFloat("Dacapo.IntroTimedCaptureAct");
             if (act > 0f) c.autoOpenDoor = act;
+            c.skipIntro = UnityEditor.SessionState.GetBool("Dacapo.IntroTimedCaptureSkip", false);   // act 때 문 열기 대신 인트로 건너뛰기 버튼을 누른 것처럼
+            UnityEditor.SessionState.EraseBool("Dacapo.IntroTimedCaptureSkip");
             UnityEditor.SessionState.EraseBool("Dacapo.IntroTimedCaptureScreen");
             if (!string.IsNullOrEmpty(custom)) c.times = System.Array.ConvertAll(custom.Split(','), s => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
         }
+
+        bool skipIntro;
 
         void Update()
         {
             t += Time.deltaTime;
             if (next >= times.Length) { Debug.Log("[TimedCapture] done"); enabled = false; return; }
-            if (!opened && t >= autoOpenDoor && times.Length > 0) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) d.OpenDoorNow(); var sel = FindAnyObjectByType<StageSelectView>(); if (sel != null) sel.BeginWarpToNext(); }
+            if (!opened && t >= autoOpenDoor && times.Length > 0) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) { if (skipIntro) d.SkipAll(); else d.OpenDoorNow(); } var sel = FindAnyObjectByType<StageSelectView>(); if (sel != null) sel.BeginWarpToNext(); }
             if (t < times[next]) return;
             var cam = Camera.main;
             string name = "run_" + times[next].ToString("00.0") + "s";

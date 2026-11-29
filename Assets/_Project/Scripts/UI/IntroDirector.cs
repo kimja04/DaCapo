@@ -62,6 +62,12 @@ namespace Dacapo
         float t;
         Image black, warm;
         Text hint, placeholder;
+        RectTransform skipButton;
+        CanvasGroup skipGroup;
+        Image skipBg, skipEdge;
+        Text skipLabel;
+        float skipHover;
+        bool skipped;
         Vector3 camPos, camLookAt;
         float landTime = -1f, enterBegin = -1f;
         readonly float[] fallTable = new float[129];
@@ -117,6 +123,52 @@ namespace Dacapo
             placeholder = MakeText(go.transform, "Placeholder", ui, 40, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 200));
             placeholder.color = new Color(0.35f, 0.22f, 0.1f, 0f);
             placeholder.supportRichText = true;
+
+            // 오른쪽 아래 "건너뛰기" 버튼: 누르면 인트로를 통째로 건너뛰고 다음 화면(컷신 또는 스테이지 선택)으로
+            skipButton = new GameObject("Skip", typeof(RectTransform), typeof(CanvasGroup)).GetComponent<RectTransform>();
+            skipButton.SetParent(go.transform, false);
+            skipButton.anchorMin = skipButton.anchorMax = skipButton.pivot = new Vector2(1f, 0f);
+            skipButton.anchoredPosition = new Vector2(-48f, 44f);
+            skipButton.sizeDelta = new Vector2(176f, 54f);
+            skipGroup = skipButton.GetComponent<CanvasGroup>(); skipGroup.alpha = 0f; skipGroup.blocksRaycasts = false;
+            skipBg = new GameObject("Bg", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            skipBg.transform.SetParent(skipButton, false);
+            skipBg.sprite = SpriteFactory.RoundedRect(27); skipBg.type = Image.Type.Sliced; skipBg.raycastTarget = false;
+            var br = skipBg.rectTransform; br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero;
+            skipEdge = new GameObject("Edge", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            skipEdge.transform.SetParent(skipButton, false);
+            skipEdge.sprite = SpriteFactory.RoundedOutline(27, 2); skipEdge.type = Image.Type.Sliced; skipEdge.raycastTarget = false;
+            var er = skipEdge.rectTransform; er.anchorMin = Vector2.zero; er.anchorMax = Vector2.one; er.offsetMin = er.offsetMax = Vector2.zero;
+            skipLabel = MakeText(skipButton, "Label", ui, 24, new Vector2(0.5f, 0.5f), new Vector2(-6f, 1f), new Vector2(170f, 50f));
+            skipLabel.text = "건너뛰기  ›";
+            skipLabel.raycastTarget = false;
+        }
+
+        // 건너뛰기 버튼: 1초 뒤 은은하게 나타나고, 마우스를 올리면 밝아진다. 누르면 다음 화면으로
+        void UpdateSkip(float dt)
+        {
+            if (skipButton == null) return;
+            bool show = phase != Phase.Done && t + (phase == Phase.Sky ? 0f : 99f) > 1f && !SceneFader.Busy && !skipped;
+            var mouse = Mouse.current;
+            bool hover = false;
+            if (mouse != null && show)
+                hover = RectTransformUtility.RectangleContainsScreenPoint(skipButton, mouse.position.ReadValue(), null);
+            skipGroup.alpha = Mathf.MoveTowards(skipGroup.alpha, show ? (hover ? 1f : 0.62f) : 0f, dt * 2.5f);
+            skipHover = Mathf.MoveTowards(skipHover, hover ? 1f : 0f, dt * 6f);
+            skipBg.color = new Color(0.06f, 0.05f, 0.08f, Mathf.Lerp(0.45f, 0.7f, skipHover));
+            skipEdge.color = new Color(1f, 0.88f, 0.68f, Mathf.Lerp(0.35f, 0.9f, skipHover));
+            skipLabel.color = new Color(1f, 0.93f, 0.82f, Mathf.Lerp(0.85f, 1f, skipHover));
+            skipButton.localScale = Vector3.one * Mathf.Lerp(1f, 1.04f, skipHover);
+            if (show && hover && skipGroup.alpha > 0.3f && mouse.leftButton.wasPressedThisFrame) SkipAll();
+        }
+
+        /// <summary>인트로를 통째로 건너뛰고 다음 화면으로 (컷신 씬이 있으면 컷신, 없으면 스테이지 선택)</summary>
+        public void SkipAll()
+        {
+            if (skipped || SceneFader.Busy) return;
+            skipped = true;
+            string target = !string.IsNullOrEmpty(cutsceneScene) ? cutsceneScene : nextScene;
+            if (!string.IsNullOrEmpty(target)) SceneFader.Go(target);
         }
 
         static Image FullImage(Transform parent, string name, Color c)
@@ -162,6 +214,7 @@ namespace Dacapo
             if (cam != null) cam.nearClipPlane = phase <= Phase.Rise ? 0.3f : 0.05f;
             if (landTime >= 0f) Flicker();
             if (kb != null && kb.escapeKey.wasPressedThisFrame && phase < Phase.Door) SkipToDoor();
+            UpdateSkip(dt);
         }
 
         // ---------------- 샷 1: 밤하늘 → 별똥별 → 옥탑 방 창 안으로 ----------------
