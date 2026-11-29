@@ -13,27 +13,15 @@ MonoBehaviour:
   m_Name: BrainStage03
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
   stageLabel: BRAIN 03
-  title: "\uAE30\uC5B5"
+  title: 되돌아온 신호
   squareGrid: 1
-  playHint: "\uB2F9\uAE40\uC74C\uC744 \uC8FC\uC6B4 \uB4A4 3\uC73C\uB85C \uC870\uC900\uD558\uACE0, \uCC29\uC9C0\uD560 \uCE78\uC744 \uD074\uB9AD\uD558\uAC70\uB098 3\uC744 \uB2E4\uC2DC \uB20C\uB7EC \uC774\uB3D9\uD558\uC138\uC694."
+  playHint: "도돌이표(3)로 복귀점을 정하세요. 다시 3을 누르거나 더 갈 곳이 없으면 그 자리로 돌아와요."
   startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
-  layout: '#########
-
-    .*.###.*.
-
-    .#>###.#.
-
-    *#~NS..#.
-
-    ##.#.#.#.
-
-    ##...#*..
-
-    #########'
-  budget: 15
+  layout: "#*....#...*.#\n###.#.#.###.#\n#...#.@...#.#\n#.#...S.#...#\n#.###.#.###.#\n#~..>.#..~#*#\n#*###...#####"
+  budget: 27
   minStarsToFinish: 2
   autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000i
+  starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12

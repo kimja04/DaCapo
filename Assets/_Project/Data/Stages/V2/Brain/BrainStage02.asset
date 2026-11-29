@@ -15,21 +15,13 @@ MonoBehaviour:
   stageLabel: BRAIN 02
   title: "\uB04A\uC5B4"
   squareGrid: 1
-  playHint: "\uAE00\uB9AC\uC0B0\uB3C2\uB97C \uC8FC\uC6B4 \uB4A4 2\uB85C \uC870\uC900\uD558\uACE0, \uB3C4\uCC29 \uCE78\uC744 \uD074\uB9AD\uD558\uAC70\uB098 2\uB97C \uB2E4\uC2DC \uB20C\uB7EC \uBBF8\uB044\uB7EC\uC9C0\uC138\uC694."
+  playHint: "글리산도(2)는 막힐 때까지 한 번에 미끄러져요. 어디서 멈출지 먼저 살펴보세요."
   startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
-  layout: '.*.###.##
-
-    #..#...##
-
-    *#~>S#*##
-
-    .#####.##
-
-    ..*....##'
-  budget: 12
+  layout: "#############\n#.~..#*.#####\n#.##.########\n#*...>S.*...#\n####.######>#\n####....*.~.#\n#############"
+  budget: 18
   minStarsToFinish: 2
   autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000i
+  starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12

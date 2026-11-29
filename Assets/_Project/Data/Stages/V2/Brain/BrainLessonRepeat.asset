@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
   m_Name: BrainLessonRepeat
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
-  stageLabel: ITEM LESSON 04
+  stageLabel: ITEM LESSON 03
   title: 도돌이표
   squareGrid: 1
   playHint: "도돌이표는 원하는 칸을 복귀점으로 정해요. 오른쪽에서 도돌이표를 주우세요."
@@ -21,8 +21,8 @@ MonoBehaviour:
   lessonTerm: "Repeat Sign"
   lessonMeaning: "실제 음악에서의 도돌이표는 같은 구간을 다시 연주하라는 기호예요. 구간 끝의 도돌이표를 만나면 그 구간의 시작으로 돌아가요."
   lessonEffect: "도돌이표를 쓰면 지금 선 칸을 기억해요. 다른 길에서 별을 모은 뒤 다시 쓰면, 별을 가지고 기억한 칸으로 돌아와요. 이동 전에 다시 누르면 취소할 수 있어요."
-  lessonGoal: "오른쪽에서 도돌이표를 주운 뒤 4로 위치를 기억하세요. 오른쪽 별을 모으고 다시 4를 눌러 위쪽 별도 모아 보세요."
-  heldHint: "4 또는 슬롯을 눌러 여기를 기억하세요. 오른쪽 별을 먹고 다시 4를 눌러 돌아오세요."
+  lessonGoal: "오른쪽에서 도돌이표를 주운 뒤 3으로 위치를 기억하세요. 오른쪽 별을 모으고 다시 3을 눌러 위쪽 별도 모아 보세요."
+  heldHint: "3 또는 슬롯을 눌러 여기를 기억하세요. 오른쪽 별을 먹고 다시 3을 눌러 돌아오세요."
   usedHint: "복귀점으로 돌아왔어요. 남은 별이 있는 쪽으로 이동하세요."
   layout: "#########\n#####*###\n####S@*.#\n#########\n#########"
   budget: 4

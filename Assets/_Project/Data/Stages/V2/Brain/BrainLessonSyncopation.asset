@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aad15a61371a8a742891169fc3d2ea62, type: 3}
   m_Name: BrainLessonSyncopation
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.StarStage
-  stageLabel: ITEM LESSON 03
+  stageLabel: ITEM LESSON 04
   title: 당김음
   squareGrid: 1
   playHint: "당김음은 가로 두 칸과 세로 한 칸, 또는 그 반대로 뛰어요. 오른쪽에서 주우세요."
@@ -21,8 +21,8 @@ MonoBehaviour:
   lessonTerm: "Syncopation"
   lessonMeaning: "실제 음악에서의 당김음은 여린 박이나 박과 박 사이를 강조해 리듬에 변화를 주는 방법이에요. 박 사이의 음을 강조하면 리듬이 앞으로 당겨지는 듯 들려요."
   lessonEffect: "당김음은 한 방향으로 두 칸, 옆 방향으로 한 칸 떨어진 곳에 착지해요."
-  lessonGoal: "오른쪽에서 당김음을 주운 뒤 3을 누르세요. 오른쪽, 위, 오른쪽 방향키를 차례로 눌러 별 칸에 착지하세요. 같은 방향을 두 번, 옆 방향을 한 번 누르면 순서는 자유로워요."
-  heldHint: "3으로 조준한 뒤 오른쪽, 위, 오른쪽 방향키를 눌러 착지하세요."
+  lessonGoal: "오른쪽에서 당김음을 주운 뒤 4를 누르세요. 오른쪽, 위, 오른쪽 방향키를 차례로 눌러 별 칸에 착지하세요. 같은 방향을 두 번, 옆 방향을 한 번 누르면 순서는 자유로워요."
+  heldHint: "4로 조준한 뒤 오른쪽, 위, 오른쪽 방향키를 눌러 착지하세요."
   usedHint: "당김음으로 별이 있는 칸에 착지했어요."
   layout: "#########\n#######*#\n####SN###\n#########\n#########"
   budget: 2

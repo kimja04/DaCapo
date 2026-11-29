@@ -13,7 +13,7 @@ namespace Dacapo.EditorTools
         const string ThemePath = "Assets/_Project/Data/Themes/Theme_Night.asset";
         const string StageFolder = "Assets/_Project/Data/Stages/V2/Brain/";
         const string ArtPath = "Assets/_Project/Data/Art/V2/StarArt_Concept.asset";
-        static readonly string[] Lessons = { "BrainLessonTie", "BrainLessonGlissando", "BrainLessonSyncopation", "BrainLessonRepeat", "BrainTutorial" };
+        static readonly string[] Lessons = { "BrainLessonTie", "BrainLessonGlissando", "BrainLessonRepeat", "BrainLessonSyncopation", "BrainTutorial" };
 
         [MenuItem("Dacapo/UI/Build Stage Select Scene")]
         public static void Build()
