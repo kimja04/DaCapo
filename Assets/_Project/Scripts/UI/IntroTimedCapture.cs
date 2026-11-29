@@ -45,7 +45,7 @@ namespace Dacapo
         {
             t += Time.deltaTime;
             if (next >= times.Length) { Debug.Log("[TimedCapture] done"); enabled = false; return; }
-            if (!opened && t >= autoOpenDoor && times.Length > 0) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) { if (skipIntro) d.SkipAll(); else d.OpenDoorNow(); } var sel = FindAnyObjectByType<StageSelectView>(); if (sel != null) { if (selectMode == 0) sel.BeginWarpToNext(); else sel.OpenNext(selectMode == 2); } }
+            if (!opened && t >= autoOpenDoor && times.Length > 0) { opened = true; var d = FindAnyObjectByType<IntroDirector>(); if (d != null) { if (skipIntro) d.SkipAll(); else d.OpenDoorNow(); } var st = FindAnyObjectByType<SimpleTitleScreen>(); if (st != null) st.Begin(); var sel = FindAnyObjectByType<StageSelectView>(); if (sel != null) { if (selectMode == 0) sel.BeginWarpToNext(); else sel.OpenNext(selectMode == 2); } }
             if (t < times[next]) return;
             var cam = Camera.main;
             string name = "run_" + times[next].ToString("00.0") + "s";
