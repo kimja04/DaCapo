@@ -85,6 +85,7 @@ namespace Dacapo.V2
             if (square) ApplyGlassLight();
             pickedBefore = new bool[map.Width, map.Height];
             BuildTravelLayer();
+            if (square) BuildOrb();
             Relayout();
         }
 
@@ -175,8 +176,10 @@ namespace Dacapo.V2
             ringRt.sizeDelta = Vector2.one * cellSize * 0.62f;
             float ringScale = 1f + (1f - pulse) * 0.9f;
             ringRt.localScale = new Vector3(ringScale, ringScale, 1f);
-            playerRing.color = Alpha(theme.ringColor, pulse * 0.7f);
-            playerGlow.color = Alpha(theme.ringColor, (0.22f + 0.20f * pulse) * g);
+            playerRing.color = Alpha(theme.ringColor, orbLayer != null ? 0f : pulse * 0.7f);
+            // 빛 구슬일 때: 유리 아래로 번지는 빛도 구슬과 같은 차가운 흰빛
+            playerGlow.color = orbLayer != null ? Alpha(OrbColor, (0.10f + 0.10f * pulse) * g) : Alpha(theme.ringColor, (0.22f + 0.20f * pulse) * g);
+            UpdateOrb(dt, pulse);
             foreach (var l in squareLines)
             {
                 // 깨진 칸 둘레 선은 유리와 함께 스러지고, 복구되면 다시 켜진다
@@ -302,6 +305,76 @@ namespace Dacapo.V2
                 l.glow.color = Alpha(l.glowColor, l.glowColor.a * l.fade * l.shown * theme.glowStrength);
             }
             DrawConstellation();
+        }
+
+        // ---------------- 캐릭터: 빛 구슬 ----------------
+        // 먹는 별(금빛 다섯 꼭짓점)과 헷갈리지 않게 둥근 모양 + 차가운 흰빛. 숨 쉬듯 부풀고, 박마다 고리가 퍼지며, 움직이면 짧은 빛 꼬리가 남는다.
+        static readonly Color OrbColor = new Color(0.86f, 0.94f, 1f);
+        RectTransform orbLayer;
+        UnityEngine.UI.Image orbHalo, orbInner, orbCore, orbRing, orbBeat;
+        readonly List<UnityEngine.UI.Image> orbTrail = new List<UnityEngine.UI.Image>();
+        readonly List<float> orbTrailLife = new List<float>();
+        Vector2 orbLastTrail;
+        bool orbTrailPlaced;
+        int orbTrailNext;
+
+        void BuildOrb()
+        {
+            orbLayer = UiFactory.Rect("PlayerOrb", grid);
+            orbLayer.anchorMin = orbLayer.anchorMax = new Vector2(0f, 1f);
+            orbLayer.pivot = new Vector2(0f, 1f);
+            orbLayer.anchoredPosition = Vector2.zero;
+            UnityEngine.UI.Image Make(string n, Sprite sp)
+            {
+                var img = UiFactory.Img(n, orbLayer, sp, Color.clear);
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
+                img.raycastTarget = false;
+                return img;
+            }
+            for (int i = 0; i < 14; i++) { orbTrail.Add(Make("Trail", SpriteFactory.SoftCircle())); orbTrailLife.Add(0f); }
+            orbHalo = Make("Halo", SpriteFactory.SoftCircle());
+            orbBeat = Make("BeatRing", SpriteFactory.Ring(0.04f));
+            orbRing = Make("Ring", SpriteFactory.Ring(0.05f));
+            orbInner = Make("Inner", SpriteFactory.SoftCircle());
+            orbCore = Make("Core", SpriteFactory.Circle());
+            // 예전 캐릭터(칸 위 흰 동그라미, 이동 연출용 동그라미)는 빛 구슬이 대신한다
+            if (travelPlayer != null) { travelPlayer.gameObject.SetActive(false); travelShine.gameObject.SetActive(false); }
+        }
+
+        void UpdateOrb(float dt, float pulse)
+        {
+            if (orbLayer == null) return;
+            orbLayer.SetAsLastSibling();   // 지금 칸이 맨 위로 올라와도 구슬이 가려지지 않게
+            float cs = cellSize;
+            Vector2 pos = playerPos;
+            float breath = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
+            float g = Mathf.Max(0.4f, theme.glowStrength);
+            void Put(UnityEngine.UI.Image img, float size, Color c) { img.rectTransform.anchoredPosition = pos; img.rectTransform.sizeDelta = Vector2.one * size; img.color = c; }
+            Put(orbHalo, cs * (1.7f + 0.14f * breath + 0.24f * pulse), Alpha(OrbColor, (0.16f + 0.08f * pulse) * g));
+            Put(orbInner, cs * (0.66f + 0.06f * breath), Alpha(OrbColor, 0.6f));
+            Put(orbCore, cs * (0.27f + 0.04f * pulse), Color.white);
+            Put(orbRing, cs * (0.56f + 0.05f * breath), Alpha(OrbColor, 0.55f + 0.2f * breath));
+            // 박마다 고리가 퍼지며 사라진다
+            float spread = 1f - pulse;
+            Put(orbBeat, cs * (0.56f + 0.55f * spread), Alpha(OrbColor, 0.6f * pulse));
+
+            // 빛 꼬리: 움직인 거리마다 지난 자리에 작은 빛을 남긴다
+            if (!orbTrailPlaced) { orbLastTrail = pos; orbTrailPlaced = true; }
+            if ((pos - orbLastTrail).magnitude > cs * 0.16f)
+            {
+                int i = orbTrailNext; orbTrailNext = (orbTrailNext + 1) % orbTrail.Count;
+                orbTrail[i].rectTransform.anchoredPosition = orbLastTrail;
+                orbTrailLife[i] = 1f;
+                orbLastTrail = pos;
+            }
+            for (int i = 0; i < orbTrail.Count; i++)
+            {
+                if (orbTrailLife[i] <= 0f) { orbTrail[i].color = Color.clear; continue; }
+                orbTrailLife[i] = Mathf.Max(0f, orbTrailLife[i] - dt / 0.7f);
+                float l = orbTrailLife[i];
+                orbTrail[i].rectTransform.sizeDelta = Vector2.one * cs * (0.16f + 0.3f * l);
+                orbTrail[i].color = Alpha(OrbColor, 0.55f * l * l);
+            }
         }
 
         void BuildTravelLayer()

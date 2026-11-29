@@ -22,7 +22,8 @@ namespace Dacapo.V2
         sealed class Slot
         {
             public Image bg, border, glow;
-            public Text key, icon, name, count;
+            public Text key, icon, name, count, sub;
+            public CanvasGroup art;   // 모던: 움직임 화살표 아이콘 (별 점)
         }
 
         StageTheme theme;
@@ -102,11 +103,19 @@ namespace Dacapo.V2
                 s.border.raycastTarget = false;
                 s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 18, theme.textMuted, TextAnchor.UpperLeft);
                 UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(14f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
-                s.icon = UiFactory.Label("Icon", rt, StarVisuals.ItemGlyph(item), 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
+                // 왼쪽: 움직임 화살표 아이콘, 가운데: 쉬운 이름(크게) + 악보 이름(작게), 오른쪽: 개수
+                s.icon = UiFactory.Label("Icon", rt, "", 30, StarVisuals.ItemColor(item), TextAnchor.MiddleLeft, FontStyle.Bold);
                 UiFactory.Stretch(s.icon.rectTransform); s.icon.rectTransform.offsetMin = new Vector2(38f, 0f);
-                s.name = UiFactory.Label("Name", rt, StarVisuals.ItemName(item), 18, theme.textMuted, TextAnchor.LowerLeft);
-                UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(38f, 9f);
-                s.count = UiFactory.Label("Count", rt, "", 32, theme.textPrimary, TextAnchor.MiddleRight);
+                var art = ItemIcons.Build(rt, item, 58f, StarVisuals.ItemColor(item));
+                art.anchorMin = art.anchorMax = new Vector2(0f, 0.5f);
+                art.anchoredPosition = new Vector2(48f, -3f);
+                s.art = art.GetComponent<CanvasGroup>();
+                s.name = UiFactory.Label("Name", rt, ItemIcons.FriendlyName(item), 17, theme.textPrimary, TextAnchor.MiddleLeft);
+                UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(84f, 14f); s.name.rectTransform.offsetMax = new Vector2(-46f, 0f);
+                s.name.horizontalOverflow = HorizontalWrapMode.Wrap; s.name.resizeTextForBestFit = true; s.name.resizeTextMinSize = 12; s.name.resizeTextMaxSize = 17;   // 긴 이름(미끄러지기)도 개수와 겹치지 않게
+                s.sub = UiFactory.Label("Sub", rt, StarVisuals.ItemName(item), 13, theme.textMuted, TextAnchor.MiddleLeft);
+                UiFactory.Stretch(s.sub.rectTransform); s.sub.rectTransform.offsetMin = new Vector2(84f, 0f); s.sub.rectTransform.offsetMax = new Vector2(-46f, -30f);
+                s.count = UiFactory.Label("Count", rt, "", 22, theme.textPrimary, TextAnchor.MiddleRight);
                 UiFactory.Stretch(s.count.rectTransform); s.count.rectTransform.offsetMax = new Vector2(-18f, 0f);
                 var button = rt.gameObject.AddComponent<Button>();
                 button.transition = Selectable.Transition.None;
@@ -128,14 +137,13 @@ namespace Dacapo.V2
                 bool available = returnSlot || count > 0;
                 bool isSelected = selected.HasValue && selected.Value == item;
                 s.count.text = returnSlot ? "" : "×" + count;
-                // 아이템 이름 설명(다카포, 붙임줄 …)은 숨긴다 (아이템 그림이 정해지면 다시 정함). 도돌이표 복귀 횟수만 보여 준다.
-                s.name.text = returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : "";
-                s.icon.rectTransform.offsetMin = new Vector2(38f, returnSlot ? 10f : 0f);
+                // 쉬운 이름(처음으로, 넘기 …)을 크게, 악보 이름을 그 아래 작게. 도돌이표 나들이 중에는 복귀 횟수
+                s.name.text = returnSlot ? "복귀 (" + p.ExcursionLeft + ")" : ItemIcons.FriendlyName(item);
                 float alpha = available ? 1f : 0.3f;
-                var c = StarVisuals.ItemColor(item);
-                s.icon.color = new Color(c.r, c.g, c.b, alpha);
+                if (s.art != null) s.art.alpha = available ? 1f : 0.32f;
                 s.count.color = new Color(theme.textPrimary.r, theme.textPrimary.g, theme.textPrimary.b, available ? 1f : 0.35f);
-                s.name.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 1f : 0.45f);
+                s.name.color = new Color(theme.textPrimary.r, theme.textPrimary.g, theme.textPrimary.b, available ? 0.95f : 0.4f);
+                if (s.sub != null) s.sub.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 0.85f : 0.4f);
                 s.key.color = new Color(theme.textMuted.r, theme.textMuted.g, theme.textMuted.b, available ? 0.8f : 0.35f);
 
                 // 맵과 같은 틴팅된 유리 칸: 유리 색 면 + 빛나는 금빛 테두리. 고른 칸은 유리 안에 따뜻한 빛이 차오른다.
@@ -153,8 +161,8 @@ namespace Dacapo.V2
                     border = new Color(hi.r, hi.g, hi.b, 1f);
                     fill = new Color(accent.r, accent.g, accent.b, 0.38f);
                     glow = new Color(accent.r, accent.g, accent.b, 0.55f * theme.glowStrength);
-                    s.icon.color = Color.white;
                     s.count.color = Color.white;
+                    s.name.color = Color.white;
                 }
                 s.border.color = border; s.bg.color = fill; s.glow.color = glow;
             }

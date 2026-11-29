@@ -10,15 +10,15 @@ namespace Dacapo.V2
     {
         static readonly string[] Names = { "다카포", "붙임줄", "당김음", "글리산도", "도돌이표" };
         static readonly string[] Glyphs = { "D.C.", "붙임", "당김", "글리", "도돌" };
-        // 아이템 에셋이 확정되기 전까지 모든 아이템·이펙트는 한 가지 강조색을 쓴다.
-        // 금빛 유리 맵과 밤하늘에 어울리는 연보라 (하늘색은 차갑게 떠 보여서 바꿈). 에셋이 정해지면 아이템별 색을 다시 나눈다.
-        public static readonly Color ItemAccent = new Color(0.78f, 0.68f, 1.00f);
+        // 모든 아이템·이펙트는 한 가지 강조색: 하늘색. 아이템 아이콘(움직임 화살표)과 아이템이 놓인 칸의 유리 틴팅이 같은 색이라
+        // 금빛 유리 맵 위에서 아이템 칸이 한눈에 구분된다 (2026-11-28 시안 확정)
+        public static readonly Color ItemAccent = new Color(0.61f, 0.80f, 0.95f);
 
         public static readonly Color StarColor = new Color(1.00f, 0.84f, 0.42f);
         public static readonly Color PitchColor = new Color(1.00f, 0.55f, 0.75f);
-        // 조준 표시·안내 글씨도 아이템과 같은 연보라로 통일
-        public static readonly Color AimTarget = new Color(0.84f, 0.76f, 1.00f, 0.95f);
-        public static readonly Color AimPath = new Color(0.84f, 0.76f, 1.00f, 0.50f);
+        // 조준 표시·안내 글씨도 아이템과 같은 하늘색으로 통일
+        public static readonly Color AimTarget = new Color(0.75f, 0.88f, 1.00f, 0.95f);
+        public static readonly Color AimPath = new Color(0.75f, 0.88f, 1.00f, 0.50f);
         public static readonly Color ReturnPoint = ItemAccent;
 
         public static string ItemName(ItemKind item) { return Names[(int)item]; }

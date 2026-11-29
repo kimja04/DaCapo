@@ -35,6 +35,8 @@ namespace Dacapo.V2
         readonly System.Collections.Generic.List<Shard> shards = new System.Collections.Generic.List<Shard>();
         Texture sheenTexture;
         Text glyph, chordLabel;
+        RectTransform itemIcon;      // 아이템 칸: 움직임 화살표 아이콘 (별 점)
+        float itemIconSize;
         float size;
         Vector2 basePos;
         float popTime = -1f, shakeTime = -1f, flashTime = -1f, popDelay = -1f, popFrom = 0.82f;
@@ -165,6 +167,12 @@ namespace Dacapo.V2
         {
             var glass = Color.Lerp(theme.mapBase, theme.ringColor, 0.25f);    // 지나갈 수 있는 칸: 따뜻하게 틴팅된 유리
             glass.a = 0.30f;
+            // 아직 줍지 않은 아이템이 놓인 칸은 유리 자체를 아이템 색(하늘색)으로 틴팅한다
+            if (!picked && StarMap.TryItemOf(Kind, out _))
+            {
+                glass = Color.Lerp(theme.mapBase, StarVisuals.ItemAccent, 0.85f);
+                glass.a = 0.42f;
+            }
             return glass;
         }
 
@@ -378,7 +386,7 @@ namespace Dacapo.V2
                 aim.sprite = SpriteFactory.SoftCircle();
                 // 고른 칸만 유리 안쪽에서 옅은 빛이 비친다 (후보 칸에 빛을 넣으면 가운데가 회색 얼룩처럼 보여서 뺌)
                 aim.enabled = target;
-                aim.color = new Color(0.9f, 0.82f, 1f, 0.22f);
+                aim.color = new Color(0.75f, 0.88f, 1f, 0.22f);
                 outline.enabled = true;
                 outline.sprite = SpriteFactory.RoundedOutline(radius, Mathf.Max(2, Mathf.RoundToInt(size * (target ? 0.05f : 0.025f))));
                 var oc = Color.Lerp(StarVisuals.ItemAccent, Color.white, target ? 0.3f : 0f); oc.a = target ? 1f : 0.55f;
@@ -405,6 +413,21 @@ namespace Dacapo.V2
                 }
                 if (showGem) hasGlyph = false;
             }
+            // 아이템 칸은 글자 대신 움직임 화살표 아이콘 (별 점)
+            if (hasGlyph && StarMap.TryItemOf(Kind, out var itemKind) && size > 0f)
+            {
+                float want = size * 0.98f;
+                if (itemIcon == null || Mathf.Abs(itemIconSize - want) > 0.5f)
+                {
+                    if (itemIcon != null) Destroy(itemIcon.gameObject);
+                    itemIcon = ItemIcons.Build(Rect, itemKind, want, StarVisuals.ItemColor(itemKind));
+                    itemIconSize = want;
+                    itemIcon.SetSiblingIndex(glyph.transform.GetSiblingIndex());
+                }
+                itemIcon.gameObject.SetActive(true);
+                hasGlyph = false;
+            }
+            else if (itemIcon != null) itemIcon.gameObject.SetActive(false);
             glyph.enabled = hasGlyph;
             if (hasGlyph)
             {
@@ -415,8 +438,8 @@ namespace Dacapo.V2
             Mark(startRing, Kind == CellKind.Start && !current && !Broken, size * 0.5f);
             Mark(returnRing, returnPoint, size * 0.86f);
             LayoutRepeatMark(returnPoint && !current);
-            Mark(player, current && !hidePlayer, size * 0.43f);
-            Mark(playerShine, current && !hidePlayer, size * 0.13f);
+            Mark(player, current && !hidePlayer && !flat, size * 0.43f);          // 정방형 맵은 보드의 빛 구슬이 캐릭터
+            Mark(playerShine, current && !hidePlayer && !flat, size * 0.13f);
             playerShine.rectTransform.anchoredPosition = new Vector2(-size * 0.065f, size * 0.065f);
             chordLabel.enabled = !wall;
             chordLabel.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.17f));
