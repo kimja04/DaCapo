@@ -33,7 +33,7 @@ namespace Dacapo.V2
         bool modern;
         static readonly ItemKind[] slotOrder =
         {
-            ItemKind.Tie, ItemKind.Glissando, ItemKind.Syncopation, ItemKind.Repeat, ItemKind.DaCapo
+            ItemKind.Tie, ItemKind.Glissando, ItemKind.Repeat, ItemKind.Syncopation, ItemKind.DaCapo
         };
         readonly Slot[] slots = new Slot[StarMap.ItemTypes];
 

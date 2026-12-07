@@ -36,11 +36,11 @@ namespace Dacapo.V2.EditorTools
         public const string GuidePath = "Assets/_Project/Data/Stages/V2/Design/ItemGuide_Brain.asset";
         static readonly string[] LessonPaths =
         {
-            "Assets/_Project/Data/Stages/V2/Brain/BrainTutorial.asset",          // 다카포
             "Assets/_Project/Data/Stages/V2/Brain/BrainLessonTie.asset",
-            "Assets/_Project/Data/Stages/V2/Brain/BrainLessonSyncopation.asset",
             "Assets/_Project/Data/Stages/V2/Brain/BrainLessonGlissando.asset",
             "Assets/_Project/Data/Stages/V2/Brain/BrainLessonRepeat.asset",
+            "Assets/_Project/Data/Stages/V2/Brain/BrainLessonSyncopation.asset",
+            "Assets/_Project/Data/Stages/V2/Brain/BrainTutorial.asset",          // 다카포
         };
         // feature/UI 규격: 판 가로 폭 = 아래 아이템 바 전체 폭(5 × 204 + 4 × 12 = 1068px) → 좌우 여백 (1920 − 1068) / 2 = 426.
         // 배경 종이(x 약 270~1650) 안에 들어가고, 왼쪽 별 개수·남은 이동 표시(최대 약 244px) 자리도 남는다.

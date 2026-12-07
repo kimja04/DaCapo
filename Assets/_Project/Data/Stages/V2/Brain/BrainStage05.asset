@@ -16,8 +16,8 @@ MonoBehaviour:
   title: "\uACBD\uB85C\uAC00 \uACE7 \uC74C\uC545"
   squareGrid: 1
   useThemeArtwork: 1
-  playHint: "\uB2E4\uCE74\uD3EC\uB97C \uC8FC\uC6B4 \uB4A4 5\uB97C \uB204\uB974\uBA74 \uCD9C\uBC1C\uC810\uC73C\uB85C \uB3CC\uC544\uAC00 \uC9C0\uB098\uC628 \uAE38\uC744 \uB2E4\uC2DC \uBC1F\uC744 \uC218 \uC788\uC5B4\uC694."
-  startHint: "아이템을 적절히 활용해 별을 모아보세요"
+  playHint: "\uB2E4\uCE74\uD3EC(5)\uB97C \uC4F0\uBA74 \uCD9C\uBC1C\uC810\uC73C\uB85C \uB3CC\uC544\uAC00\uACE0, \uC9C0\uB098\uC628 \uAE38\uC774 \uB2E4\uC2DC \uC5F4\uB824\uC694."
+  startHint: "\uC544\uC774\uD15C\uC744 \uC801\uC808\uD788 \uD65C\uC6A9\uD574 \uBCC4\uC744 \uBAA8\uC544\uBCF4\uC138\uC694"
   isItemLesson: 0
   lessonItem: 0
   lessonTerm: 
@@ -26,23 +26,23 @@ MonoBehaviour:
   lessonGoal: 
   heldHint: 
   usedHint: 
-  layout: '*#.~>#_#...#*
+  layout: '#############
 
-    .#.#.#_#@#.#.
+    #*D#.@>~*#.##
 
-    ...#.###.#...
+    #####@####.##
 
-    #D##..S..###D
+    #####......S#
 
-    ..^#.###.#...
+    #####.#######
 
-    .#.#.#_#.#.##
+    #####..N..*##
 
-    *#N..#_#.~.#*'
-  budget: 36
+    ###*#########'
+  budget: 23
   minStarsToFinish: 2
   autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000i
+  starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12

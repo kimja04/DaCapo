@@ -312,14 +312,14 @@ MonoBehaviour:
     anchor: {x: 0.32, y: 0.7}
   - stage: {fileID: 11400000, guid: 3c33d2aee5fe4e7a80011776b59b7808, type: 2}
     sceneName: BrainStage03
-    itemLesson: {fileID: 11400000, guid: ab3e5dfa09ba4c08bd6c21143dc2a143, type: 2}
+    itemLesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
     nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
     letterImage: {fileID: 21300000, guid: 0471e5d44c5501444b794cbe572b2d2b, type: 3}
     stageBackground: {fileID: 0}
     anchor: {x: 0.5, y: 0.42}
   - stage: {fileID: 11400000, guid: 68c395e3e7854b8e96095a4dd895acc5, type: 2}
     sceneName: BrainStage04
-    itemLesson: {fileID: 11400000, guid: c507e62f202c405d8d45c35613c67db9, type: 2}
+    itemLesson: {fileID: 11400000, guid: ab3e5dfa09ba4c08bd6c21143dc2a143, type: 2}
     nodeImage: {fileID: 21300000, guid: 5334e80e286946a4499d3ed54cbbb674, type: 3}
     letterImage: {fileID: 21300000, guid: 9b8bdb6de75751b42ac2eec80409571c, type: 3}
     stageBackground: {fileID: 0}

@@ -16,21 +16,25 @@ MonoBehaviour:
   title: "\uB04A\uC5B4"
   squareGrid: 1
   useThemeArtwork: 1
-  playHint: "\uAE00\uB9AC\uC0B0\uB3C2\uB97C \uC8FC\uC6B4 \uB4A4 2\uB85C \uC870\uC900\uD558\uACE0, \uB3C4\uCC29 \uCE78\uC744 \uD074\uB9AD\uD558\uAC70\uB098 2\uB97C \uB2E4\uC2DC \uB20C\uB7EC \uBBF8\uB044\uB7EC\uC9C0\uC138\uC694."
-  startHint: "아이템을 적절히 활용해 별을 모아보세요"
-  layout: '.*.###.##
+  playHint: "\uAE00\uB9AC\uC0B0\uB3C4(2)\uB294 \uB9C9\uD790 \uB54C\uAE4C\uC9C0 \uD55C \uBC88\uC5D0 \uBBF8\uB044\uB7EC\uC838\uC694. \uC5B4\uB514\uC11C \uBA48\uCD9C\uC9C0 \uBA3C\uC800 \uC0B4\uD3B4\uBCF4\uC138\uC694."
+  startHint: "\uC544\uC774\uD15C\uC744 \uC801\uC808\uD788 \uD65C\uC6A9\uD574 \uBCC4\uC744 \uBAA8\uC544\uBCF4\uC138\uC694"
+  layout: '#############
 
-    #..#...##
+    #.~..#*.#####
 
-    *#~>S#*##
+    #.##.########
 
-    .#####.##
+    #*...>S.*...#
 
-    ..*....##'
-  budget: 12
+    ####.######>#
+
+    ####....*.~.#
+
+    #############'
+  budget: 18
   minStarsToFinish: 2
   autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000i
+  starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12
