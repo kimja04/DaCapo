@@ -116,23 +116,41 @@ namespace Dacapo.Story
             return Store(key, tex);
         }
 
-        /// <summary>신문 사진 칸: 어두운 그라데이션 + 피아노 건반 줄무늬 윤곽</summary>
+        /// <summary>신문 사진 칸: 스포트라이트 아래 피아노와 연주자 실루엣 (세피아 흑백 인쇄 느낌)</summary>
         public static Sprite Photo()
         {
             const string key = "photo";
             Sprite s;
             if (TryGet(key, out s)) return s;
-            const int w = 256, h = 96;
+            const int w = 384, h = 96;
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    float v = y / (h - 1f);
-                    float g = Mathf.Lerp(0.10f, 0.32f, v) + (Hash(x, y) - 0.5f) * 0.05f;
-                    float key01 = 0f;
-                    if (y < 28) key01 = (x % 14 < 1) ? 0.18f : 0.08f;                      // 건반 아래쪽
-                    if (y >= 28 && y < 52 && x % 14 > 8 && x % 14 < 13) key01 = -0.07f;     // 검은 건반
-                    tex.SetPixel(x, y, new Color(g + key01 + 0.02f, g + key01, g + key01 - 0.02f, 1f));
+                    float u = x / (w - 1f), v = y / (h - 1f);
+                    // 무대 뒤 어둠과 위에서 내리는 빛
+                    float dx = (u - 0.42f) / 0.34f, dy = (v - 0.78f) / 0.9f;
+                    float light = Mathf.Exp(-(dx * dx + dy * dy) * 1.6f);
+                    float g = 0.07f + 0.50f * light;
+                    // 바닥(무대 마루)
+                    if (v < 0.18f) g = Mathf.Lerp(0.10f, 0.26f, v / 0.18f) * (0.6f + 0.6f * light);
+                    // 피아노 본체와 비스듬히 세운 뚜껑
+                    bool body = u > 0.50f && u < 0.95f && v > 0.18f && v < 0.44f;
+                    float lidV = 0.44f + 0.34f * (0.95f - u) / 0.45f;
+                    bool lid = u > 0.50f && u < 0.95f && Mathf.Abs(v - lidV) < 0.035f;
+                    if (body || lid) g = 0.03f + 0.03f * v;
+                    // 건반 줄
+                    if (u > 0.50f && u < 0.80f && v > 0.36f && v < 0.42f) g = (x % 6 < 1) ? 0.04f : 0.60f;
+                    // 연주자: 머리(원) + 어깨에서 허리로 좁아지는 몸 + 의자
+                    float hx = (u - 0.38f) / 0.026f, hy = (v - 0.74f) / 0.13f;
+                    bool head = hx * hx + hy * hy < 1f;
+                    float half = v < 0.52f ? 0.040f : Mathf.Lerp(0.040f, 0.010f, (v - 0.52f) / 0.14f);
+                    bool torso = v > 0.22f && v < 0.66f && Mathf.Abs(u - 0.38f) < half;
+                    bool stool = v > 0.16f && v < 0.24f && Mathf.Abs(u - 0.38f) < 0.05f;
+                    if (head || torso || stool) g = 0.02f;
+                    g += (Hash(x, y) - 0.5f) * 0.06f;
+                    g = Mathf.Clamp01(g);
+                    tex.SetPixel(x, y, new Color(g * 1.06f, g, g * 0.88f, 1f)); // 약간 따뜻한 먹색
                 }
             return Store(key, tex);
         }

@@ -776,7 +776,7 @@ namespace Dacapo.Story
             float bodyW = inner - 16f;
             for (int i = 0; i < d.lines.Length; i++)
             {
-                var t = StoryText(content, "Para" + i, StoryFonts.Myeongjo, 27, Ink, TextAnchor.UpperLeft, Vector2.zero, new Vector2(bodyW, 40f), true, 1.45f);
+                var t = StoryText(content, "Para" + i, StoryFonts.Myeongjo, 27, Ink, TextAnchor.UpperLeft, Vector2.zero, new Vector2(bodyW, 40f), true, 1.3f);
                 t.text = StoryDocs.Fill(d.lines[i]);
                 float h = t.preferredHeight;
                 t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 1f);
@@ -785,7 +785,7 @@ namespace Dacapo.Story
                 t.rectTransform.anchoredPosition = new Vector2(0f, -cy);
                 p.Add(t);
                 p.items[p.items.Count - 1].bottom = cy + h;
-                cy += h + 16f;
+                cy += h + 30f;
             }
             content.sizeDelta = new Vector2(inner, cy);
             p.scrollContent = content;
@@ -863,7 +863,12 @@ namespace Dacapo.Story
         // ------------------------------------------------------------------ 공문서 / 진단서
         Paper BuildOfficial(StoryDocument d)
         {
-            const float W = 900f, H = 900f;
+            const float W = 900f;
+            // 글이 짧으면 종이도 작게: 빈 종이가 휑해 보이지 않게 내용 줄 수로 높이를 정한다
+            float need = 330f;
+            foreach (var line in d.lines) need += Wrap(StoryDocs.Fill(line), StoryFonts.Myeongjo, 27, W - 180f).Count * 46f + 26f;
+            if (!string.IsNullOrEmpty(d.signature)) need += 190f;
+            float H = Mathf.Clamp(need, 600f, 900f);
             var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, StoryArt.Paper(OfficialTop, OfficialBottom), Color.white);
             var s = p.sheet;
             float top = H / 2f;
@@ -902,7 +907,7 @@ namespace Dacapo.Story
         // ------------------------------------------------------------------ 평가서 (표)
         Paper BuildReport(StoryDocument d)
         {
-            const float W = 900f, H = 900f;
+            const float W = 900f, H = 780f;
             var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, StoryArt.Paper(OfficialTop, OfficialBottom), Color.white);
             var s = p.sheet;
             float top = H / 2f;
