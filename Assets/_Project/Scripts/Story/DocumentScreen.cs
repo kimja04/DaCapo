@@ -14,7 +14,7 @@ namespace Dacapo.Story
     /// 입력: 클릭·Space·Enter = 쓰는 중이면 그 문서를 다 보여 주고, 다 쓰였으면 다음 장 / Esc = 남은 문서를 건너뜀 /
     ///       마우스 휠 = 긴 문서(신문) 스크롤. 다른 앱을 쓰는 중(포커스 없음)에 들어온 입력은 무시한다.
     /// </summary>
-    public sealed class DocumentScreen : MonoBehaviour
+    public sealed partial class DocumentScreen : MonoBehaviour
     {
         // ------------------------------------------------------------------ 색
         static readonly Color Night = StoryArt.Hex("0B0907");
@@ -40,7 +40,8 @@ namespace Dacapo.Story
         RectTransform root, paperLayer;
         Image night;
         StoryDesk deskLayer;
-        Text hint, counter, meas;
+        Text hint, meas;
+        RectTransform counterRoot;
         IList<StoryDocument> docs;
         bool cover, uncover, preview;
         Action onDone;
@@ -128,19 +129,7 @@ namespace Dacapo.Story
             UiFactory.Stretch(paperLayer);
             deskLayer.BuildFront(root);
 
-            hint = StoryText(root, "Hint", StoryFonts.Ui, 29, Hint, TextAnchor.MiddleRight, Vector2.zero, new Vector2(900f, 50f));
-            hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(1f, 0f);
-            hint.rectTransform.pivot = new Vector2(1f, 0f);
-            hint.rectTransform.anchoredPosition = new Vector2(-60f, 40f);
-            hint.text = "";
-            counter = StoryText(root, "Counter", StoryFonts.Ui, 29, Hint, TextAnchor.MiddleRight, Vector2.zero, new Vector2(400f, 50f));
-            counter.rectTransform.anchorMin = counter.rectTransform.anchorMax = new Vector2(1f, 1f);
-            counter.rectTransform.pivot = new Vector2(1f, 1f);
-            counter.rectTransform.anchoredPosition = new Vector2(-60f, -40f);
-            counter.text = "";
-
-            // 글자 폭을 재는 보이지 않는 글씨
-            meas = StoryText(root, "Measure", StoryFonts.Pen, 58, new Color(0, 0, 0, 0), TextAnchor.MiddleLeft, Vector2.zero, new Vector2(3000f, 100f));
+            BuildHud();
         }
 
         void SetDesk(float k) { deskLayer.Set(k); }
@@ -186,7 +175,7 @@ namespace Dacapo.Story
             {
                 var d = docs[i];
                 bool last = i == docs.Count - 1;
-                counter.text = docs.Count > 1 ? "문서 " + (i + 1) + " / " + docs.Count : "";
+                SetCounter(i, docs.Count);
                 current = BuildPaper(d);
                 scrolled = false;
                 clicked = false;
@@ -232,29 +221,7 @@ namespace Dacapo.Story
 
         void BuildEndingPieces(bool allShown)
         {
-            // 검은 양장 악보집 (덮인 모양)
-            book = UiFactory.Rect("Book", paperLayer);
-            book.sizeDelta = new Vector2(845f, 800f);
-            book.anchoredPosition = new Vector2(-420f, -20f);
-            var shadow = UiFactory.Img("Shadow", book, SpriteFactory.RoundedRect(10), new Color(0f, 0f, 0f, 0.55f), Image.Type.Sliced);
-            UiFactory.Stretch(shadow.rectTransform);
-            shadow.rectTransform.anchoredPosition = new Vector2(14f, -24f);
-            var cover = UiFactory.Img("Cover", book, StoryArt.VGradient(StoryArt.Hex("26211C"), StoryArt.Hex("0F0C0A")), Color.white);
-            UiFactory.Stretch(cover.rectTransform);
-            var spine = UiFactory.Img("Spine", book, null, new Color(0f, 0f, 0f, 0.45f));
-            spine.rectTransform.anchorMin = new Vector2(0f, 0f); spine.rectTransform.anchorMax = new Vector2(0f, 1f);
-            spine.rectTransform.pivot = new Vector2(0f, 0.5f);
-            spine.rectTransform.sizeDelta = new Vector2(26f, 0f);
-            spine.rectTransform.anchoredPosition = Vector2.zero;
-            var pages = UiFactory.Img("Pages", book, null, StoryArt.Hex("D8CDB4", 0.9f));
-            pages.rectTransform.anchorMin = new Vector2(1f, 0f); pages.rectTransform.anchorMax = new Vector2(1f, 1f);
-            pages.rectTransform.pivot = new Vector2(1f, 0.5f);
-            pages.rectTransform.sizeDelta = new Vector2(12f, -40f);
-            pages.rectTransform.anchoredPosition = new Vector2(-2f, 0f);
-            var label = StoryText(book, "BookTitle", StoryFonts.MyeongjoBold, 48, new Color(0.78f, 0.68f, 0.45f, 0.75f), TextAnchor.MiddleCenter, new Vector2(10f, 320f), new Vector2(700f, 90f));
-            label.text = "D a C a p o";
-            var label2 = StoryText(book, "BookSub", StoryFonts.Myeongjo, 24, new Color(0.78f, 0.68f, 0.45f, 0.5f), TextAnchor.MiddleCenter, new Vector2(10f, 265f), new Vector2(700f, 50f));
-            label2.text = "다시 처음부터, 한 번 더";
+            book = BuildBook();
 
             endTicket = BuildPaper(StoryDocs.Ticket());
             endReply = BuildPaper(StoryDocs.Reply());
@@ -453,6 +420,7 @@ namespace Dacapo.Story
             public RectTransform root, sheet;
             public CanvasGroup group;
             public Image softShadow;
+            public readonly List<RectTransform> seals = new List<RectTransform>();
             public Vector2 home;
             public readonly List<Item> items = new List<Item>();
             public float total, shown;
@@ -586,423 +554,12 @@ namespace Dacapo.Story
             return p;
         }
 
-        Paper BuildPaper(StoryDocument d)
-        {
-            switch (d.kind)
-            {
-                case DocKind.Newspaper: return BuildNewspaper(d);
-                case DocKind.Letter: return BuildLetter(d, false);
-                case DocKind.ReplyLetter: return BuildLetter(d, true);
-                case DocKind.Official: return BuildOfficial(d);
-                case DocKind.Report: return BuildReport(d);
-                case DocKind.Recommendation: return BuildRecommendation(d);
-                case DocKind.Ticket: return BuildTicket(d);
-            }
-            return BuildOfficial(d);
-        }
-
-        // ------------------------------------------------------------------ 글씨 도우미
-        static Text StoryText(Transform parent, string name, Font font, int size, Color color, TextAnchor anchor, Vector2 pos, Vector2 box,
-            bool wrap = false, float lineSpacing = 1f, FontStyle style = FontStyle.Normal)
-        {
-            var rt = UiFactory.Rect(name, parent);
-            rt.sizeDelta = box;
-            rt.anchoredPosition = pos;
-            var t = rt.gameObject.AddComponent<Text>();
-            t.font = font;
-            t.fontSize = size;
-            t.color = color;
-            t.alignment = anchor;
-            t.fontStyle = style;
-            t.supportRichText = true;
-            t.lineSpacing = lineSpacing;
-            t.horizontalOverflow = wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.raycastTarget = false;
-            return t;
-        }
-
         static Image Rule(Transform parent, float x, float y, float w, float h, Color c)
         {
             var im = UiFactory.Img("Rule", parent, null, c);
             im.rectTransform.sizeDelta = new Vector2(w, h);
             im.rectTransform.anchoredPosition = new Vector2(x, y);
             return im;
-        }
-
-        /// <summary>한 줄을 폭에 맞게 줄바꿈한다 (공백에서 우선 끊고, 없으면 글자 단위).</summary>
-        List<string> Wrap(string text, Font font, int size, float maxW)
-        {
-            var rows = new List<string>();
-            meas.font = font; meas.fontSize = size; meas.fontStyle = FontStyle.Normal;
-            meas.horizontalOverflow = HorizontalWrapMode.Overflow;
-            string cur = "";
-            int lastSpace = -1;
-            for (int i = 0; i < text.Length; i++)
-            {
-                cur += text[i];
-                if (text[i] == ' ') lastSpace = cur.Length - 1;
-                meas.text = cur;
-                if (meas.preferredWidth > maxW && cur.Length > 1)
-                {
-                    if (lastSpace > 0)
-                    {
-                        rows.Add(cur.Substring(0, lastSpace));
-                        cur = cur.Substring(lastSpace + 1);
-                    }
-                    else
-                    {
-                        rows.Add(cur.Substring(0, cur.Length - 1));
-                        cur = cur.Substring(cur.Length - 1);
-                    }
-                    lastSpace = -1;
-                    // 남은 조각 안의 공백 위치 갱신
-                    lastSpace = cur.LastIndexOf(' ');
-                }
-            }
-            if (cur.Length > 0) rows.Add(cur);
-            return rows;
-        }
-
-        // ------------------------------------------------------------------ 신문
-        Paper BuildNewspaper(StoryDocument d)
-        {
-            const float W = 1075f, H = 990f, M = 60f;
-            float inner = W - 2f * M;
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -20f), -1.6f, PaperSprite(NewsTop, NewsBottom, d), Color.white);
-            var s = p.sheet;
-            float top = H / 2f - M;
-
-            // 제호 줄
-            var mast = StoryText(s, "Masthead", StoryFonts.MyeongjoBold, 80, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 46f), new Vector2(760f, 100f));
-            mast.text = d.masthead;
-            if (!string.IsNullOrEmpty(d.leftMeta))
-            {
-                var l = StoryText(s, "LeftMeta", StoryFonts.Myeongjo, 25, Ink, TextAnchor.MiddleLeft, new Vector2(-W / 2f + M + 130f, top - 46f), new Vector2(260f, 40f));
-                l.text = d.leftMeta;
-            }
-            if (!string.IsNullOrEmpty(d.rightMeta))
-            {
-                var r = StoryText(s, "RightMeta", StoryFonts.Myeongjo, 25, Ink, TextAnchor.MiddleRight, new Vector2(W / 2f - M - 130f, top - 46f), new Vector2(260f, 40f));
-                r.text = d.rightMeta;
-            }
-            Rule(s, 0f, top - 104f, inner, 3f, Ink);
-            Rule(s, 0f, top - 112f, inner, 1f, new Color(Ink.r, Ink.g, Ink.b, 0.8f));
-
-            float cursor = top - 132f;
-
-            // 제목
-            var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 63, Ink, TextAnchor.UpperLeft, Vector2.zero, new Vector2(inner, 100f), true, 1.18f);
-            title.text = StoryDocs.Fill(d.title);
-            float th = title.preferredHeight;
-            title.rectTransform.sizeDelta = new Vector2(inner, th);
-            title.rectTransform.anchoredPosition = new Vector2(0f, cursor - th / 2f);
-            cursor -= th + 22f;
-
-            // 사진
-            if (!string.IsNullOrEmpty(d.caption))
-            {
-                var photo = UiFactory.Img("Photo", s, StoryArt.Photo(), Color.white);
-                photo.rectTransform.sizeDelta = new Vector2(inner, 190f);
-                photo.rectTransform.anchoredPosition = new Vector2(0f, cursor - 95f);
-                var cap = StoryText(s, "Caption", StoryFonts.Myeongjo, 21, new Color(Ink.r, Ink.g, Ink.b, 0.85f), TextAnchor.MiddleLeft, new Vector2(0f, cursor - 190f - 20f), new Vector2(inner, 30f));
-                cap.text = StoryDocs.Fill(d.caption);
-                cursor -= 190f + 48f;
-            }
-
-            // 본문 (스크롤 영역)
-            float bottom = -H / 2f + M;
-            float viewH = cursor - bottom;
-            var view = UiFactory.Rect("BodyView", s);
-            view.sizeDelta = new Vector2(inner, viewH);
-            view.anchoredPosition = new Vector2(0f, cursor - viewH / 2f);
-            // 종이가 기울어 있으므로 RectMask2D 대신 스텐실 마스크를 쓴다
-            var maskImg = view.gameObject.AddComponent<Image>();
-            maskImg.color = Color.white;
-            view.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-            var content = UiFactory.Rect("Content", view);
-            content.anchorMin = content.anchorMax = new Vector2(0.5f, 1f);
-            content.pivot = new Vector2(0.5f, 1f);
-            content.anchoredPosition = Vector2.zero;
-
-            float cy = 0f;
-            float bodyW = inner - 16f;
-            for (int i = 0; i < d.lines.Length; i++)
-            {
-                var t = StoryText(content, "Para" + i, StoryFonts.Myeongjo, 27, Ink, TextAnchor.UpperLeft, Vector2.zero, new Vector2(bodyW, 40f), true, 1.3f);
-                t.text = StoryDocs.Fill(d.lines[i]);
-                float h = t.preferredHeight;
-                t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-                t.rectTransform.pivot = new Vector2(0.5f, 1f);
-                t.rectTransform.sizeDelta = new Vector2(bodyW, h);
-                t.rectTransform.anchoredPosition = new Vector2(0f, -cy);
-                p.Add(t);
-                p.items[p.items.Count - 1].bottom = cy + h;
-                cy += h + 30f;
-            }
-            content.sizeDelta = new Vector2(inner, cy);
-            p.scrollContent = content;
-            p.viewH = viewH;
-            p.scrollMax = Mathf.Max(0f, cy - viewH);
-            if (p.scrollMax > 0f)
-            {
-                // 막대는 내용과 같이 움직이지 않도록 종이(sheet)의 자식으로, 종이 오른쪽 가장자리 밖에 둔다
-                var bar = UiFactory.Img("ScrollBar", s, null, new Color(0.85f, 0.78f, 0.62f, 0.55f));
-                bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-                bar.rectTransform.pivot = new Vector2(0f, 1f);
-                bar.rectTransform.anchoredPosition = new Vector2(16f, cursor);
-                p.scrollBar = bar;
-                p.barTop = cursor;
-                p.ScrollBy(0f);
-            }
-            return p;
-        }
-
-        // ------------------------------------------------------------------ 편지 / 답장
-        Paper BuildLetter(StoryDocument d, bool reply)
-        {
-            bool last = d.special == DocSpecial.Last, happy = d.special == DocSpecial.Happy;
-            Vector2 size = reply ? new Vector2(650f, 865f) : new Vector2(770f, 885f);
-            Vector2 pos = reply ? new Vector2(490f, -10f) : new Vector2(0f, -10f);
-            float rot = reply ? 3f : -2.5f;
-            float step = reply ? 62f : (last ? 78f : 68f);
-            int fontSize = reply ? 54 : 58;
-            Color ink = reply ? PenBrown : PenBlue;
-            if (last) ink = new Color(ink.r, ink.g, ink.b, 0.72f);
-            Color ruleColor = reply ? StoryArt.Hex("8C6E46", 0.25f) : StoryArt.Hex("5A78AA", 0.22f);
-            Sprite sprite = happy ? PaperSprite(HappyTop, HappyBottom, d) : PaperSprite(PaperTop, PaperBottom, d);
-            if (reply) sprite = PaperSprite(StoryArt.Hex("F0E4C6"), StoryArt.Hex("E2D2AC"), d);
-
-            var p = MakePaper(size, pos, rot, sprite, Color.white);
-            if (!reply)
-            {
-                // 뒤의 봉투
-                var env = UiFactory.Img("Envelope", p.root, StoryArt.Paper(StoryArt.Hex("D3C29E"), StoryArt.Hex("C6B38C")), Color.white);
-                env.rectTransform.sizeDelta = new Vector2(690f, 670f);
-                env.rectTransform.anchoredPosition = new Vector2(70f, -30f);
-                env.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 4f);
-                env.transform.SetSiblingIndex(0);
-            }
-            var s = p.sheet;
-            float W = size.x, H = size.y;
-            float innerW = W - (reply ? 100f : 120f);
-            float firstRule = H / 2f - 170f;
-            int ruleCount = Mathf.FloorToInt((H - 230f) / step);
-            for (int i = 0; i < ruleCount; i++) Rule(s, 0f, firstRule - i * step, innerW + 20f, 2f, ruleColor);
-
-            var rows = new List<string>();
-            foreach (var line in d.lines) rows.AddRange(Wrap(StoryDocs.Fill(line), StoryFonts.Pen, fontSize, innerW));
-            int r = 0;
-            for (; r < rows.Count; r++) MakeRow(p, s, rows[r], r, firstRule, step, innerW, fontSize, ink, TextAnchor.MiddleLeft, last);
-            if (!string.IsNullOrEmpty(d.signature)) MakeRow(p, s, StoryDocs.Fill(d.signature), r, firstRule, step, innerW, fontSize + 4, ink, TextAnchor.MiddleRight, last);
-            return p;
-        }
-
-        void MakeRow(Paper p, RectTransform sheet, string text, int row, float firstRule, float step, float innerW, int size, Color ink, TextAnchor anchor, bool shaky)
-        {
-            var t = StoryText(sheet, "Row" + row, StoryFonts.Pen, size, ink, anchor,
-                new Vector2(0f, firstRule - row * step + step / 2f + 2f), new Vector2(innerW, step), false);
-            t.text = text;
-            if (shaky)
-            {
-                // 가장 무너진 때: 글씨가 조금씩 흔들린다
-                float j = Mathf.Sin(row * 12.9898f) * 43758.5453f; j -= Mathf.Floor(j);
-                t.rectTransform.anchoredPosition += new Vector2((j - 0.5f) * 14f, 0f);
-                t.rectTransform.localRotation = Quaternion.Euler(0f, 0f, (j - 0.5f) * 1.6f);
-            }
-            p.Add(t);
-        }
-
-        // ------------------------------------------------------------------ 공문서 / 진단서
-        Paper BuildOfficial(StoryDocument d)
-        {
-            const float W = 900f;
-            // 글이 짧으면 종이도 작게: 빈 종이가 휑해 보이지 않게 내용 줄 수로 높이를 정한다
-            float need = 330f;
-            foreach (var line in d.lines) need += Wrap(StoryDocs.Fill(line), StoryFonts.Myeongjo, 27, W - 180f).Count * 46f + 26f;
-            if (!string.IsNullOrEmpty(d.signature)) need += 190f;
-            float H = Mathf.Clamp(need, 600f, 900f);
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, PaperSprite(OfficialTop, OfficialBottom, d), Color.white);
-            var s = p.sheet;
-            float top = H / 2f;
-            var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 44, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 110f), new Vector2(W - 120f, 80f));
-            title.text = StoryDocs.Fill(d.title);
-            Rule(s, 0f, top - 165f, W - 140f, 2f, new Color(Ink.r, Ink.g, Ink.b, 0.75f));
-
-            float cy = top - 215f;
-            float bodyW = W - 180f;
-            foreach (var line in d.lines)
-            {
-                var t = StoryText(s, "Line", StoryFonts.Myeongjo, 27, Ink, TextAnchor.UpperLeft, Vector2.zero, new Vector2(bodyW, 40f), true, 1.5f);
-                t.text = StoryDocs.Fill(line);
-                float h = t.preferredHeight;
-                t.rectTransform.sizeDelta = new Vector2(bodyW, h);
-                t.rectTransform.anchoredPosition = new Vector2(0f, cy - h / 2f);
-                p.Add(t);
-                cy -= h + 26f;
-            }
-
-            if (!string.IsNullOrEmpty(d.signature))
-            {
-                float sy = -H / 2f + 120f;
-                var sig = StoryText(s, "Signature", StoryFonts.Myeongjo, 27, Ink, TextAnchor.MiddleRight, new Vector2(W / 2f - 170f - 190f, sy), new Vector2(380f, 50f));
-                sig.text = StoryDocs.Fill(d.signature);
-                p.Add(sig);
-                var seal = UiFactory.Img("Seal", s, SpriteFactory.Ring(0.22f), StoryArt.Hex("B83A2E", 0.7f));
-                seal.rectTransform.sizeDelta = new Vector2(90f, 90f);
-                seal.rectTransform.anchoredPosition = new Vector2(W / 2f - 100f, sy);
-                var dot = UiFactory.Img("SealDot", seal.transform, SpriteFactory.Circle(), StoryArt.Hex("B83A2E", 0.45f));
-                dot.rectTransform.sizeDelta = new Vector2(46f, 46f);
-            }
-            return p;
-        }
-
-        // ------------------------------------------------------------------ 평가서 (표)
-        Paper BuildReport(StoryDocument d)
-        {
-            const float W = 900f, H = 780f;
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, PaperSprite(OfficialTop, OfficialBottom, d), Color.white);
-            var s = p.sheet;
-            float top = H / 2f;
-            var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 40, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 110f), new Vector2(W - 100f, 80f));
-            title.text = StoryDocs.Fill(d.title);
-            Rule(s, 0f, top - 165f, W - 140f, 2f, new Color(Ink.r, Ink.g, Ink.b, 0.75f));
-
-            float colA = 240f, colB = 500f, rowH = 100f;
-            float tableW = colA + colB;
-            float ty = top - 230f;
-            var grid = new Color(Ink.r, Ink.g, Ink.b, 0.7f);
-            for (int i = 0; i <= d.lines.Length; i++) Rule(s, 0f, ty - i * rowH, tableW, 2f, grid);
-            float tableBottom = ty - d.lines.Length * rowH;
-            foreach (float x in new[] { -tableW / 2f, -tableW / 2f + colA, tableW / 2f })
-            {
-                var v = Rule(s, x, (ty + tableBottom) / 2f, 2f, ty - tableBottom, grid);
-            }
-            for (int i = 0; i < d.lines.Length; i++)
-            {
-                var parts = StoryDocs.Fill(d.lines[i]).Split('|');
-                var a = StoryText(s, "CellA" + i, StoryFonts.MyeongjoBold, 30, Ink, TextAnchor.MiddleCenter, new Vector2(-tableW / 2f + colA / 2f, ty - i * rowH - rowH / 2f), new Vector2(colA - 20f, rowH));
-                a.text = parts[0];
-                var b = StoryText(s, "CellB" + i, StoryFonts.Myeongjo, 30, Ink, TextAnchor.MiddleLeft, new Vector2(-tableW / 2f + colA + 24f + (colB - 48f) / 2f, ty - i * rowH - rowH / 2f), new Vector2(colB - 48f, rowH));
-                b.text = parts.Length > 1 ? parts[1] : "";
-                p.Add(a); p.Add(b);
-            }
-            if (!string.IsNullOrEmpty(d.memo))
-            {
-                var memo = StoryText(s, "Memo", StoryFonts.Pen, 52, PenBlue, TextAnchor.MiddleLeft, new Vector2(-tableW / 2f + 260f, tableBottom - 125f), new Vector2(520f, 80f));
-                memo.text = StoryDocs.Fill(d.memo);
-                memo.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -3f);
-                var lab = StoryText(s, "MemoLabel", StoryFonts.Myeongjo, 21, new Color(Ink.r, Ink.g, Ink.b, 0.7f), TextAnchor.MiddleLeft, new Vector2(-tableW / 2f + 80f, tableBottom - 60f), new Vector2(160f, 40f));
-                lab.text = "평가자 메모";
-                p.Add(memo);
-            }
-            return p;
-        }
-
-        // ------------------------------------------------------------------ 추천서
-        Paper BuildRecommendation(StoryDocument d)
-        {
-            const float W = 1150f, H = 970f;
-            bool half = d.special == DocSpecial.RecHalf, full = d.special == DocSpecial.RecFull;
-            const float Cut = 0.60f;
-            Sprite sprite = half || full ? StoryArt.PaperTorn(true, Cut) : PaperSprite(PaperTop, PaperBottom, d);
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -15f), 0f, sprite, half || full ? TornTint : Color.white, !(half || full));
-            var s = p.sheet;
-            float top = H / 2f;
-            var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 64, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 100f), new Vector2(W - 200f, 100f));
-            title.text = d.title;
-            Rule(s, 0f, top - 160f, W - 260f, 2f, new Color(Ink.r, Ink.g, Ink.b, 0.7f));
-
-            float step = 72f, y0 = top - 235f, innerW = W - 260f;
-            int row = 0;
-            for (int i = 0; i < d.lines.Length; i++)
-            {
-                bool prewritten = full && i < 2;
-                var rows = Wrap(StoryDocs.Fill(d.lines[i]), StoryFonts.Pen, 49, innerW);
-                foreach (var rowText in rows)
-                {
-                    var t = StoryText(s, "Row" + row, StoryFonts.Pen, 49, PenNavy, TextAnchor.MiddleLeft, new Vector2(0f, y0 - row * step - (full && row >= 2 ? 70f : 0f)), new Vector2(innerW, step));
-                    t.text = rowText;
-                    if (!prewritten) p.Add(t);
-                    // 반쪽 추천서는 처음부터 쓰인 상태가 자연스럽다 (찢긴 종이 위의 글)
-                    if (half) { }
-                    row++;
-                }
-            }
-
-            if (half && !string.IsNullOrEmpty(d.memo))
-            {
-                // 찢긴 아래쪽 바로 밑 책상 위에 놓인 쪽지 글씨
-                float cutY = -H / 2f + Cut * H;
-                var memo = StoryText(s, "Memo", StoryFonts.Pen, 54, StoryArt.Hex("E4D6B8", 0.9f), TextAnchor.MiddleCenter, new Vector2(40f, cutY - 120f), new Vector2(700f, 90f));
-                memo.text = d.memo;
-                memo.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -4f);
-                p.Add(memo);
-            }
-
-            if (full)
-            {
-                // 찢긴 아래쪽 조각: 위쪽 조각과 같은 선으로 맞물린다. 새 줄과 서명이 이 위에 쓰인다.
-                var piece = UiFactory.Rect("BottomPiece", p.root);
-                UiFactory.Stretch(piece);
-                piece.SetSiblingIndex(p.sheet.GetSiblingIndex()); // 위쪽 조각 바로 아래 층
-                p.bottomPiece = piece;
-                p.bottomGroup = piece.gameObject.AddComponent<CanvasGroup>();
-                p.bottomGroup.alpha = preview ? 1f : 0f;
-                if (!preview) piece.anchoredPosition = new Vector2(0f, -260f);
-                var pshadow = UiFactory.Img("Shadow", piece, StoryArt.PaperTorn(false, Cut), new Color(0f, 0f, 0f, 0.55f));
-                UiFactory.Stretch(pshadow.rectTransform);
-                pshadow.rectTransform.anchoredPosition = new Vector2(14f, -24f);
-                var pimg = UiFactory.Img("Piece", piece, StoryArt.PaperTorn(false, Cut), TornTint);
-                // 아래 조각 색은 같은 종이 그라데이션을 곱해 위쪽과 이어지게 한다
-                pimg.sprite = StoryArt.PaperTorn(false, Cut);
-                UiFactory.Stretch(pimg.rectTransform);
-
-                // 서명줄
-                float sy = -H / 2f + 150f;
-                var lab = StoryText(piece, "SigLabel", StoryFonts.Myeongjo, 30, Ink, TextAnchor.MiddleLeft, new Vector2(-310f, sy), new Vector2(160f, 60f));
-                lab.text = "추천인";
-                Rule(piece, 10f, sy - 24f, 460f, 2f, new Color(Ink.r, Ink.g, Ink.b, 0.6f));
-                var glow = UiFactory.Img("NameGlow", piece, SpriteFactory.SoftCircle(), new Color(Sky.r, Sky.g, Sky.b, 0f));
-                glow.rectTransform.sizeDelta = new Vector2(520f, 220f);
-                glow.rectTransform.anchoredPosition = new Vector2(10f, sy + 6f);
-                var name = StoryText(piece, "SigName", StoryFonts.Pen, 65, PenNavy, TextAnchor.MiddleCenter, new Vector2(10f, sy + 6f), new Vector2(460f, 100f));
-                name.text = StoryDocs.Fill(d.signature);
-                p.nameText = name; p.nameGlow = glow;
-                if (!preview) name.enabled = false;
-
-                // 새로 써지는 줄은 아래 조각 위로 올라가야 하므로 새 줄 글씨를 조각 아래층 위로 올린다
-                for (int i = 0; i < p.items.Count; i++) p.items[i].t.transform.SetParent(piece, false);
-                // 줄 위치는 시트 좌표와 같은 중심 기준이라 그대로 맞는다
-            }
-            return p;
-        }
-
-        // ------------------------------------------------------------------ 티켓
-        Paper BuildTicket(StoryDocument d)
-        {
-            const float W = 770f, H = 240f;
-            var p = MakePaper(new Vector2(W, H), new Vector2(-285f, 50f), -7f, PaperSprite(TicketTop, TicketBottom, d), Color.white);
-            var s = p.sheet;
-            float split = -W / 2f + W * 0.72f;
-            for (float y = -H / 2f + 12f; y < H / 2f - 6f; y += 18f) Rule(s, split, y, 3f, 9f, new Color(Ink.r, Ink.g, Ink.b, 0.45f));
-            var head = StoryText(s, "Head", StoryFonts.Myeongjo, 25, new Color(Ink.r, Ink.g, Ink.b, 0.85f), TextAnchor.MiddleLeft, new Vector2(-W / 2f + 40f + 215f, H / 2f - 40f), new Vector2(430f, 36f));
-            head.text = d.title;
-            var big = StoryText(s, "Big", StoryFonts.MyeongjoBold, 54, Ink, TextAnchor.MiddleLeft, new Vector2(-W / 2f + 40f + 240f, 6f), new Vector2(480f, 90f));
-            big.text = StoryDocs.Fill(d.lines[0]);
-            var seat = StoryText(s, "Seat", StoryFonts.Myeongjo, 25, new Color(Ink.r, Ink.g, Ink.b, 0.9f), TextAnchor.MiddleLeft, new Vector2(-W / 2f + 40f + 215f, -H / 2f + 42f), new Vector2(430f, 36f));
-            seat.text = d.lines.Length > 1 ? StoryDocs.Fill(d.lines[1]) : "";
-            var stub = StoryText(s, "Stub", StoryFonts.Myeongjo, 25, Ink, TextAnchor.MiddleCenter, new Vector2(split + (W / 2f - split) / 2f, 20f), new Vector2(W / 2f - split - 20f, 40f));
-            stub.text = StoryDocs.Fill(d.signature);
-            // 바코드 느낌의 줄
-            float bx = split + 24f;
-            for (int i = 0; i < 12; i++)
-            {
-                float w = (i % 3 == 0) ? 4f : 2f;
-                Rule(s, bx, -H / 2f + 46f, w, 38f, new Color(Ink.r, Ink.g, Ink.b, 0.7f));
-                bx += w + 8f;
-            }
-            return p;
         }
     }
 }
