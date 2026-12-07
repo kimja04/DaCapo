@@ -152,6 +152,7 @@ namespace Dacapo.Story
             p.root.anchoredPosition = pos;
             p.root.localRotation = Quaternion.Euler(0f, 0f, rot);
             p.home = pos;
+            p.baseRot = rot;
             p.group = p.root.gameObject.AddComponent<CanvasGroup>();
             p.group.alpha = preview ? 1f : 0f;
             p.sheet = p.root;

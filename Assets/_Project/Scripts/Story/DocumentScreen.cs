@@ -626,6 +626,8 @@ namespace Dacapo.Story
             public Vector2 home;
             public float baseRot;
             readonly List<Image> dims = new List<Image>();
+            List<Graphic> tinted;
+            List<Color> tintOrig;
             public readonly List<Item> items = new List<Item>();
             public float total, shown;
             public bool Done { get { return shown >= total; } }
@@ -742,11 +744,21 @@ namespace Dacapo.Story
                 }
             }
 
-            /// <summary>더미로 갈 때 종이를 어둡게 덮는 얇은 막(종이 모양 그대로)</summary>
+            /// <summary>
+            /// 더미로 갈 때 종이를 어둡게 하는 준비. 한 장짜리 종이는 모양 그대로의 얇은 막을 덮고,
+            /// 편지 묶음처럼 여러 장이 겹친 물건은 안의 그림과 글씨 색을 직접 어둡게 한다.
+            /// </summary>
             public void EnsureDim()
             {
-                if (dims.Count > 0) return;
-                var sheetImg = sheet.GetComponent<Image>();
+                if (dims.Count > 0 || tinted != null) return;
+                var sheetImg = sheet != null ? sheet.GetComponent<Image>() : null;
+                if (sheetImg == null)
+                {
+                    tinted = new List<Graphic>(root.GetComponentsInChildren<Graphic>(true));
+                    tintOrig = new List<Color>();
+                    foreach (var g in tinted) tintOrig.Add(g.color);
+                    return;
+                }
                 var d = UiFactory.Img("Dim", root, sheetImg.sprite, new Color(0.04f, 0.03f, 0.02f, 0f));
                 UiFactory.Stretch(d.rectTransform);
                 d.raycastTarget = false;
@@ -768,6 +780,14 @@ namespace Dacapo.Story
             public void SetDim(float a)
             {
                 foreach (var d in dims) { var c = d.color; c.a = a; d.color = c; }
+                if (tinted == null) return;
+                float k = 1f - a;
+                for (int i = 0; i < tinted.Count; i++)
+                {
+                    if (tinted[i] == null) continue;
+                    var o = tintOrig[i];
+                    tinted[i].color = new Color(o.r * k, o.g * k, o.b * k, o.a);
+                }
             }
 
             public void ShowName(bool on)

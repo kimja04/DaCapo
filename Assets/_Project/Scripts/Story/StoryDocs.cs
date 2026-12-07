@@ -272,7 +272,7 @@ namespace Dacapo.Story
             {
                 id = "ticket", kind = DocKind.Ticket, age = 0.05f,
                 title = "탑승권 · 편도",
-                lines = new[] { "여기 → {에이미}", "좌석 14A · " + DateTicket + " 07:40" },
+                lines = new[] { "서울 → 빈", "좌석 14A · " + DateTicket + " 07:40" },
                 signature = "이름 {엘마}",
             };
         }
