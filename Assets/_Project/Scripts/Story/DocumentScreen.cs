@@ -32,8 +32,9 @@ namespace Dacapo.Story
         static readonly Color Sky = StoryArt.Hex("8FD3FF");
         static readonly Color Hint = StoryArt.Hex("CBBDA5", 0.75f);
 
-        const float CharsPerSecond = 28f;
-        const float GapChars = 4.2f; // 줄 사이 0.15초
+        const float CharsPerSecond = 26f;
+        const float GapChars = 3.9f;  // 줄 사이 0.15초
+        const float MinChars = 9.1f;  // 짧은 줄도 최소 0.35초는 쓴다
 
         // ------------------------------------------------------------------ 상태
         Canvas canvas;
@@ -42,6 +43,9 @@ namespace Dacapo.Story
         StoryDesk deskLayer;
         Text hint, meas;
         RectTransform counterRoot;
+        float hintAlpha, hintTarget;
+        readonly List<Paper> pile = new List<Paper>();
+        int pileCount;
         IList<StoryDocument> docs;
         bool cover, uncover, preview;
         Action onDone;
@@ -88,6 +92,44 @@ namespace Dacapo.Story
             s.current.SetReveal(reveal);
             s.current.ShowName(reveal >= 0.99f);
             s.current.SetGlow(reveal >= 0.99f ? 1f : 0f);
+            return s;
+        }
+
+        /// <summary>캡처용: 종이가 들어오는 중(k = 0~1)의 한 장면</summary>
+        public static DocumentScreen CreateLandingPreview(StoryDocument doc, float k)
+        {
+            var s = Create();
+            s.preview = true;
+            s.Build();
+            s.SetDesk(1f);
+            s.night.color = Night;
+            s.current = s.BuildPaper(doc);
+            s.current.ShowAll();
+            s.current.ShowName(true);
+            s.current.ShowSeals();
+            ApplyLanding(s.current, k, 0f, -120f);
+            return s;
+        }
+
+        /// <summary>캡처용: 앞서 읽은 문서들이 왼쪽 더미로 쌓이고(최대 4장) 마지막 문서가 책상 위에 있는 장면</summary>
+        public static DocumentScreen CreatePilePreview(IList<StoryDocument> list)
+        {
+            var s = Create();
+            s.preview = true;
+            s.Build();
+            s.SetDesk(1f);
+            s.night.color = Night;
+            int firstPiled = Mathf.Max(0, list.Count - 1 - 4);
+            for (int i = firstPiled; i < list.Count; i++)
+            {
+                var p = s.BuildPaper(list[i]);
+                p.SnapIn();
+                p.ShowAll();
+                p.ShowName(true);
+                p.SetGlow(1f);
+                if (i < list.Count - 1) { s.PlaceInPile(p, s.pileCount++); s.pile.Add(p); }
+                else s.current = p;
+            }
             return s;
         }
 
@@ -143,6 +185,7 @@ namespace Dacapo.Story
         {
             if (preview) return;
             deskLayer.Tick(Time.unscaledDeltaTime);
+            TickHint(Time.unscaledDeltaTime);
             if (AutoAdvance) { autoT += Time.unscaledDeltaTime; if (autoT > 1.5f) { autoT = 0f; clicked = true; } return; }
             if (!Application.isFocused) return;
             if (Time.unscaledTime - openedAt < 0.4f) return;
@@ -179,7 +222,12 @@ namespace Dacapo.Story
                 current = BuildPaper(d);
                 scrolled = false;
                 clicked = false;
-                yield return PaperIn(current, 0.6f);
+                yield return PaperIn(current, 0.75f);
+                if (current.seals.Count > 0)
+                {
+                    if (!skipAll) { yield return new WaitForSecondsRealtime(0.25f); yield return StampSeals(current); }
+                    current.ShowSeals();
+                }
 
                 if (d.special == DocSpecial.RecFull) yield return RecJoin(current);
 
@@ -194,20 +242,21 @@ namespace Dacapo.Story
 
                 if (d.special == DocSpecial.RecFull) yield return RecSignature(current);
 
-                hint.text = d.kind == DocKind.Newspaper && current.scrollMax > 0f
+                SetHint(d.kind == DocKind.Newspaper && current.scrollMax > 0f
                     ? (last ? "스크롤로 읽기 · 클릭하면 닫기" : "스크롤로 읽기 · 클릭하면 넘어감")
-                    : (last ? "클릭하면 닫기" : "클릭하면 다음 장");
+                    : (last ? "클릭하면 닫기" : "클릭하면 다음 장"));
                 clicked = false;
                 while (!clicked && !skipAll) yield return null;
-                hint.text = "";
+                SetHint("");
                 clicked = false;
-                yield return PaperOut(current, 0.4f);
-                current.Destroy();
+                yield return PaperOut(current, 0.6f);
+                AddToPile(current);
                 current = null;
             }
 
             if (uncover)
             {
+                foreach (var q in pile) if (q != null && q.root != null) q.group.alpha = 0f;
                 yield return DeskOff(0.3f);
                 yield return Fade(night, 1f, 0f, 0.5f);
             }
@@ -247,6 +296,7 @@ namespace Dacapo.Story
                 yield return null;
             }
             book.localScale = Vector3.one;
+            StoryEvents.Cue("book_close");
             yield return new WaitForSecondsRealtime(0.4f);
 
             // 티켓이 위에서 떨어지듯 놓임 (0.5초)
@@ -268,6 +318,7 @@ namespace Dacapo.Story
             // 마지막 줄 뒤 2초, 그다음 3초 동안 어두워짐
             float wait = 0f;
             while (wait < 2f && !skipAll) { wait += Time.unscaledDeltaTime; yield return null; }
+            StoryEvents.Cue("ending_fade");
             var black = UiFactory.Img("EndBlack", root, null, new Color(0f, 0f, 0f, 0f));
             UiFactory.Stretch(black.rectTransform);
             black.raycastTarget = true;
@@ -315,40 +366,138 @@ namespace Dacapo.Story
             SetDesk(0f);
         }
 
-        /// <summary>종이 등장: 아래(fromY 만큼 내려간 곳)에서 투명하게 시작해 제자리로 (ease-out)</summary>
+        // ------------------------------------------------------------------ 안내 글씨 (0.3초 페이드)
+        void SetHint(string text)
+        {
+            if (string.IsNullOrEmpty(text)) { hintTarget = 0f; return; }
+            hint.text = text;
+            hintTarget = 1f;
+        }
+
+        void TickHint(float dt)
+        {
+            hintAlpha = Mathf.MoveTowards(hintAlpha, hintTarget, dt / 0.3f);
+            var c = Hint; c.a *= hintAlpha;
+            hint.color = c;
+            if (hintAlpha <= 0f && hintTarget <= 0f && hint.text.Length > 0) hint.text = "";
+        }
+
+        /// <summary>
+        /// 종이 등장: 아래에서 미끄러져 들어와 살짝 기울어졌다가 제자리에 놓인다.
+        /// 놓이는 순간 그림자는 크고 흐린 것에서 좁고 진한 것으로 바뀌어 "내려앉는" 느낌을 준다.
+        /// </summary>
         IEnumerator PaperIn(Paper p, float seconds, float fromX = 0f, float fromY = -120f)
         {
+            StoryEvents.Cue("paper_in");
             float t = 0f;
             while (t < seconds)
             {
                 t += Time.unscaledDeltaTime;
-                float k = Mathf.Clamp01(t / seconds);
-                float e = 1f - (1f - k) * (1f - k) * (1f - k);
-                p.root.anchoredPosition = p.home + new Vector2(fromX, fromY) * (1f - e);
-                p.group.alpha = Mathf.Clamp01(k * 2f);
+                ApplyLanding(p, Mathf.Clamp01(t / seconds), fromX, fromY);
                 yield return null;
             }
             p.SnapIn();
+            StoryEvents.Cue("paper_land");
+        }
+
+        /// <summary>종이 등장 중 k(0~1) 시점의 모습</summary>
+        static void ApplyLanding(Paper p, float k, float fromX, float fromY)
+        {
+            float e = 1f - (1f - k) * (1f - k) * (1f - k);
+            p.root.anchoredPosition = p.home + new Vector2(fromX, fromY) * (1f - e);
+            // 5도 기울어져 들어와 0.6도쯤 넘어갔다가 돌아오는 감쇠 흔들림
+            p.root.localRotation = Quaternion.Euler(0f, 0f, p.baseRot + 5f * Mathf.Exp(-5f * k) * Mathf.Cos(k * 7f));
+            p.root.localScale = Vector3.one * Mathf.Lerp(1.04f, 1f, e);
+            p.SetLanding(1f - e);
+            p.group.alpha = Mathf.Clamp01(k * 3f);
+        }
+
+        // 직인이 쾅: 1.25배에서 1배로 0.12초, 찍힌 뒤 1.5픽셀 떨림
+        IEnumerator StampSeals(Paper p)
+        {
+            foreach (var seal in p.seals)
+            {
+                if (skipAll) yield break;
+                var cg = seal.GetComponent<CanvasGroup>();
+                if (cg == null) continue;
+                Vector2 basePos = seal.anchoredPosition;
+                StoryEvents.Cue("stamp");
+                float t = 0f;
+                while (t < 0.12f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    float k = Mathf.Clamp01(t / 0.12f);
+                    seal.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, k);
+                    cg.alpha = k;
+                    yield return null;
+                }
+                seal.localScale = Vector3.one;
+                cg.alpha = 1f;
+                t = 0f;
+                while (t < 0.1f)
+                {
+                    t += Time.unscaledDeltaTime;
+                    seal.anchoredPosition = basePos + new Vector2(Mathf.Sin(t * 140f), Mathf.Cos(t * 110f)) * (1.5f * (1f - t / 0.1f));
+                    yield return null;
+                }
+                seal.anchoredPosition = basePos;
+                yield return new WaitForSecondsRealtime(0.15f);
+            }
+        }
+
+        // 다 읽은 종이는 왼쪽 아래 더미로 작아지며 어두워진다 (0.6초)
+        Vector2 PileSpot(int index, out float rot)
+        {
+            rot = (Jitter(index, 3) - 0.5f) * 20f;
+            return StoryDesk.PileAnchor + new Vector2((Jitter(index, 1) - 0.5f) * 44f, (Jitter(index, 2) - 0.5f) * 32f);
+        }
+
+        void PlaceInPile(Paper p, int index)
+        {
+            float rot;
+            var spot = PileSpot(index, out rot);
+            p.EnsureDim();
+            p.root.anchoredPosition = spot;
+            p.root.localRotation = Quaternion.Euler(0f, 0f, rot);
+            p.root.localScale = Vector3.one * 0.46f;
+            p.group.alpha = 1f;
+            p.SetDim(0.45f);
         }
 
         IEnumerator PaperOut(Paper p, float seconds)
         {
+            StoryEvents.Cue("paper_pile");
+            float rot;
+            var spot = PileSpot(pileCount, out rot);
+            p.EnsureDim();
+            Vector2 from = p.root.anchoredPosition;
             float t = 0f;
             while (t < seconds)
             {
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.Clamp01(t / seconds);
-                p.root.anchoredPosition = p.home + new Vector2(0f, 90f) * k * k;
-                p.group.alpha = 1f - k;
+                float e = k * k * (3f - 2f * k);
+                p.root.anchoredPosition = Vector2.Lerp(from, spot, e);
+                p.root.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(p.baseRot, rot, e));
+                p.root.localScale = Vector3.one * Mathf.Lerp(1f, 0.46f, e);
+                p.SetDim(0.45f * e);
                 yield return null;
             }
-            p.group.alpha = 0f;
+            PlaceInPile(p, pileCount);
         }
 
-        // 추천서 완성: 찢긴 아래쪽 조각이 올라와 이어 붙는다 (0.8초)
+        void AddToPile(Paper p)
+        {
+            pileCount++;
+            pile.Add(p);
+            while (pile.Count > 4) { pile[0].Destroy(); pile.RemoveAt(0); } // 가장 아래 종이부터 치운다
+        }
+
+        // 추천서 완성: 찢긴 아래쪽 조각이 올라와 이어 붙고, 이은 선을 따라 빛이 한 번 훑고 지나간다
         IEnumerator RecJoin(Paper p)
         {
             if (p.bottomPiece == null) yield break;
+            StoryEvents.Cue("rec_join");
             float t = 0f;
             while (t < 0.8f)
             {
@@ -361,30 +510,47 @@ namespace Dacapo.Story
             }
             p.bottomPiece.anchoredPosition = Vector2.zero;
             p.bottomGroup.alpha = 1f;
+            if (skipAll) yield break;
+
+            var sweep = UiFactory.Img("Sweep", p.root, SpriteFactory.SoftCircle(), new Color(1f, 0.95f, 0.8f, 0f));
+            sweep.rectTransform.sizeDelta = new Vector2(260f, 80f);
+            t = 0f;
+            while (t < 0.5f && !skipAll)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(t / 0.5f);
+                sweep.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-450f, 450f, k), 756f * 0.10f);
+                sweep.color = new Color(1f, 0.95f, 0.8f, 0.5f * Mathf.Sin(k * Mathf.PI));
+                yield return null;
+            }
+            Destroy(sweep.gameObject);
         }
 
-        // 추천서 마지막: 가장자리에서 별가루 24개가 서명 자리에 모이고, 그 자리에 이름이 써지며 빛난다
+        // 추천서 마지막: 별가루가 서명 자리에 모이고, 그 자리에 이름이 하늘색에서 남색으로 번지며 써진다
         IEnumerator RecSignature(Paper p)
         {
             if (p.nameText == null) yield break;
             if (!skipAll)
             {
+                StoryEvents.Cue("sparkle");
                 var target = (Vector2)root.InverseTransformPoint(p.nameText.transform.position);
                 var dots = new List<RectTransform>();
                 var starts = new List<Vector2>();
                 var delays = new List<float>();
                 for (int i = 0; i < 24; i++)
                 {
-                    var dot = UiFactory.Img("Dust", root, SpriteFactory.SoftCircle(), new Color(Sky.r, Sky.g, Sky.b, 0f));
-                    dot.rectTransform.sizeDelta = new Vector2(34f, 34f);
+                    var dot = UiFactory.Img("Dust", root, StoryArt.Sparkle(), new Color(Sky.r, Sky.g, Sky.b, 0f));
+                    float sz = UnityEngine.Random.Range(30f, 52f);
+                    dot.rectTransform.sizeDelta = new Vector2(sz, sz);
+                    dot.rectTransform.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 45f));
                     int side = i % 4;
                     float u = UnityEngine.Random.value;
-                    Vector2 s = side == 0 ? new Vector2(-1000f, Mathf.Lerp(-560f, 560f, u))
+                    Vector2 st = side == 0 ? new Vector2(-1000f, Mathf.Lerp(-560f, 560f, u))
                               : side == 1 ? new Vector2(1000f, Mathf.Lerp(-560f, 560f, u))
                               : side == 2 ? new Vector2(Mathf.Lerp(-980f, 980f, u), 580f)
                               : new Vector2(Mathf.Lerp(-980f, 980f, u), -580f);
-                    dot.rectTransform.anchoredPosition = s;
-                    dots.Add(dot.rectTransform); starts.Add(s); delays.Add(UnityEngine.Random.value * 0.35f);
+                    dot.rectTransform.anchoredPosition = st;
+                    dots.Add(dot.rectTransform); starts.Add(st); delays.Add(UnityEngine.Random.value * 0.35f);
                 }
                 float t = 0f;
                 while (t < 1.2f && !skipAll)
@@ -402,16 +568,52 @@ namespace Dacapo.Story
                 }
                 foreach (var d in dots) Destroy(d.gameObject);
             }
+
+            var name = p.nameText;
+            var ink = name.GetComponent<InkReveal>();
+            if (ink == null) ink = name.gameObject.AddComponent<InkReveal>();
+            if (!skipAll)
+            {
+                ink.Progress = 0f;
+                name.color = Sky;
+                name.enabled = true;
+                var burst = new List<RectTransform>();
+                var burstAt = new List<float>();
+                var center = (Vector2)root.InverseTransformPoint(name.transform.position);
+                for (int i = 0; i < 6; i++)
+                {
+                    var sp = UiFactory.Img("Spark", root, StoryArt.Sparkle(), new Color(Sky.r, Sky.g, Sky.b, 0f));
+                    sp.rectTransform.sizeDelta = new Vector2(46f, 46f);
+                    sp.rectTransform.anchoredPosition = center + new Vector2(Mathf.Lerp(-200f, 200f, i / 5f), UnityEngine.Random.Range(-34f, 34f));
+                    burst.Add(sp.rectTransform); burstAt.Add(i / 5f * 0.6f);
+                }
+                float g = 0f;
+                while (g < 1f && !skipAll)
+                {
+                    g += Time.unscaledDeltaTime;
+                    float k = Mathf.Clamp01(g);
+                    ink.Progress = k;
+                    name.color = Color.Lerp(Sky, PenNavy, k);
+                    for (int i = 0; i < burst.Count; i++)
+                    {
+                        float u = Mathf.Clamp01((g - burstAt[i]) / 0.4f);
+                        float a = Mathf.Sin(u * Mathf.PI);
+                        burst[i].localScale = Vector3.one * (0.4f + 0.9f * u);
+                        burst[i].GetComponent<Image>().color = new Color(Sky.r, Sky.g, Sky.b, a);
+                    }
+                    yield return null;
+                }
+                foreach (var b in burst) Destroy(b.gameObject);
+            }
+            ink.Progress = 1f;
+            name.color = PenNavy;
             p.ShowName(true);
-            float g = 0f;
-            while (g < 0.5f && !skipAll) { g += Time.unscaledDeltaTime; p.SetGlow(g / 0.5f); yield return null; }
-            p.SetGlow(1f);
         }
 
         // ------------------------------------------------------------------ 종이 만들기
         sealed class Item
         {
-            public Text t; public string full; public int start; public int shown = -1;
+            public Text t; public string full; public float start, eff; public InkReveal ink; public bool writing;
             public float bottom; // 신문: 내용 위쪽 기준 아래 끝 위치(스크롤 따라가기용)
         }
 
@@ -422,6 +624,8 @@ namespace Dacapo.Story
             public Image softShadow;
             public readonly List<RectTransform> seals = new List<RectTransform>();
             public Vector2 home;
+            public float baseRot;
+            readonly List<Image> dims = new List<Image>();
             public readonly List<Item> items = new List<Item>();
             public float total, shown;
             public bool Done { get { return shown >= total; } }
@@ -441,17 +645,20 @@ namespace Dacapo.Story
 
             public void Add(Text t)
             {
-                var it = new Item { t = t, full = t.text, start = Mathf.RoundToInt(total) };
-                total += it.full.Length + GapChars;
+                var it = new Item { t = t, full = t.text, start = total };
+                it.eff = Mathf.Max(it.full.Length, MinChars);
+                it.ink = t.GetComponent<InkReveal>();
+                if (it.ink == null) it.ink = t.gameObject.AddComponent<InkReveal>();
+                total += it.eff + GapChars;
                 items.Add(it);
-                Apply(it, 0);
+                it.ink.Progress = 0f;
             }
 
             public void Tick(float dt, bool userScrolled)
             {
                 if (Done) return;
                 shown = Mathf.Min(total, shown + CharsPerSecond * dt);
-                ApplyAll();
+                ApplyAll(true);
                 if (scrollMax > 0f && !userScrolled) Follow();
             }
 
@@ -461,7 +668,7 @@ namespace Dacapo.Story
                 for (int i = 0; i < items.Count; i++)
                 {
                     var it = items[i];
-                    if (shown >= it.start && shown < it.start + it.full.Length + GapChars)
+                    if (shown >= it.start && shown < it.start + it.eff + GapChars)
                     {
                         float want = Mathf.Clamp(it.bottom - viewH + 16f, 0f, scrollMax);
                         if (want > scrollPos) { scrollPos = Mathf.MoveTowards(scrollPos, want, 260f * Time.unscaledDeltaTime); ApplyScroll(); }
@@ -487,23 +694,88 @@ namespace Dacapo.Story
                 }
             }
 
-            public void ShowAll() { shown = total; ApplyAll(); }
-            public void SetReveal(float k) { shown = Mathf.Clamp01(k) * total; ApplyAll(); if (scrollMax > 0f) { scrollPos = 0f; ApplyScroll(); } }
-            public void SnapIn() { root.anchoredPosition = home; group.alpha = 1f; }
+            public void ShowAll() { shown = total; ApplyAll(false); }
+            public void SetReveal(float k) { shown = Mathf.Clamp01(k) * total; ApplyAll(false); if (scrollMax > 0f) { scrollPos = 0f; ApplyScroll(); } }
+
+            public void SnapIn()
+            {
+                root.anchoredPosition = home;
+                root.localRotation = Quaternion.Euler(0f, 0f, baseRot);
+                root.localScale = Vector3.one;
+                SetLanding(0f);
+                group.alpha = 1f;
+            }
+
             public void Destroy() { if (root != null) UnityEngine.Object.Destroy(root.gameObject); }
 
-            public void ApplyAll() { for (int i = 0; i < items.Count; i++) Apply(items[i], Mathf.Clamp(Mathf.FloorToInt(shown - items[i].start), 0, items[i].full.Length)); }
-
-            static void Apply(Item it, int vis)
+            /// <summary>글자마다 잉크 번짐 정도를 정한다. cue 이면 줄을 쓰기 시작/끝낼 때 소리 자리를 부른다.</summary>
+            public void ApplyAll(bool cue)
             {
-                if (it.shown == vis) return;
-                it.shown = vis;
-                it.t.text = vis >= it.full.Length ? it.full : it.full.Substring(0, vis) + "<color=#00000000>" + it.full.Substring(vis) + "</color>";
+                for (int i = 0; i < items.Count; i++)
+                {
+                    var it = items[i];
+                    float local = Mathf.Clamp01((shown - it.start) / it.eff);
+                    it.ink.Progress = local;
+                    if (!cue) continue;
+                    bool now = shown >= it.start && shown < it.start + it.eff;
+                    if (now && !it.writing) StoryEvents.Cue("pen_start");
+                    if (!now && it.writing) StoryEvents.Cue("pen_end");
+                    it.writing = now;
+                }
+            }
+
+            /// <summary>1 = 막 내려앉기 전(그림자가 크고 흐림), 0 = 다 놓인 뒤(그림자가 좁고 진함)</summary>
+            public void SetLanding(float f)
+            {
+                if (softShadow == null) return;
+                softShadow.color = new Color(0f, 0f, 0f, Mathf.Lerp(0.62f, 0.30f, f));
+                softShadow.rectTransform.offsetMin = Vector2.Lerp(new Vector2(-26f, -54f), new Vector2(-70f, -120f), f);
+                softShadow.rectTransform.offsetMax = Vector2.Lerp(new Vector2(46f, 18f), new Vector2(96f, 50f), f);
+            }
+
+            public void ShowSeals()
+            {
+                foreach (var seal in seals)
+                {
+                    var cg = seal != null ? seal.GetComponent<CanvasGroup>() : null;
+                    if (cg != null) cg.alpha = 1f;
+                }
+            }
+
+            /// <summary>더미로 갈 때 종이를 어둡게 덮는 얇은 막(종이 모양 그대로)</summary>
+            public void EnsureDim()
+            {
+                if (dims.Count > 0) return;
+                var sheetImg = sheet.GetComponent<Image>();
+                var d = UiFactory.Img("Dim", root, sheetImg.sprite, new Color(0.04f, 0.03f, 0.02f, 0f));
+                UiFactory.Stretch(d.rectTransform);
+                d.raycastTarget = false;
+                dims.Add(d);
+                if (bottomPiece != null)
+                {
+                    var piece = bottomPiece.Find("Piece");
+                    var pi = piece != null ? piece.GetComponent<Image>() : null;
+                    if (pi != null)
+                    {
+                        var d2 = UiFactory.Img("DimBottom", bottomPiece, pi.sprite, new Color(0.04f, 0.03f, 0.02f, 0f));
+                        UiFactory.Stretch(d2.rectTransform);
+                        d2.raycastTarget = false;
+                        dims.Add(d2);
+                    }
+                }
+            }
+
+            public void SetDim(float a)
+            {
+                foreach (var d in dims) { var c = d.color; c.a = a; d.color = c; }
             }
 
             public void ShowName(bool on)
             {
-                if (nameText != null) nameText.enabled = on;
+                if (nameText == null) return;
+                nameText.enabled = on;
+                var ink = nameText.GetComponent<InkReveal>();
+                if (ink != null && on) ink.Progress = 1f;
             }
 
             public void SetGlow(float k)
@@ -525,6 +797,7 @@ namespace Dacapo.Story
             p.root.anchoredPosition = pos;
             p.root.localRotation = Quaternion.Euler(0f, 0f, rot);
             p.home = pos;
+            p.baseRot = rot;
             p.group = p.root.gameObject.AddComponent<CanvasGroup>();
             p.group.alpha = preview ? 1f : 0f;
             if (rect)

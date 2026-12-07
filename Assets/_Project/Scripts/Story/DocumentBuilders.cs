@@ -202,6 +202,8 @@ namespace Dacapo.Story
             var t = T(seal, "Label", StoryFonts.MyeongjoBold, Mathf.RoundToInt(size * 0.24f), SealRed, TextAnchor.MiddleCenter, Vector2.zero,
                 new Vector2(size * 0.8f, size * 0.7f), true, 0.95f);
             t.text = text;
+            var cg = seal.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = preview || p == null ? 1f : 0f;
             if (p != null) p.seals.Add(seal);
             return seal;
         }

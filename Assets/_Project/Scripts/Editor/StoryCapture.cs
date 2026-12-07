@@ -23,6 +23,7 @@ namespace Dacapo.EditorTools
 
             var jobs = new List<KeyValuePair<StoryDocument, float[]>>();
             foreach (var d in StoryDocs.Prologue) jobs.Add(Job(d, 0.35f, 1f));
+            var breakup = FindStageDoc("letter_breakup");
             foreach (var d in StoryDocs.Tutorial) jobs.Add(Job(d, 1f));
             for (int i = 0; i < 5; i++)
                 foreach (var d in StoryDocs.Stage(i))
@@ -40,6 +41,20 @@ namespace Dacapo.EditorTools
                 foreach (float r in job.Value)
                 { Shoot(cam, rt, DocumentScreen.CreatePreview(job.Key, r), job.Key.id + "_" + Mathf.RoundToInt(r * 100f)); n++; }
 
+            // 쓰는 도중(잉크 번짐)과 종이가 내려앉는 중
+            if (breakup != null)
+            {
+                foreach (float r in new[] { 0.2f, 0.5f })
+                { Shoot(cam, rt, DocumentScreen.CreatePreview(breakup, r), "ink_" + breakup.id + "_" + Mathf.RoundToInt(r * 100f)); n++; }
+                Shoot(cam, rt, DocumentScreen.CreateLandingPreview(breakup, 0.4f), "landing_" + breakup.id); n++;
+            }
+            foreach (var d in StoryDocs.Tutorial)
+                if (d.kind == DocKind.Official) { Shoot(cam, rt, DocumentScreen.CreateLandingPreview(d, 0.4f), "landing_" + d.id); n++; break; }
+
+            // 앞서 읽은 문서가 쌓인 더미
+            for (int i = 0; i < 5; i++)
+            { Shoot(cam, rt, DocumentScreen.CreatePilePreview(new List<StoryDocument>(StoryDocs.Stage(i))), "pile_stage" + i); n++; }
+
             // 엔딩: 악보집 + 티켓 + 답장
             Shoot(cam, rt, DocumentScreen.CreateEndingPreview(0.5f), "ending_50"); n++;
             Shoot(cam, rt, DocumentScreen.CreateEndingPreview(1f), "ending_100"); n++;
@@ -48,6 +63,14 @@ namespace Dacapo.EditorTools
             Object.DestroyImmediate(rt);
             Object.DestroyImmediate(cam.gameObject);
             Debug.Log("[StoryCapture] " + n + "장 저장: " + OutDir);
+        }
+
+        static StoryDocument FindStageDoc(string id)
+        {
+            for (int i = 0; i < 5; i++)
+                foreach (var d in StoryDocs.Stage(i))
+                    if (d.id == id) return d;
+            return null;
         }
 
         static KeyValuePair<StoryDocument, float[]> Job(StoryDocument d, params float[] reveals)
