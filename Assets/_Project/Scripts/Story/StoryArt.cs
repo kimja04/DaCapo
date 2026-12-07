@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Dacapo.Story
 {
     /// <summary>컷신에 쓰는 종이·책상·악보집 그림을 코드로 만들고 캐시한다 (그림 파일 없음).</summary>
-    public static class StoryArt
+    public static partial class StoryArt
     {
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 

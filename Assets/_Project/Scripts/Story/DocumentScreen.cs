@@ -38,8 +38,8 @@ namespace Dacapo.Story
         // ------------------------------------------------------------------ 상태
         Canvas canvas;
         RectTransform root, paperLayer;
-        Image night, lamp, desk;
-        CanvasGroup props;
+        Image night;
+        StoryDesk deskLayer;
         Text hint, counter, meas;
         IList<StoryDocument> docs;
         bool cover, uncover, preview;
@@ -123,26 +123,10 @@ namespace Dacapo.Story
             UiFactory.Stretch(night.rectTransform);
             night.raycastTarget = true; // 아래 게임 화면의 버튼이 눌리지 않게
 
-            lamp = UiFactory.Img("Lamp", root, SpriteFactory.SoftCircle(), new Color(Lamp.r, Lamp.g, Lamp.b, 0f));
-            lamp.rectTransform.sizeDelta = new Vector2(1500f, 1100f);
-            lamp.rectTransform.anchoredPosition = new Vector2(-200f, 180f);
-
-            // 책상 띠: 위쪽 경계는 곧은 선 대신 부드러운 그라데이션
-            desk = UiFactory.Img("Desk", root, StoryArt.VGradient(StoryArt.Hex("2A1F16", 0.55f), StoryArt.Hex("1A130D", 0.55f)), Color.white);
-            desk.rectTransform.anchorMin = new Vector2(0f, 0f);
-            desk.rectTransform.anchorMax = new Vector2(1f, 0.42f);
-            desk.rectTransform.offsetMin = desk.rectTransform.offsetMax = Vector2.zero;
-            var deskEdge = UiFactory.Img("DeskEdge", desk.transform, StoryArt.VGradient(new Color(0.16f, 0.12f, 0.09f, 0f), new Color(0.16f, 0.12f, 0.09f, 0.55f)), Color.white);
-            deskEdge.rectTransform.anchorMin = new Vector2(0f, 1f);
-            deskEdge.rectTransform.anchorMax = new Vector2(1f, 1f);
-            deskEdge.rectTransform.pivot = new Vector2(0.5f, 0f);
-            deskEdge.rectTransform.sizeDelta = new Vector2(0f, 90f);
-            deskEdge.rectTransform.anchoredPosition = Vector2.zero;
-
-            BuildProps();
-
-            paperLayer = UiFactory.Rect("Papers", root);
+            deskLayer = StoryDesk.Build(root, !preview);
+            paperLayer = UiFactory.Rect("Papers", deskLayer.World);
             UiFactory.Stretch(paperLayer);
+            deskLayer.BuildFront(root);
 
             hint = StoryText(root, "Hint", StoryFonts.Ui, 29, Hint, TextAnchor.MiddleRight, Vector2.zero, new Vector2(900f, 50f));
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(1f, 0f);
@@ -159,63 +143,7 @@ namespace Dacapo.Story
             meas = StoryText(root, "Measure", StoryFonts.Pen, 58, new Color(0, 0, 0, 0), TextAnchor.MiddleLeft, Vector2.zero, new Vector2(3000f, 100f));
         }
 
-        void BuildProps()
-        {
-            var g = UiFactory.Rect("Props", root);
-            UiFactory.Stretch(g);
-            props = g.gameObject.AddComponent<CanvasGroup>();
-            props.alpha = 0f;
-
-            // 오른쪽 위에 걸친 스탠드 갓의 그림자
-            var shade = UiFactory.Img("ShadeShadow", g, SpriteFactory.SoftCircle(), new Color(0f, 0f, 0f, 0.5f));
-            shade.rectTransform.sizeDelta = new Vector2(1000f, 520f);
-            shade.rectTransform.anchoredPosition = new Vector2(820f, 560f);
-
-            // 왼쪽 아래 접힌 악보 묶음
-            var sheet = StoryArt.Paper(Color.white, StoryArt.Hex("D9CFB8"));
-            float[] rot = { -7f, 5f, -1.5f };
-            for (int i = 0; i < 3; i++)
-            {
-                var im = UiFactory.Img("Score" + i, g, sheet, new Color(0.62f, 0.58f, 0.50f) * 0.58f);
-                im.color = new Color(im.color.r, im.color.g, im.color.b, 1f);
-                im.rectTransform.sizeDelta = new Vector2(430f, 300f);
-                im.rectTransform.anchoredPosition = new Vector2(-690f + i * 14f, -385f + i * 8f);
-                im.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rot[i]);
-                // 오선 몇 줄
-                for (int l = 0; l < 4; l++)
-                {
-                    var line = UiFactory.Img("Staff", im.transform, null, new Color(0f, 0f, 0f, 0.18f));
-                    line.rectTransform.sizeDelta = new Vector2(360f, 1.5f);
-                    line.rectTransform.anchoredPosition = new Vector2(0f, 40f - l * 14f);
-                }
-            }
-
-            // 연필 한 자루
-            var pencil = UiFactory.Rect("Pencil", g);
-            pencil.sizeDelta = new Vector2(320f, 16f);
-            pencil.anchoredPosition = new Vector2(610f, -330f);
-            pencil.localRotation = Quaternion.Euler(0f, 0f, 12f);
-            var body = UiFactory.Img("Body", pencil, null, new Color(0.45f, 0.33f, 0.18f, 0.85f));
-            body.rectTransform.anchorMin = Vector2.zero; body.rectTransform.anchorMax = Vector2.one;
-            body.rectTransform.offsetMin = new Vector2(30f, 0f); body.rectTransform.offsetMax = Vector2.zero;
-            var wood = UiFactory.Img("Wood", pencil, null, new Color(0.62f, 0.50f, 0.34f, 0.8f));
-            wood.rectTransform.anchorMin = new Vector2(0f, 0.15f); wood.rectTransform.anchorMax = new Vector2(0f, 0.85f);
-            wood.rectTransform.pivot = new Vector2(0f, 0.5f);
-            wood.rectTransform.sizeDelta = new Vector2(32f, 0f);
-            wood.rectTransform.anchoredPosition = Vector2.zero;
-            var lead = UiFactory.Img("Lead", pencil, null, new Color(0.12f, 0.1f, 0.09f, 0.9f));
-            lead.rectTransform.anchorMin = new Vector2(0f, 0.35f); lead.rectTransform.anchorMax = new Vector2(0f, 0.65f);
-            lead.rectTransform.pivot = new Vector2(0f, 0.5f);
-            lead.rectTransform.sizeDelta = new Vector2(8f, 0f);
-            lead.rectTransform.anchoredPosition = Vector2.zero;
-        }
-
-        void SetDesk(float k)
-        {
-            lamp.color = new Color(Lamp.r, Lamp.g, Lamp.b, 0.22f * k);
-            props.alpha = k;
-            desk.color = new Color(1f, 1f, 1f, k);
-        }
+        void SetDesk(float k) { deskLayer.Set(k); }
 
         // ------------------------------------------------------------------ 입력
         /// <summary>(개발용) 켜면 포커스 없이도 1.5초마다 클릭한 것으로 친다. 자동 재생 점검에서만 쓴다.</summary>
@@ -225,6 +153,7 @@ namespace Dacapo.Story
         void Update()
         {
             if (preview) return;
+            deskLayer.Tick(Time.unscaledDeltaTime);
             if (AutoAdvance) { autoT += Time.unscaledDeltaTime; if (autoT > 1.5f) { autoT = 0f; clicked = true; } return; }
             if (!Application.isFocused) return;
             if (Time.unscaledTime - openedAt < 0.4f) return;
@@ -523,6 +452,7 @@ namespace Dacapo.Story
         {
             public RectTransform root, sheet;
             public CanvasGroup group;
+            public Image softShadow;
             public Vector2 home;
             public readonly List<Item> items = new List<Item>();
             public float total, shown;
@@ -614,7 +544,12 @@ namespace Dacapo.Story
             }
         }
 
-        Paper MakePaper(Vector2 size, Vector2 pos, float rot, Sprite sprite, Color tint)
+        static Sprite PaperSprite(Color top, Color bottom, StoryDocument d)
+        {
+            return StoryArt.Paper2(top, bottom, d.age, StoryArt.SeedOf(d.id));
+        }
+
+        Paper MakePaper(Vector2 size, Vector2 pos, float rot, Sprite sprite, Color tint, bool rect = true)
         {
             var p = new Paper();
             p.root = UiFactory.Rect("Paper", paperLayer);
@@ -624,9 +559,27 @@ namespace Dacapo.Story
             p.home = pos;
             p.group = p.root.gameObject.AddComponent<CanvasGroup>();
             p.group.alpha = preview ? 1f : 0f;
-            var shadow = UiFactory.Img("Shadow", p.root, sprite, new Color(0f, 0f, 0f, 0.55f));
-            UiFactory.Stretch(shadow.rectTransform);
-            shadow.rectTransform.anchoredPosition = new Vector2(14f, -24f);
+            if (rect)
+            {
+                // 번진 그림자: 종이보다 사방으로 조금 크게 깔고 오른쪽 아래로 살짝 비킨다
+                var soft = UiFactory.Img("Shadow", p.root, StoryArt.SoftShadow(), new Color(0f, 0f, 0f, 0.62f), Image.Type.Sliced);
+                soft.rectTransform.anchorMin = Vector2.zero;
+                soft.rectTransform.anchorMax = Vector2.one;
+                soft.rectTransform.offsetMin = new Vector2(-26f, -54f);
+                soft.rectTransform.offsetMax = new Vector2(46f, 18f);
+                p.softShadow = soft;
+            }
+            else
+            {
+                // 찢긴 종이는 모양 그대로 따라가는 얇은 그림자
+                var torn = UiFactory.Img("Shadow", p.root, sprite, new Color(0f, 0f, 0f, 0.3f));
+                UiFactory.Stretch(torn.rectTransform);
+                torn.rectTransform.anchoredPosition = new Vector2(6f, -10f);
+            }
+            // 접촉 그림자: 종이 바로 밑의 얇고 진한 그림자
+            var contact = UiFactory.Img("ContactShadow", p.root, sprite, new Color(0f, 0f, 0f, 0.35f));
+            UiFactory.Stretch(contact.rectTransform);
+            contact.rectTransform.anchoredPosition = new Vector2(2f, -3f);
             var sheet = UiFactory.Img("Sheet", p.root, sprite, tint);
             UiFactory.Stretch(sheet.rectTransform);
             p.sheet = sheet.rectTransform;
@@ -716,7 +669,7 @@ namespace Dacapo.Story
         {
             const float W = 1075f, H = 990f, M = 60f;
             float inner = W - 2f * M;
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -20f), -1.6f, StoryArt.Paper(NewsTop, NewsBottom), Color.white);
+            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -20f), -1.6f, PaperSprite(NewsTop, NewsBottom, d), Color.white);
             var s = p.sheet;
             float top = H / 2f - M;
 
@@ -817,8 +770,8 @@ namespace Dacapo.Story
             Color ink = reply ? PenBrown : PenBlue;
             if (last) ink = new Color(ink.r, ink.g, ink.b, 0.72f);
             Color ruleColor = reply ? StoryArt.Hex("8C6E46", 0.25f) : StoryArt.Hex("5A78AA", 0.22f);
-            Sprite sprite = happy ? StoryArt.Paper(HappyTop, HappyBottom) : StoryArt.Paper(PaperTop, PaperBottom);
-            if (reply) sprite = StoryArt.Paper(StoryArt.Hex("F0E4C6"), StoryArt.Hex("E2D2AC"));
+            Sprite sprite = happy ? PaperSprite(HappyTop, HappyBottom, d) : PaperSprite(PaperTop, PaperBottom, d);
+            if (reply) sprite = PaperSprite(StoryArt.Hex("F0E4C6"), StoryArt.Hex("E2D2AC"), d);
 
             var p = MakePaper(size, pos, rot, sprite, Color.white);
             if (!reply)
@@ -869,7 +822,7 @@ namespace Dacapo.Story
             foreach (var line in d.lines) need += Wrap(StoryDocs.Fill(line), StoryFonts.Myeongjo, 27, W - 180f).Count * 46f + 26f;
             if (!string.IsNullOrEmpty(d.signature)) need += 190f;
             float H = Mathf.Clamp(need, 600f, 900f);
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, StoryArt.Paper(OfficialTop, OfficialBottom), Color.white);
+            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, PaperSprite(OfficialTop, OfficialBottom, d), Color.white);
             var s = p.sheet;
             float top = H / 2f;
             var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 44, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 110f), new Vector2(W - 120f, 80f));
@@ -908,7 +861,7 @@ namespace Dacapo.Story
         Paper BuildReport(StoryDocument d)
         {
             const float W = 900f, H = 780f;
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, StoryArt.Paper(OfficialTop, OfficialBottom), Color.white);
+            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -10f), -1f, PaperSprite(OfficialTop, OfficialBottom, d), Color.white);
             var s = p.sheet;
             float top = H / 2f;
             var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 40, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 110f), new Vector2(W - 100f, 80f));
@@ -952,8 +905,8 @@ namespace Dacapo.Story
             const float W = 1150f, H = 970f;
             bool half = d.special == DocSpecial.RecHalf, full = d.special == DocSpecial.RecFull;
             const float Cut = 0.60f;
-            Sprite sprite = half || full ? StoryArt.PaperTorn(true, Cut) : StoryArt.Paper(PaperTop, PaperBottom);
-            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -15f), 0f, sprite, half || full ? TornTint : Color.white);
+            Sprite sprite = half || full ? StoryArt.PaperTorn(true, Cut) : PaperSprite(PaperTop, PaperBottom, d);
+            var p = MakePaper(new Vector2(W, H), new Vector2(0f, -15f), 0f, sprite, half || full ? TornTint : Color.white, !(half || full));
             var s = p.sheet;
             float top = H / 2f;
             var title = StoryText(s, "Title", StoryFonts.MyeongjoBold, 64, Ink, TextAnchor.MiddleCenter, new Vector2(0f, top - 100f), new Vector2(W - 200f, 100f));
@@ -1029,7 +982,7 @@ namespace Dacapo.Story
         Paper BuildTicket(StoryDocument d)
         {
             const float W = 770f, H = 240f;
-            var p = MakePaper(new Vector2(W, H), new Vector2(-285f, 50f), -7f, StoryArt.Paper(TicketTop, TicketBottom), Color.white);
+            var p = MakePaper(new Vector2(W, H), new Vector2(-285f, 50f), -7f, PaperSprite(TicketTop, TicketBottom, d), Color.white);
             var s = p.sheet;
             float split = -W / 2f + W * 0.72f;
             for (float y = -H / 2f + 12f; y < H / 2f - 6f; y += 18f) Rule(s, split, y, 3f, 9f, new Color(Ink.r, Ink.g, Ink.b, 0.45f));
