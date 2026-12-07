@@ -42,7 +42,7 @@ namespace Dacapo.V2
             {
                 stage = StageSelection.PendingLesson;
                 onLessonCompleted = () => BrainHub.MarkLessonCleared(StageSelection.MainScene);
-                startAfterLesson = StageSelection.StartMainStage;
+                startAfterLesson = Dacapo.Story.StoryHooks.StartAfterLesson;
             }
             if (stage == null || stage.theme == null)
             {
