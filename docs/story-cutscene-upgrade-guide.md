@@ -428,4 +428,24 @@ namespace Dacapo.EditorTools
 ---
 
 ## 합칠 때 메모
-(작업하며 채운다: 바꾼 파일, 바꾼 이유, `redesign` 쪽 `DocumentScreen.cs` 와 합칠 때 주의할 곳)
+
+브랜치 `feature/UI` (워크트리 `DaCapo_story`), 커밋 1~5 번. 소리 코드는 없다.
+
+### 바꾼 파일
+- 새 파일: `StoryDesk.cs`(책상·불빛·먼지), `StoryArtPaper.cs`(종이·나무·그림자 그림), `StoryArtExtra.cs`(사진·문장·천·별), `DocumentBuilders.cs`(문서 종류별 종이 만들기), `InkReveal.cs`(손글씨 번짐), `StoryEvents.cs`(소리 자리)
+- 고친 파일: `StoryDocument.cs`(필드 추가), `StoryDocs.cs`(이야기 순서·날짜·문구), `StoryArt.cs`(partial 로 바꾸고 옛 `Photo()` 제거), `DocumentScreen.cs`, `Editor/StoryCapture.cs`(캡처 항목 추가)
+- 고치지 않음: `SceneFader`, `StoryHooks`, `StoryCutscene`, 게임 쪽 모든 파일
+
+### `redesign` 쪽 `DocumentScreen.cs` 와 합칠 때 주의
+- `DocumentScreen` 이 `partial` 로 바뀌고 문서 만들기 코드(BuildNewspaper 등 옛 빌더, StoryText, Wrap)가 `DocumentBuilders.cs` 로 옮겨졌다. `redesign` 이 옛 빌더를 고쳤다면 그 변경은 `DocumentBuilders.cs` 의 같은 이름 메서드에 손으로 옮겨야 한다.
+- `Build()` 는 `StoryDesk.Build` 로 책상을 만들고 `paperLayer` 를 책상 안에 둔다. `redesign` 의 World 모드는 이 줄과 부딪히므로 World 모드일 때만 `StoryDesk` 를 건너뛰게 나누는 편이 쉽다.
+- `Paper` 클래스: 글씨는 색 태그 타자기 대신 `InkReveal`(글자 투명도)로 나타난다. `Item.start` 가 float 이고 `MinChars` 가 생겼다.
+- `PaperOut` 은 종이를 지우지 않고 왼쪽 더미로 보낸다(`pile`, 최대 4장). 끝날 때 더미도 함께 지워진다.
+- `StoryArt` 의 `Paper()`, `PaperTorn()` 은 그대로 두고 `Paper2()` 를 새로 썼다. 이름이 같은 메서드를 `redesign` 이 추가했다면 확인할 것.
+
+### 소리 담당에게
+`StoryEvents.OnCue` 에 함수를 걸면 다음 이름으로 불린다: paper_in, paper_land, paper_pile, stamp, pen_start, pen_end, rec_join, sparkle, book_close, ending_fade. 소리 규칙은 `docs/sound-design.md` 를 먼저 읽을 것.
+
+### 확인하지 못한 것
+- 실제 재생 중의 움직임(종이 내려앉기, 더미로 가기, 추천서 이음, 서명 별가루)은 정지 캡처로만 봤다. 사람이 한 번 재생해 보고 속도를 확인해야 한다.
+- 컴퓨터에서 한글 글꼴 자체(나눔펜·나눔명조)는 지침서대로 Resources 에서 불러온다.
