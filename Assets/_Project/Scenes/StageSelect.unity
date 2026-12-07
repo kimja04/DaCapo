@@ -243,6 +243,7 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
   art: {fileID: 11400000, guid: 5f15646eb9c6cf343a65f2f1875f93df, type: 2}
   defaultClearedNodeImage: {fileID: 0}
+  endingScene: Story_Ending
   slots:
   - title:
     stage: {fileID: 11400000, guid: 6911803b7bcf47a3a207044a5443f176, type: 2}
