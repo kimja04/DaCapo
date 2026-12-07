@@ -9,6 +9,12 @@ EditorBuildSettings:
     path: Assets/_Project/Scenes/Title.unity
     guid: 2a17df34bd2564cb0b178062d2c985e6
   - enabled: 1
+    path: Assets/_Project/Scenes/Story/Story_Prologue.unity
+    guid: f8fcf6d0c549945b5b37bdeca82e02ca
+  - enabled: 1
+    path: Assets/_Project/Scenes/Story/Story_Ending.unity
+    guid: 728fa4f5ef16c4b3f853c294ad49eaa2
+  - enabled: 1
     path: Assets/_Project/Scenes/StageSelect.unity
     guid: bf323e122d3ec4f118c430b78dcb340c
   - enabled: 1

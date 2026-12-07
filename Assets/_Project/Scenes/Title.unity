@@ -5964,7 +5964,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eadd85a7e37a84cb281ad639d3af1a37, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.SimpleTitleScreen
-  cutsceneScene: 
+  cutsceneScene: Story_Prologue
   nextScene: StageSelect
   title: DaCapo
   subtitle: "\uB2E4\uC2DC \uCC98\uC74C\uBD80\uD130, \uD55C \uBC88 \uB354"
