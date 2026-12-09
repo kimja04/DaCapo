@@ -234,8 +234,20 @@ namespace Dacapo.V2
             message.text = text; message.color = color;
         }
 
+        bool handoff;
+
+        /// <summary>튜토리얼에서 본 스테이지로 넘어갈 때: 남은 박 표시(테두리와 숫자)와 안내 글씨를 없앤다. 이후 화면 갱신은 멈춘다.</summary>
+        public void HideForHandoff()
+        {
+            handoff = true;
+            if (modern != null) modern.HideForHandoff();
+            if (moves != null) moves.gameObject.SetActive(false);
+            if (message != null) message.text = "";
+        }
+
         void RenderModern(StarPuzzle p, AimState aim)
         {
+            if (handoff) return;
             modern.SetItems(p.Stars, p.StarsTotal);
             moves.text = $"{p.BudgetLeft} / {p.Map.Budget}";
             modern.SetBeats(p.BudgetUsed, p.Map.Budget);
@@ -247,7 +259,7 @@ namespace Dacapo.V2
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
             else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
             else if (p.CanFinish) { text = "완주하기 (Enter)"; color = theme.textMuted; }
-            else text = Guidance(p);
+            else text = theme.cleanSpace && !stage.isItemLesson ? "" : Guidance(p);   // 깔끔한 우주: 본 스테이지의 상단 안내 문구는 뺀다
             message.text = text; message.color = color;
         }
 

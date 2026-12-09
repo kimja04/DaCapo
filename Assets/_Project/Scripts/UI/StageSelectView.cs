@@ -80,6 +80,12 @@ namespace Dacapo
         void Start()
         {
             if (theme == null) { Debug.LogError("StageSelectView: theme 이 비어 있습니다"); return; }
+            // 스토리 컷신(피아노 조각)과 같은 색·같은 직사각형 조각으로 보이도록, 이 화면에서만 쓰는 복사본 테마를 만든다
+            theme = Instantiate(theme);
+            theme.cleanSpace = true;
+            theme.background = Dacapo.Story.PianoDive.Navy;
+            theme.dustColor = Dacapo.Story.PianoDive.TileColor;
+            theme.ringColor = Dacapo.Story.PianoDive.TileColor;
             UiFactory.SetFont(theme);
             if (Camera.main != null) { Camera.main.clearFlags = CameraClearFlags.SolidColor; Camera.main.backgroundColor = theme.background; }
             if (FindAnyObjectByType<EventSystem>() == null)
@@ -90,7 +96,9 @@ namespace Dacapo
             var canvas = UiFactory.CreateCanvas();
             canvasRoot = (RectTransform)canvas.transform;
             BackgroundView.StarsBehindMap = false;    // 가운데(편지지 자리)는 배경 별을 비워 편지지 별이 또렷하게
+            BackgroundView.RectDust = true;
             BackgroundView.Build(canvasRoot, theme);
+            BackgroundView.RectDust = false;
 
             letter = UiFactory.Rect("Letter", canvasRoot);
             letter.sizeDelta = new Vector2(W, H);
@@ -113,6 +121,26 @@ namespace Dacapo
             StageSelection.ClearVisit();
             ApplyProgress(true);
 
+            // 스토리 컷신에서 막 도착했으면: 막이 걷히는 동안 깊은 곳에서 앞으로 다가오듯 편지지가 제 크기로
+            if (Dacapo.Story.DiveHandoff.Pending)
+            {
+                Dacapo.Story.DiveHandoff.Pending = false;
+                arriving = true; arriveT = 0f;
+                letter.localScale = Vector3.one * ArriveFrom;
+                arriveGroup = letter.gameObject.AddComponent<CanvasGroup>();
+                arriveGroup.alpha = 0f;
+                // 주변 별가루도 편지지와 함께 가운데에서 바깥으로 퍼져 나오듯 다가온다 (바탕·비네트는 화면 전체 그대로)
+                arriveBg = canvasRoot.Find("Background") as RectTransform;
+                if (arriveBg != null)
+                    for (int i = 0; i < arriveBg.childCount; i++)
+                    {
+                        var ch = arriveBg.GetChild(i) as RectTransform;
+                        if (ch != null && !ch.name.StartsWith("Dust") && !ch.name.StartsWith("ShootingStar")) bgFixed.Add(ch);
+                    }
+                ApplyArrivalScale(0f);
+                Dacapo.Story.DiveHandoff.Release(0.1f, 1.4f);
+            }
+
             // 완료 화면에서 "목차로"로 돌아왔으면: 그 조각 속에서 빠져나오며 편지지가 제 크기로 (들어갈 때의 거꾸로)
             returning = StageSelection.ReturningFrom;
             StageSelection.ReturningFrom = -1;
@@ -128,10 +156,26 @@ namespace Dacapo
             else returning = -1;
         }
 
+        bool arriving;
+        float arriveT;
+        const float ArriveFrom = 0.10f, ArriveTime = 4.2f;
+        CanvasGroup arriveGroup;
+        RectTransform arriveBg;
+        readonly List<RectTransform> bgFixed = new List<RectTransform>();
+        const float BgFrom = 0.30f;
         int returning = -1;
         float returnT;
         Vector2 returnPoint;
         const float ReturnTime = 1.5f;
+
+        /// <summary>배경 별 층을 멀리(작게)에서 제 크기로, 바탕 그림들은 반대로 키워 화면을 계속 채운다</summary>
+        void ApplyArrivalScale(float e)
+        {
+            if (arriveBg == null) return;
+            float s = 1f / (1f + (1f / BgFrom - 1f) * (1f - e));
+            arriveBg.localScale = Vector3.one * s;
+            foreach (var r in bgFixed) if (r != null) r.localScale = Vector3.one / s;
+        }
 
         void UpdateReturn(float dt)
         {
@@ -323,16 +367,12 @@ namespace Dacapo
         int dotSeed;
         void Dot(Transform parent, Vector2 pos, float size, bool halo, int salt)
         {
+            // 컷신의 조각과 같은 직사각형 (번짐 없이). 크기와 밝기만 조금씩 다르게
             dotSeed++;
-            float a = 0.62f + 0.38f * Hash(dotSeed, salt);
-            if (halo)
-            {
-                var h = UiFactory.Img("H", parent, SpriteFactory.SoftCircle(), WithAlpha(theme.dustColor, a * 0.32f));
-                h.rectTransform.sizeDelta = Vector2.one * size * 3.4f;
-                h.rectTransform.anchoredPosition = pos;
-            }
-            var core = UiFactory.Img("D", parent, SpriteFactory.Circle(), WithAlpha(theme.dustColor, a));
-            core.rectTransform.sizeDelta = Vector2.one * size * (0.85f + 0.3f * Hash(salt, dotSeed));
+            float a = 0.55f + 0.45f * Hash(dotSeed, salt);
+            float h = size * (halo ? 1.4f : 1.0f) * (0.85f + 0.3f * Hash(salt, dotSeed));
+            var core = UiFactory.Img("D", parent, null, WithAlpha(theme.dustColor, a));
+            core.rectTransform.sizeDelta = new Vector2(h * 1.5f, h);
             core.rectTransform.anchoredPosition = pos;
         }
 
@@ -405,6 +445,17 @@ namespace Dacapo
 #if UNITY_EDITOR
             PreviewKeys();
 #endif
+            if (arriving)
+            {
+                arriveT += dt;
+                float k = Mathf.Clamp01(arriveT / ArriveTime);
+                float e = 1f - (1f - k) * (1f - k);                               // 다가올수록 천천히 멈춘다
+                float dist = 1f + (1f / ArriveFrom - 1f) * (1f - e);              // 멀리서 다가오는 원근: 크기 = 1 / 거리
+                letter.localScale = Vector3.one * (1f / dist);
+                ApplyArrivalScale(e);
+                if (arriveGroup != null) arriveGroup.alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(arriveT / 1.6f));
+                if (k >= 1f) { letter.localScale = Vector3.one; if (arriveGroup != null) arriveGroup.alpha = 1f; ApplyArrivalScale(1f); arriving = false; }
+            }
             if (returning >= 0) UpdateReturn(dt);
             else if (!warping && endingT < 0f && !popup.IsVisible) UpdateHover();
             hint.text = allCleared && assembleK > 0.5f ? "모든 조각이 모였어요  ·  조각을 눌러 다시 들어가기" : "흩어진 조각을 눌러 들어가기";
@@ -513,17 +564,8 @@ namespace Dacapo
             var slot = GetSlot(i);
             if (slot?.stage == null || !Application.CanStreamedLevelBeLoaded(slot.scene)) return;
             if (slot.lesson == null) { BeginWarp(i); return; }
-            popup.Show(new StageSelectPopup.Entry
-            {
-                letter = slot.letterImage,
-                itemName = slot.lesson.title,
-                item = slot.lesson.lessonItem,
-                lessonCleared = BrainHub.LessonCleared(slot.scene),
-                bestStars = StageProgress.BestStars(i),
-                totalStars = slot.stage.Map.StarsTotal,
-                openLesson = () => BeginWarp(i, true),
-                openStage = () => BeginWarp(i),
-            });
+            // 연습·본 스테이지를 고르는 안내 창은 거치지 않는다: 바로 튜토리얼로 들어가고, 튜토리얼이 본 스테이지로 이어진다
+            BeginWarp(i, true);
         }
 
         // ------------------------------------------------------------------ 워프: 조각 속 별 사이로 빨려 들어간다
@@ -560,7 +602,7 @@ namespace Dacapo
             Vector3 world = letter.TransformPoint(warpLetterPoint);
             warpCenter = canvasRoot.InverseTransformPoint(world);
             // 게임 씬을 뒤에서 미리 불러 두고, 씬이 바뀌어도 이어지는 별줄을 띄운다 (어둡게 가리지 않는다)
-            StageSelection.Select(i, slot.scene, practice ? slot.lesson : null);
+            StageSelection.Select(i, slot.scene, practice ? slot.lesson : null, slot.stage);
             WarpStreaks.Begin(warpCenter, target, theme);
             dim.transform.SetAsLastSibling();
         }

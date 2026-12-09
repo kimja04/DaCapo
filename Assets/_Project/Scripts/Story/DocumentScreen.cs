@@ -40,6 +40,7 @@ namespace Dacapo.Story
         Canvas canvas;
         RectTransform root, paperLayer;
         Image night;
+        bool seamless;   // 시작 화면의 책상 사진에서 곧바로 이어 받은 경우: 검은 막과 책상 켜기 연출을 건너뛴다
         StoryDesk deskLayer;
         Text hint, meas;
         RectTransform counterRoot;
@@ -64,7 +65,9 @@ namespace Dacapo.Story
         {
             var s = Create();
             s.docs = docs; s.cover = coverGame; s.uncover = uncover && coverGame; s.onDone = onDone;
+            s.seamless = DeskPhoto.FromTitle; DeskPhoto.FromTitle = false;
             s.Build();
+            if (s.seamless) { s.SetDesk(1f); s.night.color = Night; }
             s.StartCoroutine(s.Run());
             return s;
         }
@@ -211,8 +214,12 @@ namespace Dacapo.Story
         IEnumerator Run()
         {
             yield return null;
-            if (cover) yield return Fade(night, 0f, 1f, 0.5f); else night.color = Night;
-            yield return DeskOn(0.6f);
+            if (seamless) { night.color = Night; SetDesk(1f); }
+            else
+            {
+                if (cover) yield return Fade(night, 0f, 1f, 0.5f); else night.color = Night;
+                yield return DeskOn(0.6f);
+            }
 
             for (int i = 0; i < docs.Count && !skipAll; i++)
             {
@@ -730,9 +737,10 @@ namespace Dacapo.Story
             public void SetLanding(float f)
             {
                 if (softShadow == null) return;
+                // 스탠드가 오른쪽 위에 있으니 그림자는 왼쪽 아래로 깔린다
                 softShadow.color = new Color(0f, 0f, 0f, Mathf.Lerp(0.62f, 0.30f, f));
-                softShadow.rectTransform.offsetMin = Vector2.Lerp(new Vector2(-26f, -54f), new Vector2(-70f, -120f), f);
-                softShadow.rectTransform.offsetMax = Vector2.Lerp(new Vector2(46f, 18f), new Vector2(96f, 50f), f);
+                softShadow.rectTransform.offsetMin = Vector2.Lerp(new Vector2(-48f, -52f), new Vector2(-110f, -126f), f);
+                softShadow.rectTransform.offsetMax = Vector2.Lerp(new Vector2(22f, 16f), new Vector2(50f, 58f), f);
             }
 
             public void ShowSeals()
@@ -826,8 +834,8 @@ namespace Dacapo.Story
                 var soft = UiFactory.Img("Shadow", p.root, StoryArt.SoftShadow(), new Color(0f, 0f, 0f, 0.62f), Image.Type.Sliced);
                 soft.rectTransform.anchorMin = Vector2.zero;
                 soft.rectTransform.anchorMax = Vector2.one;
-                soft.rectTransform.offsetMin = new Vector2(-26f, -54f);
-                soft.rectTransform.offsetMax = new Vector2(46f, 18f);
+                soft.rectTransform.offsetMin = new Vector2(-48f, -52f);
+                soft.rectTransform.offsetMax = new Vector2(22f, 16f);
                 p.softShadow = soft;
             }
             else
@@ -835,16 +843,34 @@ namespace Dacapo.Story
                 // 찢긴 종이는 모양 그대로 따라가는 얇은 그림자
                 var torn = UiFactory.Img("Shadow", p.root, sprite, new Color(0f, 0f, 0f, 0.3f));
                 UiFactory.Stretch(torn.rectTransform);
-                torn.rectTransform.anchoredPosition = new Vector2(6f, -10f);
+                torn.rectTransform.anchoredPosition = new Vector2(-6f, -10f);
             }
             // 접촉 그림자: 종이 바로 밑의 얇고 진한 그림자
             var contact = UiFactory.Img("ContactShadow", p.root, sprite, new Color(0f, 0f, 0f, 0.35f));
             UiFactory.Stretch(contact.rectTransform);
-            contact.rectTransform.anchoredPosition = new Vector2(2f, -3f);
+            contact.rectTransform.anchoredPosition = new Vector2(-3f, -4f);
             var sheet = UiFactory.Img("Sheet", p.root, sprite, tint);
             UiFactory.Stretch(sheet.rectTransform);
             p.sheet = sheet.rectTransform;
+            if (DeskPhoto.Available) AddLampLight(p.root, sprite);
             return p;
+        }
+
+        /// <summary>사진 책상 위에서는 종이가 하얗게 떠 보이지 않도록, 스탠드 쪽은 따뜻하게 밝고 먼 쪽 모서리는 어둡게 빛을 입힌다</summary>
+        static void AddLampLight(RectTransform root, Sprite sprite)
+        {
+            var shade = UiFactory.Img("LampShade", root, sprite, Color.white);
+            UiFactory.Stretch(shade.rectTransform);
+            shade.raycastTarget = false;
+            var s = shade.gameObject.AddComponent<PaperLight>();
+            s.near = new Color(0.16f, 0.10f, 0.05f, 0.06f);
+            s.far = new Color(0.10f, 0.06f, 0.03f, 0.34f);
+            var glow = UiFactory.Img("LampGlow", root, sprite, Color.white);
+            UiFactory.Stretch(glow.rectTransform);
+            glow.raycastTarget = false;
+            var g = glow.gameObject.AddComponent<PaperLight>();
+            g.near = new Color(1f, 0.74f, 0.38f, 0.20f);
+            g.far = new Color(1f, 0.74f, 0.38f, 0f);
         }
 
         static Image Rule(Transform parent, float x, float y, float w, float h, Color c)

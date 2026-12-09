@@ -54,6 +54,9 @@ namespace Dacapo.V2
 
             var theme = stage.theme;
             UiFactory.SetFont(theme);
+            // 깔끔한 우주 테마는 포인트 색(테마의 accent)을 아이템·조준·복귀 표시에 그대로 쓴다
+            StarVisuals.SetAccent(theme.cleanSpace ? theme.accent : (Color?)null);
+            StarVisuals.SetStarColor(theme.cleanSpace ? theme.starColor : (Color?)null);
             if (Camera.main != null)
             {
                 Camera.main.clearFlags = CameraClearFlags.SolidColor;
@@ -80,7 +83,8 @@ namespace Dacapo.V2
                 image.rectTransform.SetSiblingIndex(1);
             }
 
-            if (stage.isItemLesson)
+            // 깔끔한 우주 테마의 튜토리얼은 설명 창 없이 바로 시작한다 (튜토리얼 → 본 스테이지가 한 흐름으로 이어진다)
+            if (stage.isItemLesson && !theme.cleanSpace)
             {
                 bool ready = false;
                 var intro = StarHud.CreateLessonIntro(root, stage, () => ready = true, out var advance);
@@ -128,6 +132,13 @@ namespace Dacapo.V2
                 StageSelection.Arriving = false;
                 WarpArrival.Play(root, boardArea, theme);
             }
+            else if (fromStageSelect && StageSelection.HandoffRise)
+            {
+                // 튜토리얼에서 이어져 온 본 스테이지: 시작 칸과 캐릭터는 그대로 있고, 나머지 칸·선·테두리가 아래에서 올라온다
+                StageSelection.HandoffRise = false;
+                RiseArrival.Play(root, 0.35f, boardArea);
+                board.PlayRise(map.CellOf(map.StartIndex), 0.35f);
+            }
 
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
@@ -173,6 +184,11 @@ namespace Dacapo.V2
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
             controller.SetItemInfo(itemInfo, itemGuide);
+
+            // 튜토리얼(깔끔한 우주): 완주 화면 없이 계단 길을 올라가는 카메라 이동으로 본 스테이지의 시작 칸에 이어 준다
+            if (fromStageSelect && stage.isItemLesson && theme.cleanSpace && startAfterLesson != null && board != null && StageSelection.MainStage != null)
+                LessonHandoff.Attach(gameObject, root, boardArea, board, hud, puzzle, controller, theme,
+                    StageSelection.MainStage, StageSelection.StartMainStageRise);
         }
     }
 }

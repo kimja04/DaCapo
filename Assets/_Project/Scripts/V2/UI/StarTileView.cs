@@ -216,8 +216,8 @@ namespace Dacapo.V2
         void Shatter()
         {
             if (ShardLayer == null || size <= 0f) return;
-            var glass = new Color(1f, 0.95f, 0.84f, 0.9f);   // 빛을 받아 반짝이는 밝은 유리 조각 (어두우면 돌가루처럼 보임)
-            Flash(new Color(1f, 0.97f, 0.9f, 0.9f));
+            var glass = BreakColor(0.9f);   // 빛을 받아 반짝이는 밝은 유리 조각 (어두우면 돌가루처럼 보임)
+            Flash(FlashColor(0.9f));
             for (int i = 0; i < 10; i++)
             {
                 var start = basePos + new Vector2(Random.Range(-0.38f, 0.38f), Random.Range(-0.38f, 0.38f)) * size;
@@ -231,14 +231,31 @@ namespace Dacapo.V2
         void Reassemble()
         {
             if (ShardLayer == null || size <= 0f) return;
-            var glass = new Color(1f, 0.95f, 0.84f, 0.9f);
+            var glass = BreakColor(0.9f);
             for (int i = 0; i < 8; i++)
             {
                 var end = basePos + new Vector2(Random.Range(-0.3f, 0.3f), Random.Range(-0.3f, 0.3f)) * size;
                 var from = end + Random.insideUnitCircle.normalized * size * Random.Range(0.9f, 1.6f) + new Vector2(0f, -size * 0.5f);
                 AddShard(from, end, Vector2.zero, Random.Range(0.22f, 0.32f), size * Random.Range(0.16f, 0.3f), glass, true);
             }
-            Flash(new Color(1f, 0.97f, 0.9f, 0.7f));
+            Flash(FlashColor(0.7f));
+        }
+
+        Color FlashColor(float alpha)
+        {
+            if (!theme.cleanSpace) return new Color(1f, 0.97f, 0.9f, alpha);
+            var c = Color.Lerp(BreakColor(alpha), Color.white, 0.4f); c.a = alpha;
+            return c;
+        }
+
+        /// <summary>깨지는 조각과 번쩍임의 색. 깔끔한 우주 테마에서는 이 칸의 색(아이템 칸은 아이템 색, 일반 칸은 길이 섞인 유리 색)을 밝게 한 색, 그 밖에는 따뜻한 크림색.</summary>
+        Color BreakColor(float alpha)
+        {
+            if (!theme.cleanSpace) return new Color(1f, 0.95f, 0.84f, alpha);
+            Color tint = StarMap.TryItemOf(Kind, out _) ? StarVisuals.ItemAccent : Color.Lerp(Glass(), pathColor, 0.55f);
+            tint = Color.Lerp(tint, Color.white, 0.45f);
+            tint.a = alpha;
+            return tint;
         }
 
         void AddShard(Vector2 from, Vector2 to, Vector2 vel, float life, float shardSize, Color color, bool inward)

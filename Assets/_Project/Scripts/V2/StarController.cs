@@ -42,6 +42,10 @@ namespace Dacapo.V2
         StarHud hud;
         InventoryBar inventory;
         StarResultPanel result;
+        /// <summary>켜면 완주해도 결과 화면을 띄우지 않는다 (튜토리얼이 본 스테이지로 바로 이어질 때)</summary>
+        public bool SuppressResult;
+        /// <summary>켜면 키보드·마우스 입력을 받지 않는다 (튜토리얼 → 본 스테이지로 넘어가는 동안)</summary>
+        public bool InputLocked;
         StarAudio audioOut;
         ItemInfoPopup itemInfo;
         int itemInfoClosedFrame = -1;
@@ -141,7 +145,12 @@ namespace Dacapo.V2
             if (status == shownStatus) return;
             var before = shownStatus;
             shownStatus = status;
-            if (status == PlayStatus.Finished)
+            if (status == PlayStatus.Finished && SuppressResult)
+            {
+                // 튜토리얼: 완주 표시 없이 LessonHandoff 가 본 스테이지로 이어 준다
+                if (logActions) Debug.Log("[V2] 튜토리얼 완주");
+            }
+            else if (status == PlayStatus.Finished)
             {
                 result.Show(puzzle.Stars, puzzle.StarsTotal, puzzle.Rating, puzzle.Map.Settings.starRatingThresholds != null ? puzzle.Map.Settings.starRatingThresholds.Length : 3);
                 if (result.Modern == null && audioOut != null && audioOut.Ready)
@@ -355,6 +364,7 @@ namespace Dacapo.V2
         {
             if (puzzle == null) return;
             hud.Tick();
+            if (InputLocked) return;   // 튜토리얼 → 본 스테이지로 넘어가는 동안은 입력을 받지 않는다
             UpdateTravelClock(Time.unscaledDeltaTime);
             var kb = Keyboard.current;
             if (travel != null)

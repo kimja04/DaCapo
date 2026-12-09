@@ -289,8 +289,30 @@ namespace Dacapo
 
         // ---------------- HudView가 불러 주는 값 ----------------
 
+        bool handoff;
+
+        /// <summary>
+        /// 튜토리얼에서 본 스테이지로 넘어가는 동안: 남은 박 테두리가 줄어 사라지고(몇 칸 남았는지 표시가 없어진다),
+        /// 별 글씨와 아이콘, TAB 안내도 모두 놓아 준다. 이후 Tab·클릭에는 반응하지 않는다.
+        /// </summary>
+        public void HideForHandoff()
+        {
+            handoff = true;
+            ringTarget = 0f;
+            tabToggled = false;
+            revealed = false;
+            Release(introGroup); Release(countGroup); Release(movesGroup);
+            for (int i = 0; i < iconGroups.Length; i++) Release(iconGroups[i]);
+            if (introLabel != null) introLabel.Target = 0f;
+            if (keyLabels != null) foreach (var label in keyLabels) label.Target = 0f;
+            if (hitGroup != null) hitGroup.blocksRaycasts = false;
+            introAt = float.MaxValue;
+            introEnd = 0f;
+        }
+
         public void SetBeats(int used, int total)
         {
+            if (handoff) return;
             ringTarget = total > 0 ? Mathf.Clamp01((total - used) / (float)total) : 0f;
             int left = Mathf.Max(0, total - used);
             bool changed = beatsReady && left != beatsLeft;
@@ -398,6 +420,12 @@ namespace Dacapo
             {
                 grainNext = Time.time + 0.07f;
                 grain.uvRect = new Rect(UnityEngine.Random.value, UnityEngine.Random.value, 1920f / 256f, 1080f / 256f);
+            }
+            if (handoff)
+            {
+                introLabel.Tick(dt);
+                foreach (var label in keyLabels) label.Tick(dt);
+                return;
             }
 
             var kb = Keyboard.current;

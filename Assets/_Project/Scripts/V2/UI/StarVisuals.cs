@@ -12,14 +12,38 @@ namespace Dacapo.V2
         static readonly string[] Glyphs = { "D.C.", "붙임", "당김", "글리", "도돌" };
         // 모든 아이템·이펙트는 한 가지 강조색: 하늘색. 아이템 아이콘(움직임 화살표)과 아이템이 놓인 칸의 유리 틴팅이 같은 색이라
         // 금빛 유리 맵 위에서 아이템 칸이 한눈에 구분된다 (2026-11-28 시안 확정)
-        public static readonly Color ItemAccent = new Color(0.61f, 0.80f, 0.95f);
+        static readonly Color DefaultAccent = new Color(0.61f, 0.80f, 0.95f);
+        // 스테이지 테마(깔끔한 우주)가 포인트 색을 정하면 아이템·조준·복귀 표시가 모두 그 색을 따른다. 비우면 기본 하늘색.
+        static Color? accentOverride;
 
-        public static readonly Color StarColor = new Color(1.00f, 0.84f, 0.42f);
+        /// <summary>스테이지를 열 때마다 호출한다. null 이면 기본 하늘색으로 되돌린다 (도메인 리로드를 끄면 값이 남기 때문).</summary>
+        public static void SetAccent(Color? accent) { accentOverride = accent; }
+
+        public static Color ItemAccent { get { return accentOverride ?? DefaultAccent; } }
+
+        static Color? starOverride;
+        /// <summary>스테이지를 열 때마다 호출한다. 깔끔한 우주 테마는 별 색을 바탕에 맞춘 색으로 정한다. null 이면 기본 금빛.</summary>
+        public static void SetStarColor(Color? c) { starOverride = c; }
+        public static Color StarColor { get { return starOverride ?? new Color(1.00f, 0.84f, 0.42f); } }
         public static readonly Color PitchColor = new Color(1.00f, 0.55f, 0.75f);
-        // 조준 표시·안내 글씨도 아이템과 같은 하늘색으로 통일
-        public static readonly Color AimTarget = new Color(0.75f, 0.88f, 1.00f, 0.95f);
-        public static readonly Color AimPath = new Color(0.75f, 0.88f, 1.00f, 0.50f);
-        public static readonly Color ReturnPoint = ItemAccent;
+        // 조준 표시·안내 글씨도 아이템과 같은 색으로 통일
+        public static Color AimTarget
+        {
+            get
+            {
+                if (!accentOverride.HasValue) return new Color(0.75f, 0.88f, 1.00f, 0.95f);
+                var c = Color.Lerp(accentOverride.Value, Color.white, 0.35f); c.a = 0.95f; return c;
+            }
+        }
+        public static Color AimPath
+        {
+            get
+            {
+                if (!accentOverride.HasValue) return new Color(0.75f, 0.88f, 1.00f, 0.50f);
+                var c = Color.Lerp(accentOverride.Value, Color.white, 0.35f); c.a = 0.50f; return c;
+            }
+        }
+        public static Color ReturnPoint { get { return ItemAccent; } }
 
         public static string ItemName(ItemKind item) { return Names[(int)item]; }
         public static string ItemGlyph(ItemKind item) { return Glyphs[(int)item]; }

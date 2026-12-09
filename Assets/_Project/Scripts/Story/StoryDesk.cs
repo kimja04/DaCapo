@@ -17,6 +17,7 @@ namespace Dacapo.Story
         public static readonly Vector2 PileAnchor = new Vector2(-650f, -270f);
 
         Image wood, pool, vignette;
+        bool photo;   // 책상 사진을 쓰는 중 (코드로 그린 소품은 숨긴다)
         CanvasGroup props;
         float k = 1f, elapsed;
         bool animate;
@@ -30,8 +31,9 @@ namespace Dacapo.Story
             d.World = UiFactory.Rect("World", root);
             UiFactory.Stretch(d.World);
 
-            d.wood = UiFactory.Img("Wood", d.World, StoryArt.Wood(), Color.white);
-            UiFactory.Stretch(d.wood.rectTransform);
+            d.photo = DeskPhoto.Available;
+            d.wood = UiFactory.Img("Wood", d.World, d.photo ? DeskPhoto.Top : StoryArt.Wood(), Color.white);
+            if (d.photo) DeskPhoto.Cover(d.wood.rectTransform); else UiFactory.Stretch(d.wood.rectTransform);
 
             d.pool = UiFactory.Img("LightPool", d.World, StoryArt.LightPool(), new Color(Lamp.r, Lamp.g, Lamp.b, 0f));
             d.pool.rectTransform.sizeDelta = new Vector2(1900f, 1250f);
@@ -200,8 +202,8 @@ namespace Dacapo.Story
         void ApplyLook(float breath)
         {
             wood.color = new Color(1f, 1f, 1f, k);
-            pool.color = new Color(Lamp.r, Lamp.g, Lamp.b, 0.30f * k * breath);
-            props.alpha = k;
+            pool.color = new Color(Lamp.r, Lamp.g, Lamp.b, (photo ? DeskPhoto.PoolAlpha : 0.30f) * k * breath);
+            props.alpha = photo ? 0f : k;
             if (vignette != null) vignette.color = new Color(1f, 1f, 1f, k);
             for (int i = 0; i < dustImg.Count; i++)
             {

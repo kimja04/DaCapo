@@ -57,6 +57,9 @@ namespace Dacapo
         const int DustCount = 420;
         /// <summary>켜면 맵 자리에도 별을 같은 밀도로 깐다 (유리 맵처럼 맵 뒤 배경이 비쳐 보이는 화면). Build 전에 정한다.</summary>
         public static bool StarsBehindMap;
+        /// <summary>켜고 Build 하면 배경 별가루를 둥근 점 대신 직사각형 조각으로 그린다 (스토리 컷신의 조각과 같은 모양). Build 직후 끈다.</summary>
+        public static bool RectDust;
+        bool rectDust;
         bool behindMap;
         const float StreakDuration = 1.0f;
         const float MapHalf = 486f;           // 가운데 맵(900) + 박 테두리가 차지하는 반 변 (1920x1080 기준)
@@ -68,12 +71,21 @@ namespace Dacapo
         {
             layerRt = layer;
 
-            // 1) 안개빛: 갈색(맵 색)과 복숭아(테두리 색)의 아주 옅은 빛 덩어리
-            AddHaze(layer, new Vector2(0.14f, 0.80f), 1250f, theme.mapBase, 0.34f, 1.0f);
-            AddHaze(layer, new Vector2(0.88f, 0.22f), 1350f, theme.mapBase, 0.30f, 0.8f);
-            AddHaze(layer, new Vector2(0.82f, 0.86f), 850f, theme.ringColor, 0.06f, 1.2f);
-            AddHaze(layer, new Vector2(0.10f, 0.16f), 750f, theme.ringColor, 0.05f, 0.9f);
-            AddHaze(layer, new Vector2(0.5f, 0.5f), 1500f, theme.ringColor, 0.075f, 0.6f);   // 맵 뒤에서 번져 나오는 따뜻한 빛
+            if (theme.cleanSpace)
+            {
+                // 1') 깔끔한 우주: 안개 대신 깊이감만 주는 세로 그라데이션 (위쪽은 짙은 남색, 아래쪽은 거의 검정)
+                var depthImg = UiFactory.Img("DepthGradient", layer, DepthGradient(theme.background), Color.white);
+                UiFactory.Stretch(depthImg.rectTransform);
+            }
+            else
+            {
+                // 1) 안개빛: 갈색(맵 색)과 복숭아(테두리 색)의 아주 옅은 빛 덩어리
+                AddHaze(layer, new Vector2(0.14f, 0.80f), 1250f, theme.mapBase, 0.34f, 1.0f);
+                AddHaze(layer, new Vector2(0.88f, 0.22f), 1350f, theme.mapBase, 0.30f, 0.8f);
+                AddHaze(layer, new Vector2(0.82f, 0.86f), 850f, theme.ringColor, 0.06f, 1.2f);
+                AddHaze(layer, new Vector2(0.10f, 0.16f), 750f, theme.ringColor, 0.05f, 0.9f);
+                AddHaze(layer, new Vector2(0.5f, 0.5f), 1500f, theme.ringColor, 0.075f, 0.6f);   // 맵 뒤에서 번져 나오는 따뜻한 빛
+            }
 
             // 2) 별을 모을 때 배경을 어둡게 누르는 막
             dimOverlay = UiFactory.Img("Dim", layer, null, WithAlpha(theme.background, 0f));
@@ -81,9 +93,11 @@ namespace Dacapo
 
             // 3) 별: 깊이 세 겹 (0.35 = 멀리, 1 = 가까이)
             behindMap = StarsBehindMap;
+            rectDust = RectDust;
             // 맵 자리까지 깔 때는 화면 전체에 같은 밀도가 되도록 개수를 늘린다 (맵 밖 넓이 : 화면 넓이)
             float outside = 1920f * 1080f - (MapHalf * 2f) * (MapHalf * 2f);
-            int count = behindMap ? Mathf.RoundToInt(DustCount * (1920f * 1080f) / outside) : DustCount;
+            int baseCount = theme.cleanSpace ? 170 : DustCount;
+            int count = behindMap ? Mathf.RoundToInt(baseCount * (1920f * 1080f) / outside) : baseCount;
             int made = 0;
             for (int i = 0; i < 8000 && made < count; i++)
             {
@@ -93,11 +107,12 @@ namespace Dacapo
 
                 float layerPick = Hash(i, 37f);
                 float depth = layerPick < 0.5f ? 0.35f : layerPick < 0.82f ? 0.65f : 1f;
-                float size = Mathf.Lerp(1.8f, 5.6f, depth) * (0.8f + 0.4f * Hash(i, 33f));
+                float size = (theme.cleanSpace ? Mathf.Lerp(1.3f, 3.8f, depth) : Mathf.Lerp(1.8f, 5.6f, depth)) * (0.8f + 0.4f * Hash(i, 33f));
                 var halo = UiFactory.Img("DustHalo", layer, SpriteFactory.SoftCircle(), theme.dustColor);
                 halo.rectTransform.sizeDelta = Vector2.one * size * 3.8f;
-                var core = UiFactory.Img("Dust", layer, SpriteFactory.Circle(), theme.dustColor);
-                core.rectTransform.sizeDelta = Vector2.one * size;
+                if (rectDust) halo.enabled = false;                       // 직사각형 조각은 번짐 없이 또렷하게
+                var core = UiFactory.Img("Dust", layer, rectDust ? null : SpriteFactory.Circle(), theme.dustColor);
+                core.rectTransform.sizeDelta = rectDust ? new Vector2(size * 1.5f, size) : Vector2.one * size;
                 dust.Add(new Dust
                 {
                     halo = halo,
@@ -127,6 +142,29 @@ namespace Dacapo
             // 5) 비네팅: 가장 위에 덮어 가장자리를 어둡게
             vignette = UiFactory.Img("Vignette", layer, ModernGlow.Vignette(), WithAlpha(theme.background, 0.9f));
             UiFactory.Stretch(vignette.rectTransform);
+        }
+
+        static Sprite depthGradient;
+        static Color depthGradientFor;
+
+        /// <summary>위에서 아래로: 짙은 남색 → 배경색. 안개 없이 깊이감만 준다.</summary>
+        public static Sprite DepthGradient(Color bg)
+        {
+            if (depthGradient != null && depthGradientFor == bg) return depthGradient;
+            const int h = 128;
+            var tex = new Texture2D(2, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var top = new Color(0.043f, 0.055f, 0.19f, 1f);
+            var mid = new Color(0.02f, 0.025f, 0.09f, 1f);
+            for (int y = 0; y < h; y++)
+            {
+                float t = y / (h - 1f);                     // 아래 0 → 위 1
+                Color c = t > 0.5f ? Color.Lerp(mid, top, (t - 0.5f) / 0.5f) : Color.Lerp(bg, mid, t / 0.5f);
+                tex.SetPixel(0, y, c); tex.SetPixel(1, y, c);
+            }
+            tex.Apply(false, true);
+            depthGradient = Sprite.Create(tex, new Rect(0, 0, 2, h), new Vector2(0.5f, 0.5f), 100f);
+            depthGradientFor = bg;
+            return depthGradient;
         }
 
         void AddHaze(RectTransform layer, Vector2 anchor, float size, Color color, float alpha, float speed)
@@ -342,9 +380,11 @@ namespace Dacapo
                 var c = theme.dustColor;
                 c.a = a;
                 d.core.color = c;
-                d.core.rectTransform.sizeDelta = Vector2.one * coreSize;
+                d.core.rectTransform.sizeDelta = rectDust ? new Vector2(coreSize * 1.5f, coreSize) : Vector2.one * coreSize;
                 // 모인 별은 작아진 만큼 빛무리를 키우고 진하게 해서, 글씨가 어둡지 않고 빛나 보이게 한다.
-                c.a = Mathf.Clamp01(a * 0.38f * glow * Mathf.Lerp(1f, 1.9f, d.amount));
+                // 깔끔한 우주: 먼 별은 빛무리 없이 점으로만, 가까운 별만 살짝 번진다
+                float haloK = theme.cleanSpace ? Mathf.Lerp(d.depth > 0.9f ? 1f : 0.12f, 1f, d.amount) : 1f;
+                c.a = Mathf.Clamp01(a * 0.38f * glow * haloK * Mathf.Lerp(1f, 1.9f, d.amount));
                 d.halo.color = c;
                 d.halo.rectTransform.sizeDelta = Vector2.one * (coreSize * Mathf.Lerp(3.8f, 5.2f, d.amount));
             }

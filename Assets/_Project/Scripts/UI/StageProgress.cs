@@ -18,11 +18,14 @@ namespace Dacapo
         public const string TutorialScene = "BrainTutorial";
         public static StarStage PendingLesson { get; private set; }
         public static string MainScene { get; private set; }
+        /// <summary>고른 조각의 본 스테이지 (튜토리얼에서 본 스테이지 시작 칸 자리를 미리 알아야 할 때 씀)</summary>
+        public static StarStage MainStage { get; private set; }
 
-        internal static void Select(int index, string mainScene, StarStage lesson)
+        internal static void Select(int index, string mainScene, StarStage lesson, StarStage mainStage = null)
         {
             CurrentIndex = index;
             MainScene = mainScene;
+            MainStage = mainStage;
             PendingLesson = lesson;
             Arriving = true;
         }
@@ -38,13 +41,28 @@ namespace Dacapo
             SceneManager.LoadScene(MainScene);
         }
 
+        /// <summary>
+        /// 튜토리얼에서 카메라가 쭉 따라 이동한 뒤 배경만 남은 화면에서 본 스테이지로 넘어갈 때.
+        /// 본 스테이지는 워프 도착 대신, 칸과 테두리가 아래에서 올라오는 연출(RiseArrival)로 시작한다.
+        /// </summary>
+        internal static void StartMainStageRise()
+        {
+            HandoffRise = true;
+            StartMainStage();
+        }
+
         internal static void ClearVisit()
         {
             CurrentIndex = -1;
             MainScene = null;
+            MainStage = null;
             PendingLesson = null;
             Arriving = false;
+            HandoffRise = false;
         }
+
+        /// <summary>튜토리얼에서 이어져 온 본 스테이지면 true. 게임 씬이 올라오는 도착 연출을 한 번 하고 끈다</summary>
+        public static bool HandoffRise;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetSession()

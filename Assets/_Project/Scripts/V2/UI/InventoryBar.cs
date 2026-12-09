@@ -127,9 +127,10 @@ namespace Dacapo.V2
                 s.key = UiFactory.Label("Key", rt, (i + 1).ToString(), 18, theme.textMuted, TextAnchor.UpperLeft);
                 UiFactory.Stretch(s.key.rectTransform); s.key.rectTransform.offsetMin = new Vector2(14f, 0f); s.key.rectTransform.offsetMax = new Vector2(0f, -8f);
                 // 왼쪽: 아이템 그림, 가운데: 쉬운 이름(크게) + 악보 이름(작게), 오른쪽: 개수
-                var pic = ItemIcons.Build(rt, item, 58f, StarVisuals.ItemColor(item));
-                pic.anchorMin = pic.anchorMax = new Vector2(0f, 0.5f);
-                pic.anchoredPosition = new Vector2(48f, -3f);
+                bool clean = theme.cleanSpace;   // 깔끔한 우주: 이름·설명·? 단추 없이 아이템 그림(과 개수)만
+                var pic = ItemIcons.Build(rt, item, clean ? 62f : 58f, StarVisuals.ItemColor(item));
+                pic.anchorMin = pic.anchorMax = clean ? new Vector2(0.5f, 0.5f) : new Vector2(0f, 0.5f);
+                pic.anchoredPosition = clean ? new Vector2(-8f, 0f) : new Vector2(48f, -3f);
                 s.art = pic.GetComponent<CanvasGroup>();
                 s.name = UiFactory.Label("Name", rt, ItemIcons.FriendlyName(item), 17, theme.textPrimary, TextAnchor.MiddleLeft);
                 UiFactory.Stretch(s.name.rectTransform); s.name.rectTransform.offsetMin = new Vector2(84f, 14f); s.name.rectTransform.offsetMax = new Vector2(-46f, 0f);
@@ -143,7 +144,8 @@ namespace Dacapo.V2
                 button.targetGraphic = s.bg;
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
                 button.onClick.AddListener(() => SlotClicked?.Invoke(item));
-                AddInfoButton(rt, item);
+                if (clean) { s.name.gameObject.SetActive(false); s.sub.gameObject.SetActive(false); }
+                else AddInfoButton(rt, item);
                 slots[i] = s;
             }
         }
@@ -200,7 +202,7 @@ namespace Dacapo.V2
                 int count = p.Count(item);
                 bool available = returnSlot || count > 0;
                 bool isSelected = selected.HasValue && selected.Value == item;
-                s.count.text = returnSlot ? "" : "×" + count;
+                s.count.text = returnSlot ? (theme.cleanSpace ? (p.CanCancelRepeat ? "취소" : "복귀") : "") : "×" + count;
                 // 쉬운 이름(처음으로, 넘기 …)을 크게, 악보 이름을 그 아래 작게. 도돌이표 나들이 중에는 복귀 횟수(되돌릴 수 있으면 취소)
                 s.name.text = returnSlot ? (p.CanCancelRepeat ? "취소" : "복귀 (" + p.ExcursionLeft + ")") : ItemIcons.FriendlyName(item);
                 float alpha = available ? 1f : 0.3f;
@@ -214,6 +216,13 @@ namespace Dacapo.V2
                 var glass = Color.Lerp(theme.mapBase, theme.ringColor, 0.25f);
                 var edge = Color.Lerp(theme.mapLine, Color.white, 0.25f);
                 // 가진 칸은 차분하게(옅은 테두리), 없는 칸은 더 흐리게. 고른 칸만 빛이 차올라 확실히 구분된다
+                // 깔끔한 우주: 인벤토리 칸은 아이템 포인트 색으로 물든다 (맵 테두리 색과는 별개)
+                if (theme.cleanSpace)
+                {
+                    var pt = StarVisuals.ItemAccent;
+                    glass = Color.Lerp(theme.mapBase, pt, 0.35f);
+                    edge = Color.Lerp(pt, Color.white, 0.2f);
+                }
                 Color border = new Color(edge.r, edge.g, edge.b, available ? 0.45f : 0.2f);
                 Color fill = new Color(glass.r, glass.g, glass.b, available ? 0.22f : 0.1f);
                 Color glow = Color.clear;

@@ -24,6 +24,8 @@ namespace Dacapo
 
         [Header("모던 UI (밤하늘 + 연노랑): 켜면 정방형 맵 + 숨김 HUD + 별 파티클로 그려집니다")]
         public bool modernUi;
+        [Tooltip("켜면 안개·얼룩·큰 빛번짐을 걷어 내고, 깊이 있는 세로 그라데이션 + 적은 수의 선명한 별 + 얇은 유리 반사로 그린다 (깔끔한 우주 스타일)")]
+        public bool cleanSpace;
         [Tooltip("맵 바닥 판 색")]
         public Color mapBase = H(0x584638, 0.80f);
         [Tooltip("칸 사이 가는 선")]
