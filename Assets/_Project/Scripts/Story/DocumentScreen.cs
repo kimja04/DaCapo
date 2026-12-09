@@ -247,6 +247,7 @@ namespace Dacapo.Story
                     : (last ? "클릭하면 닫기" : "클릭하면 다음 장"));
                 clicked = false;
                 while (!clicked && !skipAll) yield return null;
+                if (clicked && !skipAll && !last) MenuAudio.PageSound();   // 다음 장으로 넘김 (마지막 장은 씬 전환이 종이 넘김을 냄)
                 SetHint("");
                 clicked = false;
                 yield return PaperOut(current, 0.6f);

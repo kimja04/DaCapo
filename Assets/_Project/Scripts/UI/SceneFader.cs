@@ -23,6 +23,7 @@ namespace Dacapo
         public static void Go(string sceneName, float fadeOut = 0.7f, float fadeIn = 0.8f)
         {
             if (running != null) return;
+            MenuAudio.SceneChanging(sceneName);   // 종이 넘김 소리, 스테이지로 가면 메인 음악을 지금부터 줄임
             var go = new GameObject("SceneFader", typeof(Canvas), typeof(CanvasScaler));
             DontDestroyOnLoad(go);
             var canvas = go.GetComponent<Canvas>();

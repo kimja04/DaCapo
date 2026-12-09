@@ -339,6 +339,7 @@ namespace Dacapo.V2
             countLabel.color = A(theme.textPrimary, 0.5f * Mathf.Clamp01((t - 1.0f) / 0.6f));
 
             // 편지 조각: 별가루가 하나씩 켜지며 나타나고 밝아진다
+            if (t - dt < 0.9f && t >= 0.9f) MenuAudio.PageSound(0.6f);   // 편지 조각이 나타나는 순간: 종이 넘김 60%
             float pt = t - 0.9f;
             for (int i = 0; i < pieceDots.Count; i++)
                 pieceDots[i].canvasRenderer.SetAlpha(Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((pt - pieceDelay[i]) / 0.5f)));
@@ -384,7 +385,7 @@ namespace Dacapo.V2
                 b.icon.alpha = 0.55f + 0.45f * b.hover;
                 b.rt.localScale = Vector3.one * (1f + 0.06f * b.hover);
                 b.label.color = A(theme.textPrimary, 0.5f + 0.4f * b.hover);
-                if (over && mouse.leftButton.wasPressedThisFrame) { b.act(); return; }
+                if (over && mouse.leftButton.wasPressedThisFrame) { MenuAudio.Click(); b.act(); return; }
             }
             if (!active || kb == null) return;
             if (kb.spaceKey.wasPressedThisFrame) StartReplay();

@@ -496,7 +496,7 @@ namespace Dacapo
                 else if (kb.digit5Key.wasPressedThisFrame) pick = 4;
                 if (kb.shiftKey.isPressed) pick = -1;   // Shift+숫자는 편집기 미리 보기용
             }
-            if (pick >= 0 && pick < pieces.Count && pieces[pick].open) Open(pick);
+            if (pick >= 0 && pick < pieces.Count && pieces[pick].open) { MenuAudio.Click(); Open(pick); }
         }
 
         Slot GetSlot(int i) => slots != null && i >= 0 && i < slots.Length ? slots[i] : null;
@@ -777,7 +777,7 @@ namespace Dacapo
             if (t >= FadeEnd && !endLoaded)
             {
                 endLoaded = true;
-                if (!string.IsNullOrEmpty(endingScene)) { UnityEngine.SceneManagement.SceneManager.LoadScene(endingScene); return; }
+                if (!string.IsNullOrEmpty(endingScene)) { MenuAudio.SceneChanging(endingScene); UnityEngine.SceneManagement.SceneManager.LoadScene(endingScene); return; }
             }
             if (endLoaded)
             {

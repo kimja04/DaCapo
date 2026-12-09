@@ -159,7 +159,7 @@ namespace Dacapo
             skipEdge.color = new Color(1f, 0.88f, 0.68f, Mathf.Lerp(0.35f, 0.9f, skipHover));
             skipLabel.color = new Color(1f, 0.93f, 0.82f, Mathf.Lerp(0.85f, 1f, skipHover));
             skipButton.localScale = Vector3.one * Mathf.Lerp(1f, 1.04f, skipHover);
-            if (show && hover && skipGroup.alpha > 0.3f && mouse.leftButton.wasPressedThisFrame) SkipAll();
+            if (show && hover && skipGroup.alpha > 0.3f && mouse.leftButton.wasPressedThisFrame) { MenuAudio.Click(); SkipAll(); }
         }
 
         /// <summary>인트로를 통째로 건너뛰고 다음 화면으로 (컷신 씬이 있으면 컷신, 없으면 스테이지 선택)</summary>
@@ -421,7 +421,7 @@ namespace Dacapo
                 open = doorCollider == null || doorCollider.Raycast(ray, out _, 20f);
             }
             if (t > 0.3f && kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) open = true;
-            if (open) Enter(Phase.Enter);
+            if (open) { MenuAudio.Click(); Enter(Phase.Enter); }
         }
 
         /// <summary>문 앞에서 기다리는 중이면 바로 문을 연다 (테스트·자동 캡처용)</summary>

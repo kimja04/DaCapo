@@ -128,7 +128,7 @@ namespace Dacapo
             var kb = Keyboard.current;
             bool click = over && mouse != null && mouse.leftButton.wasPressedThisFrame;
             bool key = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
-            if (click || key) Begin();
+            if (click || key) { MenuAudio.Click(); Begin(); }
         }
 
         /// <summary>시작하기: 컷신 씬이 빌드에 있으면 그쪽, 없으면 nextScene.</summary>

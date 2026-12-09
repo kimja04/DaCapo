@@ -271,3 +271,33 @@
 - 옮긴 뒤 Console에 "[조각 재생] 믹서 값 (단계 n): 컷오프, 볼륨, 에코 웨트, 리버브 룸, 끊김 확률, 불협화음 확률". F1 줄에 "F2 강제 n단계"
 - 점검 메뉴 (2026-12-10): 인트로 이어 듣기가 켜져 있으면 "인트로 끝 ↔ 1번 조각 첫 박"을 소리로 비교 (드럼 시작 ±반 박에서 가장 닮은 위치).
   어긋남 10ms 이내 + 닮음 0.5 이상이면 ✓ (Satin Doll −0.8ms, 0.77). 참고 줄로 "인트로 끝 ↔ 드럼 루프 첫 박"도 보여줌 (판정 안 함)
+
+## 메인 음악과 UI 효과음 (2026-12-10)
+- 설정: Assets/_Project/Resources/MenuAudioSettings.asset (스크립트 MenuAudioSettings). 없으면 메인 음악·UI 효과음 모두 꺼짐
+- 재생기: MenuAudio (게임 시작 때 저절로 만들어지고 씬이 바뀌어도 살아 있음, DontDestroyOnLoad)
+- 메인 음악: Assets/_Project/Audio/Menu/myfoolishheart_menu.wav (410.8초, 48kHz. Streaming, Normalize 끔)
+  - 재생: 씬 이름이 musicOffScenePrefixes(BrainTutorial, BrainStage)로 시작하지 않는 모든 씬 (시작 화면, 스토리, StageSelect, BrainHub, ItemShowcase)
+  - 볼륨 Music Volume 0.6 (AudioSource 볼륨), 믹서 Menu 그룹
+  - 처음 틀 때 1초 페이드인, 반복 시작 위치(1.2초, 앞 무음 건너뜀)부터
+  - 튜토리얼·스테이지로 갈 때: 씬 전환을 시작하는 순간(SceneFader·워프·허브의 스테이지 열기) 1.5초 페이드아웃 후 멈춤, 멈춘 위치 기억
+  - 스테이지에서 나올 때: 새 씬이 열린 뒤 멈춘 위치부터 2초 페이드인 (스테이지 음악과 겹치지 않게 도착한 뒤에 켬).
+    곡 끝 겹침 구간 근처에서 멈췄으면 반복 시작 위치부터
+  - 곡 끝: 끝나기 3초 전에 다른 소스로 반복 시작 위치부터 이어 붙이고, 끝은 3초 동안 줄임 (곡 끝은 원래 약 5초 페이드아웃)
+  - 페이드는 StemGain(샘플 단위)으로, 소스 2개 공통 Master 엔벨로프
+- 스테이지 음악과 겹치지 않게: MenuAudio.QuietAtDsp(메인 음악 페이드가 끝나는 시각) 뒤에 시작
+  - 조각 재생: 인트로 시작 = max(지금 + 0.3초, QuietAtDsp). 드럼 시작·잠금 해제·카운트다운도 그만큼 뒤로
+  - 사운드 팩: 반주 시작도 같은 규칙 (코드 효과음은 이동할 때 바로 나므로 페이드 중 이동하면 겹칠 수 있음)
+- UI 효과음: Assets/_Project/Audio/UI/UiSfxSet.asset (칸: Click = sfx_click, Page = sfx_parper_flip-1, Select Open·Close = 비어 있음). 칸이 비면 소리 없음. 믹서 UI 그룹, UI Volume 1, Normalize 끔
+  - Click: 모든 Button에 자동 연결 (0.3초마다 새 Button을 찾아 UiClickSound를 붙이고 onClick에 연결. 소리 뺄 버튼은 UiClickSound의 Mute).
+    Button이 아닌 직접 만든 클릭: 시작 화면 시작, 인트로 건너뛰기·문 열기, StageSelect 고르기, 결과 화면 버튼
+  - Page(씬 전환): SceneFader.Go, WarpStreaks.Begin, 허브 → 스테이지, 스테이지 → 맵, StageProgress, 엔딩 씬
+  - Select Open/Close: 허브의 스테이지 선택 창(StageSelectPopup) 열기/닫기
+  - 같은 프레임에 겹치면 Page > Select > Click 하나만 (전환 버튼은 종이 넘김만, 선택 창 닫기 버튼은 닫기 소리만)
+- 믹서: Master/Menu, Master/UI 그룹. 메뉴 Dacapo > Audio > Create Or Repair Mixer가 만듦 (그룹이 빠져 있으면 에디터가 켜질 때 한 번 자동 실행).
+  그룹이 없으면 Console 경고 후 믹서 없이 출력
+- 종이 넘김 추가 (2026-12-10, MenuAudio.PageSound(볼륨 배율))
+  - 스토리 컷신(DocumentScreen): 클릭해서 다음 장으로 넘길 때 (마지막 장은 씬 전환의 종이 넘김이 대신함. 쓰는 중 클릭으로 다 보여 주기는 소리 없음)
+  - 결과 화면: 허브 경로(StarResultPanel)는 얻은 편지가 0.3초부터 0.35초 간격으로 하나씩 나타나며 나타날 때마다 60%.
+    StageSelect 경로(StageCompleteView)는 편지 조각이 나타나는 순간 한 번 60%
+  - 아이템 설명 팝업(ItemInfoPopup) 열 때 50%
+- UI 효과음은 소스 4개를 돌려 쓰며 울릴 때마다 음높이를 ±UI Pitch Random(0.03 = ±3%) 무작위로

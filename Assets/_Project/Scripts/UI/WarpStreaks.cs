@@ -36,6 +36,7 @@ namespace Dacapo
         /// <param name="inward">true면 별줄이 바깥에서 가운데로 빨려 든다 (선택 화면으로 돌아갈 때: 들어올 때의 거꾸로)</param>
         public static WarpStreaks Begin(Vector2 centerCanvas, string sceneName, StageTheme theme, bool inward = false)
         {
+            MenuAudio.SceneChanging(sceneName);   // 종이 넘김 소리, 스테이지로 가면 메인 음악을 지금부터 줄임
             var go = new GameObject("WarpStreaks", typeof(Canvas), typeof(CanvasScaler));
             DontDestroyOnLoad(go);
             var canvas = go.GetComponent<Canvas>();

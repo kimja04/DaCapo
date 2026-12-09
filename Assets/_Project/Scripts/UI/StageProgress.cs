@@ -35,6 +35,7 @@ namespace Dacapo
         internal static void StartMainStage()
         {
             PendingLesson = null;
+            MenuAudio.SceneChanging(MainScene);
             SceneManager.LoadScene(MainScene);
         }
 

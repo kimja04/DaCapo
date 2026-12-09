@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cce4debdaba4d2c4a920f8b9a1900549, type: 3}
+  m_Name: MenuAudioSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.MenuAudioSettings
+  music: {fileID: 8300000, guid: 88831163b20301c4892afb3908905a49, type: 3}
+  musicVolume: 0.6
+  firstFadeInSeconds: 1
+  returnFadeInSeconds: 2
+  fadeOutSeconds: 1.5
+  resumeFromStop: 1
+  loopStartSeconds: 1.2
+  loopCrossfadeSeconds: 3
+  musicOffScenePrefixes:
+  - BrainTutorial
+  - BrainStage
+  uiSfx: {fileID: 11400000, guid: 4b7c88ef06314199bb16f265d26612be, type: 2}
+  uiVolume: 1
+  uiPitchRandom: 0.03
+  mixer: {fileID: 24100000, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  musicGroupName: Menu
+  uiGroupName: UI

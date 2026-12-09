@@ -169,6 +169,7 @@ namespace Dacapo.V2
                 else game.onStageFinished = stars => RecordStars(node.sceneName, stars);   // 본 스테이지 최고 별 기록
             }
             SceneManager.sceneLoaded += ConfigureStage;
+            MenuAudio.SceneChanging(node.sceneName);   // 종이 넘김 소리 + 메인 음악 페이드아웃 시작
             SceneManager.LoadScene(node.sceneName);
         }
 

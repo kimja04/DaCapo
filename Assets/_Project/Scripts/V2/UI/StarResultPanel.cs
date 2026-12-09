@@ -114,12 +114,21 @@ namespace Dacapo.V2
                 rating.text = "";
                 const float size = 84f, gap = 16f;
                 float left = -(total - 1) * (size + gap) * 0.5f;
+                var earned = new System.Collections.Generic.List<Image>();
                 for (int i = 0; i < total; i++)
                 {
                     var img = UiFactory.Img("Letter" + (i + 1), letterRow, art.star, i < stars ? Color.white : new Color(0.22f, 0.22f, 0.22f, 0.95f));
                     img.preserveAspect = true;
                     img.rectTransform.sizeDelta = new Vector2(size, size);
                     img.rectTransform.anchoredPosition = new Vector2(left + i * (size + gap), 0f);
+                    if (i < stars) earned.Add(img);
+                }
+                // 얻은 편지가 하나씩 나타나고, 나타날 때마다 종이 넘김 소리 (60%)
+                if (Application.isPlaying)
+                {
+                    var reveal = root.GetComponent<LetterReveal>();
+                    if (reveal == null) reveal = root.AddComponent<LetterReveal>();
+                    reveal.Begin(earned);
                 }
             }
             else
@@ -138,5 +147,37 @@ namespace Dacapo.V2
         public void SetProgress(string text) { if (progress != null) progress.text = text ?? ""; }
 
         public void Hide() { if (Modern != null) Modern.Hide(); if (root != null) root.SetActive(false); }
+
+        /// <summary>얻은 편지를 하나씩 나타나게 하고, 나타날 때마다 종이 넘김 소리 (볼륨 60%)</summary>
+        sealed class LetterReveal : MonoBehaviour
+        {
+            const float First = 0.3f, Gap = 0.35f, Pop = 0.2f;
+            readonly System.Collections.Generic.List<Image> items = new System.Collections.Generic.List<Image>();
+            float t;
+            int sounded;
+
+            public void Begin(System.Collections.Generic.List<Image> earned)
+            {
+                items.Clear();
+                items.AddRange(earned);
+                t = 0f;
+                sounded = 0;
+                foreach (var img in items) { img.canvasRenderer.SetAlpha(0f); img.rectTransform.localScale = Vector3.one * 0.6f; }
+            }
+
+            void Update()
+            {
+                if (items.Count == 0 || t > First + items.Count * Gap + Pop) return;
+                t += Time.unscaledDeltaTime;
+                while (sounded < items.Count && t >= First + sounded * Gap) { MenuAudio.PageSound(0.6f); sounded++; }
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i] == null) continue;
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - (First + i * Gap)) / Pop));
+                    items[i].canvasRenderer.SetAlpha(k);
+                    items[i].rectTransform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1f, k);
+                }
+            }
+        }
     }
 }

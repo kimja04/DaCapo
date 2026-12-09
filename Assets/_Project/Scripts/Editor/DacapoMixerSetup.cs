@@ -15,7 +15,9 @@ namespace Dacapo.EditorTools
     ///    ├ Backing  반주, 드럼 스템
     ///    ├ Melody   멜로디 스템, 조각 재생: Lowpass(노출 MelodyCutoff) + 볼륨(노출 MelodyVolume). 경로 이탈 효과용, 믹서 파일에 직접 넣음 (이 메뉴는 만들지 않음)
     ///    ├ Chords   칸별 코드: High Pass 150Hz → SFX Reverb(꺼짐) → 볼륨 -6dB
-    ///    └ SFX      피드백 효과음
+    ///    ├ SFX      피드백 효과음
+    ///    ├ Menu     메인 화면 음악 (MenuAudio)
+    ///    └ UI       UI 효과음 (MenuAudio)
     ///
     /// 믹서 파일이 없으면 에디터가 스크립트를 불러온 뒤 한 번 자동으로 만듭니다.
     /// 메뉴 Dacapo > Audio > Create Or Repair Mixer 로 다시 실행할 수 있습니다. 이미 있는 그룹·효과·값은 건드리지 않고 빠진 것만 채웁니다.
@@ -26,7 +28,7 @@ namespace Dacapo.EditorTools
     public static class DacapoMixerSetup
     {
         public const string MixerPath = "Assets/_Project/Audio/DacapoMixer.mixer";
-        static readonly string[] GroupNames = { "Backing", "Melody", "Chords", "SFX" };
+        static readonly string[] GroupNames = { "Backing", "Melody", "Chords", "SFX", "Menu", "UI" };
         const float ChordsVolumeDb = -6f;
         const float ChordsLowCutHz = 150f;
         const string AutoRunKey = "Dacapo.MixerSetup.AutoRunTried";
@@ -38,7 +40,16 @@ namespace Dacapo.EditorTools
             EditorApplication.delayCall += () =>
             {
                 if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                if (File.Exists(MixerPath) || SessionState.GetBool(AutoRunKey, false)) return;
+                if (SessionState.GetBool(AutoRunKey, false)) return;
+                if (File.Exists(MixerPath))
+                {
+                    // 파일이 있어도 그룹이 빠져 있으면(예: 나중에 추가한 Menu·UI) 한 번 채운다
+                    var existing = AssetDatabase.LoadAssetAtPath<AudioMixer>(MixerPath);
+                    if (existing == null) return;
+                    bool missing = false;
+                    foreach (var name in GroupNames) if (FindGroup(existing, name) == null) missing = true;
+                    if (!missing) return;
+                }
                 SessionState.SetBool(AutoRunKey, true);
                 Run();
             };

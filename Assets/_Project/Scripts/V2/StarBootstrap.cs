@@ -117,7 +117,7 @@ namespace Dacapo.V2
             string returnScene = fromStageSelect ? StageSelection.SelectScene : hubScene;
             if (!string.IsNullOrEmpty(returnScene))
             {
-                returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene);
+                returnToMap = () => { MenuAudio.SceneChanging(returnScene); UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene); };
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);

@@ -453,7 +453,8 @@ namespace Dacapo.V2
             ready = true;
 
             // 인트로 → 남은 연주 박(introPlayBeats - 건너뛴 박) 뒤 드럼 + 잠금 해제. 카운트다운은 그 마지막 countdownBeats박
-            introStart = AudioSettings.dspTime + StartDelay;
+            // 메인 음악이 줄어드는 중이면 다 줄어든 뒤에 시작 (겹치지 않게)
+            introStart = Math.Max(AudioSettings.dspTime + StartDelay, MenuAudio.QuietAtDsp);
             introSource.timeSamples = 0;
             introSource.PlayScheduled(introStart);
             unlockAt = introStart + untilDrums * beat;
