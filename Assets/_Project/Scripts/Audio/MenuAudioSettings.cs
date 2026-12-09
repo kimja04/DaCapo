@@ -15,8 +15,8 @@ namespace Dacapo
         public AudioClip music;
         [Tooltip("메인 음악 볼륨 (AudioSource 볼륨). 게임 음악보다 조금 작게")]
         [Range(0f, 1f)] public float musicVolume = 0.6f;
-        [Tooltip("게임을 켜고 처음 틀 때 페이드인(초)")]
-        [Min(0f)] public float firstFadeInSeconds = 1f;
+        [Tooltip("게임을 켜고 처음 틀 때 페이드인(초). 곡 첫 음(파일 1.4초)이 시작 화면과 함께 들리도록 짧게")]
+        [Min(0f)] public float firstFadeInSeconds = 0.2f;
         [Tooltip("스테이지에서 나와 다시 틀 때 페이드인(초)")]
         [Min(0f)] public float returnFadeInSeconds = 2f;
         [Tooltip("튜토리얼·스테이지에 들어갈 때 페이드아웃(초). 스테이지 음악은 이 페이드가 끝난 뒤 시작")]

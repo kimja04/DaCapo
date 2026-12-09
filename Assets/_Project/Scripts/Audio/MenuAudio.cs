@@ -34,6 +34,8 @@ namespace Dacapo
         int uiNext;
         AudioSource lastClick;
         int clickFrame = -1, popupFrame = -1, pageFrame = -1;
+        float clickTime;
+        int transitionFrame = -1;                          // 화면 전환 종이 넘김을 요청한 프레임 (LateUpdate에서 시각을 정함)
         float nextScan;
 
         const double Lead = 0.08;                          // 예약 여유 (오디오 버퍼보다 길게)
@@ -75,7 +77,9 @@ namespace Dacapo
             }
             for (int i = 0; i < uiSources.Length; i++) uiSources[i] = NewUiSource("UiSfx" + (i + 1), uiGroup);
             if (cfg.music != null) cfg.music.LoadAudioData();
-            SceneManager.activeSceneChanged += (from, to) => Apply(to.name, true);
+            // Play 진입 때 도메인을 다시 불러오지 않는 설정이라(Enter Play Mode Options) 이전 Play의 구독이 남지 않게 정적 함수로 넣고 OnDestroy에서 뺀다
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
             Apply(SceneManager.GetActiveScene().name, true);
         }
 
@@ -89,7 +93,14 @@ namespace Dacapo
             return s;
         }
 
-        void OnDestroy() { if (instance == this) instance = null; }
+        static void OnActiveSceneChanged(Scene from, Scene to) { if (instance != null) instance.Apply(to.name, true); }
+
+        void OnDestroy()
+        {
+            if (instance != this) return;
+            instance = null;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+        }
 
         // ---------------- 씬 ----------------
 
@@ -101,7 +112,7 @@ namespace Dacapo
         public static void SceneChanging(string targetScene)
         {
             if (instance == null) return;
-            instance.PlayPage();
+            instance.RequestTransitionPage();
             instance.Apply(targetScene, false);
         }
 
@@ -226,10 +237,33 @@ namespace Dacapo
         void PlayClick()
         {
             int f = Time.frameCount;
-            if (clickFrame == f || popupFrame == f || pageFrame == f) return;   // 같은 프레임에 더 큰 소리가 있으면 클릭은 생략
+            // 같은 프레임에 선택 창·종이 넘김(전환 아닌 것)이 있으면 클릭은 생략. 화면 전환은 클릭 + 0.15초 뒤 종이 넘김이라 생략하지 않음
+            if (clickFrame == f || popupFrame == f || pageFrame == f) return;
             var s = Play(cfg.uiSfx != null ? cfg.uiSfx.click : null, 1f);
-            if (s != null) { clickFrame = f; lastClick = s; }
+            if (s != null) { clickFrame = f; clickTime = Time.unscaledTime; lastClick = s; }
         }
+
+        /// <summary>
+        /// 화면 전환 종이 넘김: 같은 프레임에 클릭이 있었으면 클릭 0.15초 뒤, 없으면 바로.
+        /// Button은 원래 처리(전환 요청)가 클릭 소리보다 먼저 불리므로, 프레임 끝(LateUpdate)에서 클릭 여부를 보고 시각을 정한다
+        /// </summary>
+        void RequestTransitionPage()
+        {
+            if (transitionFrame >= 0) return;   // 이번 프레임에 이미 요청됨
+            transitionFrame = Time.frameCount;
+        }
+
+        void LateUpdate()
+        {
+            if (cfg == null) return;
+            if (transitionFrame < 0) return;
+            // 오디오 시계로 예약한다: 바로 뒤 씬 불러오기로 화면이 멈춰도 0.15초 뒤에 정확히 울림
+            float delay = clickFrame == transitionFrame ? Mathf.Max(0f, clickTime + TransitionPageDelay - Time.unscaledTime) : 0f;
+            transitionFrame = -1;
+            Play(cfg.uiSfx != null ? cfg.uiSfx.page : null, 1f, delay);
+        }
+
+        const float TransitionPageDelay = 0.15f;   // 화면 전환 버튼: 클릭 뒤 종이 넘김까지
 
         void StopClickThisFrame(int f) { if (clickFrame == f && lastClick != null) lastClick.Stop(); }
 
@@ -250,7 +284,7 @@ namespace Dacapo
         }
 
         /// <summary>소스를 돌려 쓰며 한 번 울림. 음높이는 ±uiPitchRandom 무작위 (같은 소리가 반복되는 티를 줄임)</summary>
-        AudioSource Play(UiSfxSlot slot, float volume)
+        AudioSource Play(UiSfxSlot slot, float volume, float delay = 0f)
         {
             if (slot == null || slot.clip == null) return null;
             var s = uiSources[uiNext];
@@ -260,7 +294,7 @@ namespace Dacapo
             s.pitch = 1f + Random.Range(-r, r);
             s.clip = slot.clip;
             s.volume = Mathf.Clamp01(slot.volume * cfg.uiVolume * volume);
-            s.Play();
+            if (delay > 0f) s.PlayScheduled(AudioSettings.dspTime + delay); else s.Play();
             return s;
         }
 

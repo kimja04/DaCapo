@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.MenuAudioSettings
   music: {fileID: 8300000, guid: 88831163b20301c4892afb3908905a49, type: 3}
   musicVolume: 0.6
-  firstFadeInSeconds: 1
+  firstFadeInSeconds: 0.2
   returnFadeInSeconds: 2
   fadeOutSeconds: 1.5
   resumeFromStop: 1

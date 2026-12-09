@@ -278,7 +278,8 @@
 - 메인 음악: Assets/_Project/Audio/Menu/myfoolishheart_menu.wav (410.8초, 48kHz. Streaming, Normalize 끔)
   - 재생: 씬 이름이 musicOffScenePrefixes(BrainTutorial, BrainStage)로 시작하지 않는 모든 씬 (시작 화면, 스토리, StageSelect, BrainHub, ItemShowcase)
   - 볼륨 Music Volume 0.6 (AudioSource 볼륨), 믹서 Menu 그룹
-  - 처음 틀 때 1초 페이드인, 반복 시작 위치(1.2초, 앞 무음 건너뜀)부터
+  - 처음 틀 때: 시작 화면(Title, SimpleTitleScreen의 "시작하기")이 열리는 순간 0.2초 페이드인, 반복 시작 위치(1.2초, 앞 무음 건너뜀)부터.
+    곡 앞 약 15초는 드문드문한 피아노라 본문보다 10~15dB 작음 (늦게 나오는 것처럼 들리는 이유)
   - 튜토리얼·스테이지로 갈 때: 씬 전환을 시작하는 순간(SceneFader·워프·허브의 스테이지 열기) 1.5초 페이드아웃 후 멈춤, 멈춘 위치 기억
   - 스테이지에서 나올 때: 새 씬이 열린 뒤 멈춘 위치부터 2초 페이드인 (스테이지 음악과 겹치지 않게 도착한 뒤에 켬).
     곡 끝 겹침 구간 근처에서 멈췄으면 반복 시작 위치부터
@@ -292,7 +293,8 @@
     Button이 아닌 직접 만든 클릭: 시작 화면 시작, 인트로 건너뛰기·문 열기, StageSelect 고르기, 결과 화면 버튼
   - Page(씬 전환): SceneFader.Go, WarpStreaks.Begin, 허브 → 스테이지, 스테이지 → 맵, StageProgress, 엔딩 씬
   - Select Open/Close: 허브의 스테이지 선택 창(StageSelectPopup) 열기/닫기
-  - 같은 프레임에 겹치면 Page > Select > Click 하나만 (전환 버튼은 종이 넘김만, 선택 창 닫기 버튼은 닫기 소리만)
+  - 화면 전환 버튼: 클릭 바로 + 0.15초 뒤 종이 넘김 (오디오 시계로 예약해 씬 불러오기로 화면이 멈춰도 제때 울림). 클릭 없이 전환되면 종이 넘김만 바로
+  - 선택 창 열기/닫기와 전환 아닌 종이 넘김(컷신·결과·아이템 설명)은 같은 프레임의 클릭 대신 그 소리 하나만
 - 믹서: Master/Menu, Master/UI 그룹. 메뉴 Dacapo > Audio > Create Or Repair Mixer가 만듦 (그룹이 빠져 있으면 에디터가 켜질 때 한 번 자동 실행).
   그룹이 없으면 Console 경고 후 믹서 없이 출력
 - 종이 넘김 추가 (2026-12-10, MenuAudio.PageSound(볼륨 배율))
@@ -301,3 +303,6 @@
     StageSelect 경로(StageCompleteView)는 편지 조각이 나타나는 순간 한 번 60%
   - 아이템 설명 팝업(ItemInfoPopup) 열 때 50%
 - UI 효과음은 소스 4개를 돌려 쓰며 울릴 때마다 음높이를 ±UI Pitch Random(0.03 = ±3%) 무작위로
+- 2026-12-10 고침: Play 진입 때 도메인을 다시 불러오지 않는 설정(Enter Play Mode Options)이라 이전 Play의 씬 전환 구독(activeSceneChanged)이 남아
+  지워진 재생기를 부르다 오류가 나고, 그 뒤 구독이 불리지 않아 두 번째 Play부터 스테이지 → 허브에서 메인 음악이 안 나올 수 있었음 → 정적 함수로 구독하고 OnDestroy에서 뺌
+- 클릭 효과음 sfx_click.wav 교체 (2026-12-10). 덮어쓰면서 메타가 새로 생겨 GUID가 바뀌어 UiSfxSet의 Click 칸을 새 GUID로 다시 연결, Normalize 끔

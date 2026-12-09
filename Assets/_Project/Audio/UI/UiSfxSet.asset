@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: UiSfxSet
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.UiSfxSet
   click:
-    clip: {fileID: 8300000, guid: e8f0fceec17468b4d9008d65b7896262, type: 3}
+    clip: {fileID: 8300000, guid: 18d39ceb04f0abd40bb046ea3e50669c, type: 3}
     volume: 1
   page:
     clip: {fileID: 8300000, guid: 69181c828ac25044e99133b93d6533ba, type: 3}
