@@ -40,6 +40,30 @@ namespace Dacapo.V2
             public double naturalEnd = double.NegativeInfinity;   // 페이드 없이 파일 끝까지 울릴 때 끝나는 시각
             public double downbeat = double.NegativeInfinity;     // 이 조각이 차지한 격자 경계
             public int offSteps;                              // 요청할 때 벗어난 걸음 수 (경로 이탈 효과)
+            public ItemKind? item;                            // 이 걸음에 쓴 아이템 (붙임줄·글리산도 효과)
+            public double handover;                           // 다음 조각이 올 때 이 조각을 줄이는 시간 (붙임줄은 길게)
+            public AudioSource extra; public double extraAt;  // 이 조각과 함께 예약한 효과음 (불협화음·글리산도 샘플)
+        }
+
+        /// <summary>믹서 파라미터 한 번 올렸다 내리기 (붙임줄 리버브, 글리산도 에코)</summary>
+        struct ParamPulse
+        {
+            public bool active;
+            public double start, attack, hold, release;
+            public float from, off, peak;   // from = 올라가기 시작하는 값 (보통 off)
+            public float Evaluate(double now, out bool done)
+            {
+                done = false;
+                double t = now - start;
+                if (t < 0) return from;
+                if (t < attack) return Mathf.Lerp(from, peak, (float)(t / attack));
+                t -= attack;
+                if (t < hold) return peak;
+                t -= hold;
+                if (t < release) return Mathf.Lerp(peak, off, (float)(t / release));
+                done = true;
+                return off;
+            }
         }
 
         enum ReplayPhase { None, Waiting, Playing }
@@ -67,11 +91,12 @@ namespace Dacapo.V2
         bool drumsLive;                     // 게임 중 드럼이 줄지 않고 울리는 중
 
         int requested;                      // 요청한 조각 수 (대기 + 예약 + 울린 것) = 마지막으로 맞춘 쓴 예산
-        struct Request { public int Number; public double Time; public int OffSteps; }   // Time = 요청한 dspTime (입력 허용 판단)
+        struct Request { public int Number; public double Time; public int OffSteps; public ItemKind? Item; }   // Time = 요청한 dspTime (입력 허용 판단)
         readonly List<Request> queue = new List<Request>();
         double lastDownbeat = double.NegativeInfinity;   // 마지막으로 예약한 조각의 정박 (격자 경계)
 
         ReplayPhase replayPhase;
+        bool replayFast;                    // 빠른 완주: 대기열을 비우고 바로 다시 듣기
         int replayCount, replayNext;
         double replayStart, replayEnd = double.PositiveInfinity, replayDrumFadeAt;
         Action<double> replayStarted;
@@ -91,8 +116,38 @@ namespace Dacapo.V2
         int moodLevel;
         int lastRandomIndex = -1;
         readonly System.Random random = new System.Random();
-        /// <summary>지금 울리는 조각 기준의 경로 이탈 단계 (0 경로 위, 1 약함, 2 셈, 3 무작위)</summary>
+        /// <summary>지금 울리는 조각 기준의 경로 이탈 단계 (0 경로 위, 1~3, 4 엉뚱한 조각)</summary>
         public int MoodLevel { get { return moodLevel; } }
+
+        // 아이템 효과 (믹서 노출 파라미터)
+        bool reverbOk, echoOk;
+        ParamPulse reverbPulse, echoPulse;
+        // 조각과 함께 예약하는 불협화음 (SFX 그룹)
+        AudioClip dissonanceClip;
+        readonly AudioSource[] dissonanceSources = new AudioSource[3];
+        int dissonanceNext;
+        // 아이템 효과음: 쓰는 순간 바로 (SFX 그룹)
+        AudioSource itemSfxSource;
+
+        /// <summary>경로 이탈 3단계부터 섞는 불협화음 효과음 (곡 에셋에 따로 없으면 이것). group = SFX 그룹 (아이템 효과음도 이 그룹)</summary>
+        public void SetDissonance(AudioClip clip, UnityEngine.Audio.AudioMixerGroup group)
+        {
+            dissonanceClip = clip;
+            if (clip != null) clip.LoadAudioData();
+            for (int i = 0; i < dissonanceSources.Length; i++)
+                if (dissonanceSources[i] != null) dissonanceSources[i].outputAudioMixerGroup = group;
+            if (itemSfxSource != null) itemSfxSource.outputAudioMixerGroup = group;
+        }
+
+        /// <summary>아이템 효과음을 지금 바로 울립니다 (격자를 기다리지 않음). up = 글리산도가 오른쪽·위로. 칸이 비면 아무 소리 없음</summary>
+        public void PlayItemSfx(ItemKind item, bool up)
+        {
+            var fx = song != null ? song.itemFx : null;
+            if (fx == null || itemSfxSource == null) return;
+            var slot = fx.SfxOf(item, up);
+            if (slot == null || slot.clip == null) return;
+            itemSfxSource.PlayOneShot(slot.clip, slot.volume);
+        }
 
         public FragmentSong Song { get { return song; } }
         public bool Ready { get { return ready; } }
@@ -147,6 +202,16 @@ namespace Dacapo.V2
                 v.gain = v.source.gameObject.AddComponent<StemGain>();
                 voices[i] = v;
             }
+            for (int i = 0; i < dissonanceSources.Length; i++) dissonanceSources[i] = CreateSource("Dissonance" + (i + 1), null);
+            itemSfxSource = CreateSource("ItemSfx", null);
+            if (song.offRoute != null && song.offRoute.dissonanceClip != null) song.offRoute.dissonanceClip.LoadAudioData();
+            if (song.itemFx != null)
+                foreach (ItemKind k in Enum.GetValues(typeof(ItemKind)))
+                    for (int u = 0; u < 2; u++)
+                    {
+                        var slot = song.itemFx.SfxOf(k, u == 0);
+                        if (slot != null && slot.clip != null) slot.clip.LoadAudioData();
+                    }
             InitMood();
             song.intro.LoadAudioData();
             song.drumsLoop.LoadAudioData();
@@ -162,6 +227,7 @@ namespace Dacapo.V2
         {
             var fx = song.offRoute;
             moodMixer = song.fragmentsGroup != null ? song.fragmentsGroup.audioMixer : null;
+            InitItemFx();
             if (fx == null || !fx.enabled) return;
             if (moodMixer == null) { Debug.LogWarning("FragmentSongPlayer: Fragments Group이 비어 있어 경로 이탈 필터·볼륨을 쓰지 않습니다 (무작위 조각은 동작).", song); return; }
             float v;
@@ -204,7 +270,9 @@ namespace Dacapo.V2
                 moodAppliedStart = latest.start;
                 int level = song.offRoute.LevelOf(latest.offSteps);
                 if (level != moodLevel || moodToCutoff != song.offRoute.CutoffOf(level)) SetMoodLevel(level, now);
+                StartItemFx(latest.item, now);
             }
+            UpdateItemFx(now);
             if (double.IsNegativeInfinity(moodRampStart) || moodMixer == null || !(moodCutoffOk || moodVolumeOk)) return;
             float k = Mathf.Clamp01((float)((now - moodRampStart) / Math.Max(0.001, song.offRoute.rampSeconds)));
             // 주파수는 로그 눈금으로 옮겨야 고르게 들림
@@ -212,6 +280,85 @@ namespace Dacapo.V2
             moodVolume = Mathf.Lerp(moodFromVolume, moodToVolume, k);
             WriteMood();
             if (k >= 1f) moodRampStart = double.NegativeInfinity;
+        }
+
+        // ---------------- 아이템 효과 (믹서) ----------------
+
+        void InitItemFx()
+        {
+            var fx = song.itemFx;
+            if (fx == null || !fx.enabled) return;
+            if (moodMixer == null) { Debug.LogWarning("FragmentSongPlayer: Fragments Group이 비어 있어 아이템 리버브·에코를 쓰지 않습니다.", song); return; }
+            float v;
+            reverbOk = !string.IsNullOrEmpty(fx.reverbParameter) && moodMixer.GetFloat(fx.reverbParameter, out v);
+            echoOk = !string.IsNullOrEmpty(fx.echoParameter) && moodMixer.GetFloat(fx.echoParameter, out v);
+            if (!reverbOk || !echoOk)
+                Debug.LogWarning("FragmentSongPlayer: 믹서 '" + moodMixer.name + "'에 노출 파라미터 " +
+                    (reverbOk ? "" : "'" + fx.reverbParameter + "' ") + (echoOk ? "" : "'" + fx.echoParameter + "' ") +
+                    "가 없어 그 아이템 효과는 쓰지 않습니다 (docs/sound-design.md \"아이템 효과\").", moodMixer);
+            if (reverbOk) moodMixer.SetFloat(fx.reverbParameter, fx.reverbOffRoomMb);
+            if (echoOk) moodMixer.SetFloat(fx.echoParameter, 0f);
+        }
+
+        /// <summary>아이템을 쓴 걸음의 조각이 울리기 시작할 때: 붙임줄 리버브, 글리산도 에코</summary>
+        void StartItemFx(ItemKind? item, double now)
+        {
+            var fx = song.itemFx;
+            if (fx == null || !fx.enabled || !item.HasValue) return;
+            if (item.Value == ItemKind.Tie && reverbOk)
+            {
+                // 지금 값(앞 붙임줄의 잔향 중일 수 있음)에서 다시 올린다
+                bool dummy;
+                float from = reverbPulse.active ? reverbPulse.Evaluate(now, out dummy) : MbToAmp(fx.reverbOffRoomMb);   // 리버브는 진폭 눈금으로 옮김 (mB로 옮기면 너무 빨리 사라짐)
+                reverbPulse = new ParamPulse
+                {
+                    active = true, start = now, attack = fx.tieAttackSeconds, hold = 0, release = fx.tieReleaseBeats * beat,
+                    from = from, off = MbToAmp(fx.reverbOffRoomMb), peak = MbToAmp(fx.tieReverbRoomMb),
+                };
+            }
+            else if (item.Value == ItemKind.Glissando && echoOk)
+            {
+                bool dummy;
+                float from = echoPulse.active ? echoPulse.Evaluate(now, out dummy) : 0f;
+                echoPulse = new ParamPulse
+                {
+                    active = true, start = now, attack = fx.glissAttackSeconds, hold = fx.glissHoldBeats * beat, release = fx.glissReleaseBeats * beat,
+                    from = from, off = 0f, peak = fx.glissEchoWet,
+                };
+            }
+        }
+
+        void UpdateItemFx(double now)
+        {
+            if (moodMixer == null || song.itemFx == null) return;
+            bool done;
+            if (reverbPulse.active)
+            {
+                moodMixer.SetFloat(song.itemFx.reverbParameter, AmpToMb(reverbPulse.Evaluate(now, out done)));
+                if (done) reverbPulse.active = false;
+            }
+            if (echoPulse.active)
+            {
+                moodMixer.SetFloat(song.itemFx.echoParameter, echoPulse.Evaluate(now, out done));
+                if (done) echoPulse.active = false;
+            }
+        }
+
+        static float MbToAmp(float mb) { return mb <= -10000f ? 0f : Mathf.Pow(10f, mb / 2000f); }
+        static float AmpToMb(float amp) { return amp <= 1e-5f ? -10000f : Mathf.Max(-10000f, 2000f * Mathf.Log10(amp)); }
+
+        /// <summary>조각과 함께 울릴 효과음을 at에 예약합니다 (pool을 돌아가며 씀)</summary>
+        AudioSource ScheduleOneShot(AudioSource[] pool, ref int next, AudioClip clip, float volume, double at)
+        {
+            if (clip == null) return null;
+            var s = pool[next];
+            next = (next + 1) % pool.Length;
+            if (s == null) return null;
+            s.Stop();
+            s.clip = clip;
+            s.volume = volume;
+            s.PlayScheduled(at);
+            return s;
         }
 
         /// <summary>무작위 단계: number번 대신 울릴 다른 조각 (번호는 그대로 두고 소리만 바꿈). 고를 수 없으면 null</summary>
@@ -250,17 +397,22 @@ namespace Dacapo.V2
         {
             loading = false;
             var started = Time.realtimeSinceStartup;
-            introClip = WithFadeIn(song.intro);
+            // 인트로: 앞 introSkipBeats박을 건너뛴 복사본 + introFadeInBeats박 페이드인 (데이터를 못 읽으면 처음부터, 3ms 페이드인)
+            int skipBeats = Mathf.Clamp(song.introSkipBeats, 0, Math.Max(0, song.introPlayBeats - 1));
+            double introFade = Math.Max(song.fadeInSeconds, song.introFadeInBeats * beat);
+            int skipOffset = (int)Math.Round(skipBeats * beat * song.intro.frequency);
+            introClip = Slice(song.intro, skipOffset, introFade, "_intro");
+            if (introClip == null) { introClip = WithFadeIn(song.intro); skipBeats = 0; }
             clips = new AudioClip[song.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = WithFadeIn(song.fragments[i]);
             introSource.clip = introClip;
             ready = true;
 
-            // 인트로 → introPlayBeats박 뒤 드럼 + 잠금 해제
+            // 인트로 → 남은 연주 박(introPlayBeats - 건너뛴 박) 뒤 드럼 + 잠금 해제. 카운트다운은 그 마지막 countdownBeats박
             introStart = AudioSettings.dspTime + StartDelay;
             introSource.timeSamples = 0;
             introSource.PlayScheduled(introStart);
-            unlockAt = introStart + song.introPlayBeats * beat;
+            unlockAt = introStart + (song.introPlayBeats - skipBeats) * beat;
             StartDrums(unlockAt);
             // 인트로는 연주 박 뒤 introJoinBeats박만 더 울리고 멈춘다 (그 안에 첫 이동이 오면 JoinFromIntro가 이 예약을 바꿈)
             double joinEnd = IntroJoinEnd;
@@ -268,7 +420,8 @@ namespace Dacapo.V2
             introSource.SetScheduledEndTime(joinEnd + song.introStopFadeSeconds + 0.02);
             introJoinOpen = true;
             Debug.Log("[조각 재생] " + song.name + ": 조각 " + clips.Length + "개, BPM " + song.bpm + ", 격자 " + song.gridBeats + "박, 인트로 " +
-                song.introPlayBeats + "박 뒤 드럼 시작 (" + (song.introPlayBeats * beat).ToString("F3") + "초). 페이드인 준비 " +
+                song.introPlayBeats + "박 중 앞 " + skipBeats + "박 건너뜀 → " + (song.introPlayBeats - skipBeats) + "박 뒤 드럼 시작 (" +
+                ((song.introPlayBeats - skipBeats) * beat).ToString("F3") + "초). 페이드인 준비 " +
                 ((Time.realtimeSinceStartup - started) * 1000f).ToString("F0") + "ms");
         }
 
@@ -398,14 +551,16 @@ namespace Dacapo.V2
         /// 줄었으면 되돌린 번호만 대기열에서 빼고(되돌리기: 아직 안 울린 마지막 조각) 이미 울리는 그 번호는 짧게 줄입니다.
         /// 처음부터(0)는 대기열을 모두 비우고 울리던 조각을 모두 줄입니다.
         /// </summary>
-        public void SyncTo(int count, int offSteps = 0)
+        public void SyncTo(int count, int offSteps = 0, ItemKind? item = null)
         {
             count = Math.Max(0, count);
             if (count == requested) return;
             if (count > requested)
             {
                 double now = AudioSettings.dspTime;
-                for (int n = requested + 1; n <= count; n++) queue.Add(new Request { Number = n, Time = now, OffSteps = offSteps });
+                // 아이템은 이번에 늘어난 마지막 번호(그 아이템을 쓴 걸음)에만 붙인다
+                for (int n = requested + 1; n <= count; n++)
+                    queue.Add(new Request { Number = n, Time = now, OffSteps = offSteps, Item = n == count ? item : null });
                 requested = count;
                 return;
             }
@@ -425,6 +580,8 @@ namespace Dacapo.V2
             foreach (var v in voices)
             {
                 if (v == null || v.number == 0 || v.number <= above || now >= v.end) continue;
+                // 함께 예약한 효과음(불협화음·글리산도 샘플)도 아직 안 울렸으면 취소
+                if (v.extra != null && v.extraAt > t) { v.extra.Stop(); v.extra = null; }
                 if (v.start > t) { v.source.Stop(); v.number = 0; v.end = now; cancelledBeforeStart = true; continue; }
                 FadeVoice(v, t, fade);
             }
@@ -479,28 +636,73 @@ namespace Dacapo.V2
         /// 조각 number를 예약합니다. downbeat = 이 조각이 차지하는 격자 경계(정박), start = 파일 0초를 울릴 시각
         /// (보통 downbeat - 선행 시작. 입력 허용으로 바로 울릴 때는 지금). 그때 울리는 다른 조각은 짧게 줄입니다.
         /// </summary>
-        void Commit(int number, double downbeat, double start, int offSteps = 0, AudioClip clipOverride = null)
+        void Commit(int number, double downbeat, double start, int offSteps = 0, ItemKind? item = null, AudioClip clipOverride = null)
         {
             lastDownbeat = downbeat;
             if (number < 1 || number > clips.Length) return;   // 예산이 조각 수보다 많은 스테이지: 소리 없이 박만 씀
+            bool game = replayPhase == ReplayPhase.None;
+            var off = song.offRoute;
+            int level = game && off != null ? off.LevelOf(offSteps) : 0;
+            var tier = off != null ? off.TierOf(level) : null;
             var clip = clipOverride;
-            if (clip == null && song.offRoute != null && song.offRoute.LevelOf(offSteps) >= 3) clip = RandomClipInstead(number);
+            if (clip == null && level >= 4) clip = RandomClipInstead(number);
             if (clip == null) clip = clips[number - 1];
+            // 앞 조각은 짧게 줄인다 (붙임줄 조각은 길게 = 꼬리가 길게 울림)
             foreach (var other in voices)
-                if (other.number != 0 && other.end > start) FadeVoice(other, start, song.handoverFadeSeconds);
+                if (other.number != 0 && other.end > start) FadeVoice(other, start, other.handover > 0 ? other.handover : song.handoverFadeSeconds);
             var v = FreeVoice(start);
             v.source.Stop();
             v.source.clip = clip;
             v.source.timeSamples = 0;
             v.env = new GainEnvelope(1f);
             v.gain.Envelope = v.env;
+            v.gain.Master = GateEnvelope(tier, downbeat, start);
             v.source.PlayScheduled(start);
             v.number = number;
             v.start = start;
             v.end = v.naturalEnd = start + clip.samples / (double)clip.frequency;
             v.downbeat = downbeat;
-            v.offSteps = offSteps;
-            if (Mood != null && replayPhase == ReplayPhase.None) Mood.OnStep(number, offSteps);
+            v.offSteps = game ? offSteps : 0;
+            v.item = game ? item : null;
+            var fx = song.itemFx;
+            bool itemFxOn = fx != null && fx.enabled;
+            v.handover = itemFxOn && v.item == ItemKind.Tie ? fx.tieTailSeconds : song.handoverFadeSeconds;
+            v.extra = null;
+
+            // 경로 이탈 3단계부터: 불협화음 효과음을 조각 사이(8분음표 자리)에 섞는다
+            if (tier != null && tier.dissonanceChance > 0f && random.NextDouble() < tier.dissonanceChance)
+            {
+                var clipD = off.dissonanceClip != null ? off.dissonanceClip : dissonanceClip;
+                double eighth = beat * 0.5;
+                int slots = Math.Max(1, Math.Max(1, song.fragmentBeats - 1) * 2 - 1);   // 연주 2박이면 8분음표 자리 1~3
+                double at = Math.Max(start, downbeat + eighth * (1 + random.Next(slots)));
+                v.extra = ScheduleOneShot(dissonanceSources, ref dissonanceNext, clipD, off.dissonanceVolume, at);
+                v.extraAt = at;
+            }
+            if (Mood != null && game) Mood.OnStep(number, offSteps);
+        }
+
+        /// <summary>
+        /// 경로 이탈 끊김(게이트): 8분음표 자리마다 gateChance 확률로 볼륨을 순간 0으로 떨어뜨렸다 돌린다.
+        /// 조각 소리에 샘플 단위로 걸리는 엔벨로프 (StemGain.Master). 끊김이 없으면 늘 1
+        /// </summary>
+        GainEnvelope GateEnvelope(OffRouteTier tier, double downbeat, double start)
+        {
+            var env = new GainEnvelope(1f);
+            if (tier == null || tier.gateChance <= 0f) return env;
+            var off = song.offRoute;
+            double eighth = beat * 0.5;
+            double length = eighth * off.gateLength;
+            double edge = off.gateEdgeSeconds;
+            int slots = Math.Max(1, song.fragmentBeats - 1) * 2;   // 연주 2박 = 8분음표 4개. 첫 음(0)은 끊지 않음
+            for (int k = 1; k <= slots; k++)
+            {
+                if (random.NextDouble() >= tier.gateChance) continue;
+                double t = downbeat + k * eighth;
+                if (t < start + 0.01) continue;
+                env = env.WithRamp(t, edge, 0f).WithRamp(t + Math.Max(edge, length - edge), edge, 1f);
+            }
+            return env;
         }
 
         void UpdateQueue(double now)
@@ -522,7 +724,7 @@ namespace Dacapo.V2
                     double join = Math.Max(unlockAt, earliest);
                     if (join - now > audioLead + CommitWindow) return;   // 정박 직전까지 기다렸다가 확정
                     queue.RemoveAt(0);
-                    JoinFromIntro(join, head.OffSteps);
+                    JoinFromIntro(join, head.OffSteps, head.Item);
                     return;
                 }
             }
@@ -535,7 +737,7 @@ namespace Dacapo.V2
                 if (boundary > lastDownbeat + 1e-3 && head.Time - boundary <= song.lateInputSeconds)
                 {
                     queue.RemoveAt(0);
-                    Commit(head.Number, boundary, earliest, head.OffSteps);
+                    Commit(head.Number, boundary, earliest, head.OffSteps, head.Item);
                     return;
                 }
             }
@@ -546,7 +748,7 @@ namespace Dacapo.V2
             double start = downbeat - pickup;
             if (start - now > audioLead + CommitWindow) return;
             queue.RemoveAt(0);
-            Commit(head.Number, downbeat, start, head.OffSteps);
+            Commit(head.Number, downbeat, start, head.OffSteps, head.Item);
         }
 
         /// <summary>인트로 이어 듣기가 끝나는 시각 (연주 박 끝 + introJoinBeats박)</summary>
@@ -556,7 +758,7 @@ namespace Dacapo.V2
         /// join 시각에 인트로를 끄고 1번 조각을 이어 붙입니다. 1번 조각은 "정박부터 지난 시간"만큼 건너뛴 위치부터 울리고,
         /// 두 소리는 introJoinCrossfadeSeconds 동안 크로스페이드합니다 (1번 조각의 3ms 페이드인은 쓰지 않음).
         /// </summary>
-        void JoinFromIntro(double join, int offSteps)
+        void JoinFromIntro(double join, int offSteps, ItemKind? item)
         {
             introJoinOpen = false;
             double xfade = song.introJoinCrossfadeSeconds;
@@ -568,14 +770,14 @@ namespace Dacapo.V2
             // 인트로: 같은 시각부터 내려가는 쪽 (앞서 예약한 멈춤을 이것으로 바꾼다)
             introGain.Envelope = new GainEnvelope(1f).WithRamp(join, xfade, 0f);
             introSource.SetScheduledEndTime(join + xfade + 0.02);
-            if (clip == null) { Commit(1, unlockAt, join, offSteps); return; }   // 데이터를 못 읽으면 처음부터
-            Commit(1, unlockAt, join, offSteps, clip);
+            if (clip == null) { Commit(1, unlockAt, join, offSteps, item); return; }   // 데이터를 못 읽으면 처음부터
+            Commit(1, unlockAt, join, offSteps, item, clip);
             Debug.Log("[조각 재생] 인트로 → 1번 조각 이어 붙임: 정박부터 " + ((join - unlockAt) * 1000.0).ToString("F0") + "ms 건너뜀, 크로스페이드 " +
                 (xfade * 1000.0).ToString("F0") + "ms");
         }
 
         /// <summary>source를 offset 샘플부터 자르고 시작에 fadeSeconds 페이드인을 넣은 복사본. 읽지 못하면 null</summary>
-        AudioClip Slice(AudioClip source, int offset, double fadeSeconds)
+        AudioClip Slice(AudioClip source, int offset, double fadeSeconds, string suffix = "_join")
         {
             int frames = source.samples - offset;
             if (frames <= 0) return null;
@@ -587,7 +789,7 @@ namespace Dacapo.V2
                 float g = i / (float)fade;
                 for (int c = 0; c < source.channels; c++) data[i * source.channels + c] *= g;
             }
-            var copy = AudioClip.Create(source.name + "_join", frames, source.channels, source.frequency, false);
+            var copy = AudioClip.Create(source.name + suffix, frames, source.channels, source.frequency, false);
             copy.SetData(data, 0);
             created.Add(copy);
             return copy;
@@ -620,6 +822,16 @@ namespace Dacapo.V2
             if (!ready || replayPhase != ReplayPhase.None) return false;
             replayCount = Math.Min(Math.Max(0, count), clips.Length);
             replayStarted = started; replayEnded = ended;
+            // 빠른 완주: 마지막 걸음의 조각 말고도 아직 안 울린 조각이 있으면(플레이어가 음악보다 앞섬)
+            // 대기열을 비우고 울리던 조각을 짧게 줄인 뒤 바로 다시 듣기. 아니면 지금처럼 마지막 조각이 다 울린 뒤
+            double now = AudioSettings.dspTime;
+            replayFast = queue.Count + WaitingVoices(now) > 1;
+            if (replayFast)
+            {
+                Debug.Log("[조각 재생] 빠른 완주: 남은 조각 " + (queue.Count + WaitingVoices(now)) + "개를 비우고 바로 다시 듣기");
+                queue.Clear();
+                CancelSounding(song.fastClearFadeSeconds);
+            }
             replayPhase = ReplayPhase.Waiting;
             return true;
         }
@@ -649,7 +861,7 @@ namespace Dacapo.V2
             if (replayPhase == ReplayPhase.Waiting)
             {
                 if (!Quiet(now)) return;      // 마지막 조각은 끝까지 울린다
-                double delay = Math.Max(0.3, song.replayDelaySeconds);
+                double delay = Math.Max(0.3, replayFast ? song.fastClearReplayDelaySeconds : song.replayDelaySeconds);
                 if (replayCount > 0) delay = Math.Max(delay, PickupSeconds(1) + 0.3);   // 1번에 선행 시작이 있으면 그만큼 여유
                 if (drumsLive) FadeDrums(now, delay * 0.7);
                 replayStart = now + delay;
@@ -720,13 +932,15 @@ namespace Dacapo.V2
                 "  ·  격자 " + song.gridBeats + "박" + (moodLevel > 0 ? "  ·  이탈 효과 " + MoodLevelName(moodLevel) : "");
         }
 
-        static string MoodLevelName(int level) { return level == 1 ? "약함" : level == 2 ? "셈" : level == 3 ? "무작위 조각" : "없음"; }
+        static string MoodLevelName(int level) { return level == 1 ? "1단계(먹먹)" : level == 2 ? "2단계(끊김)" : level == 3 ? "3단계(끊김+불협)" : level >= 4 ? "4단계(엉뚱한 조각)" : "없음"; }
 
         void OnDisable()
         {
             if (introSource != null) introSource.Stop();
             foreach (var s in drumSources) if (s != null) s.Stop();
             foreach (var v in voices) if (v != null && v.source != null) v.source.Stop();
+            foreach (var s in dissonanceSources) if (s != null) s.Stop();
+            if (itemSfxSource != null) itemSfxSource.Stop();
         }
 
         void OnDestroy()
@@ -736,6 +950,11 @@ namespace Dacapo.V2
             {
                 if (moodCutoffOk) moodMixer.ClearFloat(song.offRoute.cutoffParameter);
                 if (moodVolumeOk) moodMixer.ClearFloat(song.offRoute.volumeParameter);
+            }
+            if (moodMixer != null && song != null && song.itemFx != null)
+            {
+                if (reverbOk) moodMixer.ClearFloat(song.itemFx.reverbParameter);
+                if (echoOk) moodMixer.ClearFloat(song.itemFx.echoParameter);
             }
             foreach (var c in created) if (c != null) Destroy(c);
             created.Clear();

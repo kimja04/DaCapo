@@ -94,7 +94,10 @@
 - 처음부터(R): 대기열을 비우고 울리던 조각 모두 짧게 줄인 뒤 번호 0 → 다음 이동은 1번부터. 인트로는 다시 틀지 않고 드럼은 계속
 - 20번(마무리)은 끝까지 재생하고 완주 화면이 떠도 끊지 않는다
 - 시작: 인트로 동안 맵은 보이고 입력(이동·아이템·Z·R·Enter·마우스)은 잠금. 인트로 13~16박에 4, 3, 2, 1을 박에 맞춰 표시.
-  16박(8.205초)에 드럼 루프 시작 + 잠금 해제
+  16박에 드럼 루프 시작 + 잠금 해제
+- 인트로 절반 (2026-12-09): 인트로 파일의 앞 Intro Skip Beats(8)박을 건너뛰고 9박째부터 울린다. 시작에 Intro Fade In Beats(1박) 페이드인
+  (건너뛴 위치부터 자른 복사본에 직접 넣음. 데이터를 못 읽으면 처음부터 3ms 페이드인). 남은 8박 중 마지막 4박에 카운트다운,
+  드럼 시작·잠금 해제·17번째 박 이어 붙이기는 그대로 인트로 연주 끝(16박) 기준. 시작부터 드럼까지 약 4.1초
 - 인트로 이어 듣기 (2026-12-08, 1번 조각은 원곡에서 인트로 바로 다음 부분):
   - 인트로는 16박 뒤 17번째 박을 Intro Join Beats(1박, 약 0.513초) 동안만 더 울린다
   - 그 안에 첫 이동이 없으면 끝나는 순간 인트로를 Intro Stop Fade Seconds(0.02초)로 멈춘다. 드럼 루프는 계속
@@ -107,6 +110,9 @@
 - 완주 후 다시 듣기: 울리던 조각(20번 포함)이 다 끝난 뒤 시작. 게임 드럼은 그때까지 계속 울리다 줄어들고, 드럼을 0박부터 다시 시작해
   조각 1~N(N = 쓴 예산)을 연주 박(2박) 간격으로 이어서 재생. 마지막 조각 끝에 맞춰 드럼 페이드아웃
   - 결과 화면에서 되돌리기·다시 하기를 하면 다시 듣기를 멈추고, 드럼이 멈춰 있으면 다시 시작(새 격자 0점)
+  - 빠른 완주 (2026-12-09): 완주 순간 마지막 걸음의 조각 말고도 아직 안 울린 조각(대기열 + 예약)이 있으면, 대기열을 비우고
+    울리던 조각을 Fast Clear Fade Seconds(0.1초)로 줄인 뒤 Fast Clear Replay Delay Seconds(0.3초) 뒤에 다시 듣기(1번부터).
+    마지막 걸음의 조각 하나만 남아 있으면(음악을 앞서지 않음) 지금처럼 다 울린 뒤 1초 뒤에 시작
 
 ### 박자 가이드 (2026-12-08)
 - 곡 에셋의 Beat Guide. 정방형 맵의 캐릭터(빛 구슬)가 기존 박 고리(StarBoardView.UpdateOrb)를 그대로 쓰고 값만 바꾼다
@@ -126,16 +132,41 @@
 - F1 정보 줄: "경로 이탈 n걸음" (정답 경로가 있는 스테이지. 사운드 팩 모드에서도 표시)
 - 효과 (조각 재생 모드, 곡 에셋의 Off Route): 조각을 요청할 때의 벗어난 걸음 수를 그 조각에 기억했다가,
   그 조각이 실제로 울리기 시작할 때 적용 (대기열에 밀려 있으면 그 조각 차례에)
-  - 1~2걸음(Mild From Steps 1): 로우패스 3500Hz + 볼륨 -2dB
-  - 3걸음(Strong From Steps 3): 로우패스 1200Hz + 볼륨 -3dB
-  - 4걸음 이상(Random From Steps 4): 다음 순서 조각 대신 같은 곡의 다른 조각을 무작위로 (마지막 조각 제외, 직전 무작위 조각과 겹치지 않게).
-    번호는 그대로 세므로 경로로 돌아오면 다시 제 순서. 필터·볼륨은 Random 값(1200Hz, -3dB)
+  - 단계 (2026-12-09 더 드라마틱하게. 기준 걸음: Level2 From Steps 2, Level3 From Steps 3, Random From Steps 4)
+    | 단계 | 걸음 | 로우패스 | 볼륨 | 끊김 확률(8분음표마다) | 불협화음 확률(조각마다) |
+    | 1 | 1 | 3500Hz | -2dB | 0 | 0 |
+    | 2 | 2 | 1500Hz | -3dB | 0.2 | 0 |
+    | 3 | 3 | 1000Hz | -3.5dB | 0.4 | 0.5 |
+    | 4 | 4~ | 1000Hz | -3.5dB | 0.4 | 0.6 | + 엉뚱한 조각
+  - 끊김(게이트): 조각 정박부터 8분음표 자리 1~4(첫 음은 안 끊음)마다 확률로 볼륨을 0으로. 길이 Gate Length(8분음표의 0.6),
+    가장자리 Gate Edge Seconds(4ms). 조각 소리의 StemGain.Master에 샘플 단위로 넣음 (조각 예약 때 같이 정함)
+  - 불협화음: 사운드 팩의 약한 불협화음(벽에 막힐 때 소리, 곡 에셋 Dissonance Clip으로 바꿀 수 있음)을 조각 안 8분음표 자리 1~3 중
+    하나에 예약, 볼륨 Dissonance Volume(0.5), SFX 그룹. 그 조각이 취소되면 같이 취소
+  - 엉뚱한 조각: 다음 순서 조각 대신 같은 곡의 다른 조각을 무작위로 (마지막 조각 제외, 직전 무작위 조각과 겹치지 않게).
+    번호는 그대로 세므로 경로로 돌아오면 다시 제 순서
   - 경로 위 조각이 울리면 원래대로(22000Hz, 0dB). 단계가 바뀔 때 Ramp Seconds(0.06초) 동안 옮김 (주파수는 로그 눈금)
   - 다시 듣기는 경로 위 값으로 1~N 순서대로
 - 믹서: DacapoMixer의 Melody 그룹에 Lowpass(Attenuation 앞)를 넣고 노출 파라미터 2개
   MelodyCutoff(Lowpass Cutoff freq, 스냅샷 22000) / MelodyVolume(Melody 볼륨). 이름은 곡 에셋에서 바꿀 수 있음.
   스테이지를 나가면 ClearFloat로 스냅샷 값으로 돌림. 노출 파라미터가 없으면 Console 경고 후 필터·볼륨만 끔(무작위 조각은 동작)
 - 점검 메뉴(Dacapo > Validate V2 Fragment Songs)가 노출 파라미터와 단계 순서도 확인
+
+### 아이템 효과 (2026-12-09)
+- 곡 에셋의 Item Fx. 그 아이템을 쓴 걸음의 조각이 실제로 울리기 시작할 때 적용 (대기열에 밀려 있으면 그 조각 차례에). 다시 듣기에는 없음
+- 붙임줄: Melody 그룹 SFX Reverb의 Room(노출 MelodyReverbRoom)을 Tie Attack Seconds(0.03초)에 -10000 → 0mB로 올렸다가
+  (2026-12-09 원곡 울림에 묻혀 2배로: 처음 -600mB의 진폭 2배 = 0mB = Room 최대. 효과음과 같이 씀. 과하면 Tie Reverb Room Mb를 내림)
+  Tie Release Beats(2박)에 걸쳐 원래대로 (진폭 눈금으로 옮김). 그 조각은 다음 조각이 와도 Tie Tail Seconds(1.2초)에 걸쳐 줄어듦
+  (평소 0.06초) → 꼬리(파일의 1박 꼬리)가 끝까지 울림
+- 글리산도: Melody 그룹 Echo의 Wetmix(노출 MelodyEchoWet)를 0 → 0.45로 0.02초에 올리고 1.5박 유지, 1.5박에 내림.
+  Echo는 Delay 130ms, Decay 45%, Drymix 1 (믹서 스냅샷 값)
+- 아이템 효과음 (2026-12-09): 곡 에셋 Item Fx의 칸 Tie / Glissando Up / Glissando Down / Syncopation / Repeat / Da Capo Sfx
+  (각각 음원 + 볼륨). 아이템을 쓰는 순간 바로(격자를 기다리지 않음) SFX 그룹으로 울림. 칸이 비면 소리 없음
+  - 글리산도 위/아래: 오른쪽·위(화면 위)로 가면 Up, 왼쪽·아래로 가면 Down
+  - 도돌이표: 놓을 때와 조기 복귀할 때. 자동 복귀는 소리 없음
+  - 조각 재생 모드에서는 사운드 팩의 공통 아이템 사용 효과음(ItemUse) 대신 이 칸을 씀. 사운드 팩 모드는 그대로
+  - 예전 글리산도 샘플 칸은 Glissando Up/Down Sfx로 합침
+- 믹서 Melody 그룹 효과 순서: Lowpass → Echo → SFX Reverb(Room -10000 = 꺼짐, Decay Time 2.2초, Dry 0) → Attenuation
+- 노출 파라미터가 없으면 Console 경고 후 그 효과만 끔. 점검 메뉴가 확인
 
 ### 스테이지 2 (준비만, 2026-12-09)
 - BrainStage02: Music Mode = Fragments, Fragment Song 칸은 비움. 곡이 비어 있으면 사운드 팩으로 대신 재생
@@ -193,7 +224,7 @@
   (메뉴 Dacapo > Audio > Create Or Repair Mixer 로 생성. 파일이 없으면 에디터가 한 번 자동으로 만듦)
 - 그룹과 연결
   - Master/Backing: 반주, 드럼 스템 (StemSong의 Backing Group)
-  - Master/Melody: 멜로디 스템 (StemSong의 Melody Group), 조각 재생 모드의 인트로·조각. 경로 이탈 Lowpass + 노출 파라미터 MelodyCutoff·MelodyVolume (위 "경로 이탈 효과")
+  - Master/Melody: 멜로디 스템 (StemSong의 Melody Group), 조각 재생 모드의 인트로·조각. 경로 이탈 Lowpass + 아이템 Echo·SFX Reverb. 노출 파라미터 MelodyCutoff·MelodyVolume·MelodyEchoWet·MelodyReverbRoom (위 "경로 이탈 효과", "아이템 효과")
   - Master/Chords: 칸별 코드 (ChordCellTest의 Chords Group)
   - Master/SFX: 피드백 효과음 (StemSong의 Sfx Group)
   - 그룹 칸이 비어 있으면 그 소리는 믹서 없이 바로 출력

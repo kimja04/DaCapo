@@ -85,9 +85,29 @@ namespace Dacapo.V2.EditorTools
                     Line(mixer.GetFloat(fx.cutoffParameter, out v), "경로 이탈 효과: 믹서 " + mixer.name + "의 노출 파라미터 " + fx.cutoffParameter);
                     Line(mixer.GetFloat(fx.volumeParameter, out v), "경로 이탈 효과: 믹서 " + mixer.name + "의 노출 파라미터 " + fx.volumeParameter);
                 }
-                Line(fx.mildFromSteps <= fx.strongFromSteps && fx.strongFromSteps <= fx.randomFromSteps,
-                    "경로 이탈 단계: 약함 " + fx.mildFromSteps + "걸음, 셈 " + fx.strongFromSteps + "걸음, 무작위 조각 " + fx.randomFromSteps + "걸음부터");
+                Line(1 <= fx.level2FromSteps && fx.level2FromSteps <= fx.level3FromSteps && fx.level3FromSteps <= fx.randomFromSteps,
+                    "경로 이탈 단계: 1단계 1걸음, 2단계 " + fx.level2FromSteps + "걸음, 3단계 " + fx.level3FromSteps + "걸음, 엉뚱한 조각 " + fx.randomFromSteps + "걸음부터");
             }
+            // 아이템 효과: 리버브·에코 노출 파라미터
+            var ifx = song.itemFx;
+            if (ifx != null && ifx.enabled)
+            {
+                var mixer = song.fragmentsGroup != null ? song.fragmentsGroup.audioMixer : null;
+                float v;
+                if (mixer == null) Line(false, "아이템 효과: Fragments Group이 비어 있어 리버브·에코를 쓸 수 없음");
+                else
+                {
+                    Line(mixer.GetFloat(ifx.reverbParameter, out v), "아이템 효과(붙임줄 리버브): 노출 파라미터 " + ifx.reverbParameter);
+                    Line(mixer.GetFloat(ifx.echoParameter, out v), "아이템 효과(글리산도 에코): 노출 파라미터 " + ifx.echoParameter);
+                }
+                string Slot(string label, ItemSfxSlot s) { return label + " " + (s != null && s.clip != null ? s.clip.name + " (" + s.volume.ToString("F2") + ")" : "없음"); }
+                log.AppendLine("  아이템 효과음: " + Slot("붙임줄", ifx.tieSfx) + " / " + Slot("글리산도↑", ifx.glissandoUpSfx) + " / " +
+                    Slot("글리산도↓", ifx.glissandoDownSfx) + " / " + Slot("당김음", ifx.syncopationSfx) + " / " +
+                    Slot("도돌이표", ifx.repeatSfx) + " / " + Slot("다카포", ifx.daCapoSfx));
+            }
+            if (song.intro != null)
+                Line(song.introSkipBeats < song.introPlayBeats, "인트로: 앞 " + song.introSkipBeats + "박 건너뜀 → " +
+                    Mathf.Max(0, song.introPlayBeats - song.introSkipBeats) + "박 뒤 드럼 시작, 카운트다운 " + song.countdownBeats + "박");
 
             foreach (var guid in AssetDatabase.FindAssets("t:StarStage"))
             {

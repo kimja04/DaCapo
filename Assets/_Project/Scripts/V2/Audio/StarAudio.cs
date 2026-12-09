@@ -137,6 +137,8 @@ namespace Dacapo.V2
                 rig.transform.SetParent(transform, false);
                 sfx = rig.AddComponent<StarSfx>();
                 sfx.Init(stage.soundPack, stage.soundPack.sfxGroup);
+                // 경로 이탈 3단계부터 조각 사이에 섞는 불협화음 = 벽에 막힐 때 나는 소리 (곡 에셋에 따로 넣으면 그것)
+                fragments.SetDissonance(stage.soundPack.sfxSoft, stage.soundPack.sfxGroup);
             }
             else Debug.LogWarning("StarAudio: Sound Pack이 비어 있어 효과음 없이 진행합니다.", stage);
             Ready = ok;
@@ -158,8 +160,25 @@ namespace Dacapo.V2
             if (puzzle == null) return;
             int before = OffRouteSteps;
             OffRouteSteps = route != null ? route.OffSteps(puzzle.Records, map, travelStep) : 0;
-            if (fragments != null) fragments.SyncTo(puzzle.BudgetUsed + travelBudget, OffRouteSteps);
+            if (fragments != null) fragments.SyncTo(puzzle.BudgetUsed + travelBudget, OffRouteSteps, LastStepItem());
             if (before != OffRouteSteps && TestKeysOn) Changed?.Invoke();
+        }
+
+        // 마지막 걸음에 쓴 아이템 (진행 중인 연출이 있으면 그 아이템). 붙임줄·글리산도 효과용
+        ItemKind? LastStepItem()
+        {
+            ActionKind kind;
+            if (travelStep.HasValue) kind = travelStep.Value.Kind;
+            else
+            {
+                var records = puzzle.Records;
+                int i = records.Count - 1;
+                while (i >= 0 && records[i].Auto) i--;
+                if (i < 0) return null;
+                kind = records[i].Kind;
+            }
+            ItemKind item;
+            return StarRules.ItemOf(kind, out item) ? item : (ItemKind?)null;
         }
 
         /// <summary>아이템 이동 연출 시작 (조각 재생 모드: 그 아이템이 쓸 예산만큼 조각을 미리 요청). from → to = 연출의 출발·도착 칸</summary>
@@ -168,15 +187,26 @@ namespace Dacapo.V2
             travelStep = AnswerRoute.StepOfItem(item, from, to);
             travelBudget = fragments != null ? BudgetCost(item) : 0;
             SyncFragments();
-            if (fragments != null && fragments.Mood != null) fragments.Mood.OnItemUsed(item);
+            if (fragments != null)
+            {
+                // 아이템 효과음: 쓰는 순간 바로 (곡 에셋의 칸. 비면 소리 없음)
+                fragments.PlayItemSfx(item, IsUpward(to - from));
+                travelItemSfxPlayed = true;
+                if (fragments.Mood != null) fragments.Mood.OnItemUsed(item);
+            }
         }
+
+        bool travelItemSfxPlayed;   // 연출 시작 때 아이템 효과음을 냈으면 행동 적용(OnAction) 때 다시 내지 않음
+
+        /// <summary>글리산도 방향: 오른쪽·위(화면 위 = y 감소)면 올라가는 글리산도</summary>
+        static bool IsUpward(Vector2Int delta) { return delta.x > 0 || (delta.x == 0 && delta.y < 0); }
 
         /// <summary>아이템 이동 연출 끝. cancelled = 되돌리기로 취소 (미리 요청한 조각도 취소)</summary>
         public void OnTravelStopped(bool cancelled)
         {
             travelStep = null;
             travelBudget = 0;
-            if (cancelled) SyncFragments();
+            if (cancelled) { travelItemSfxPlayed = false; SyncFragments(); }
         }
 
         /// <summary>아이템이 쓰는 예산 (StarRules.ApplyUnchecked와 같은 규칙: 붙임줄·당김음·글리산도 1, 다카포·도돌이표 0)</summary>
@@ -305,7 +335,8 @@ namespace Dacapo.V2
         readonly List<TravelNote> travelNotes = new List<TravelNote>();
 
         /// <summary>이동 연출이 시작될 때의 아이템 사용 효과음</summary>
-        public void OnItemUsed() { travelNotes.Clear(); if (Ready && sfx != null) sfx.Play(SfxKind.ItemUse); }
+        /// (조각 재생 모드는 팩의 공통 효과음 대신 곡 에셋의 아이템별 효과음을 OnTravelBegin에서 냄)
+        public void OnItemUsed() { travelNotes.Clear(); if (Ready && sfx != null && fragments == null) sfx.Play(SfxKind.ItemUse); }
 
         // 행동 기록에 칸별 도수와 착지 패턴을 남긴다. 이동 연출이 이미 울렸으면 그때 쓴 도수·패턴을 그대로 옮긴다.
         void RecordTravel(ActionRecord r, ref int noteCursor)
@@ -340,12 +371,18 @@ namespace Dacapo.V2
             var records = puzzle.Records;
             if (fragments != null)
             {
-                // 조각은 퍼즐이 바뀔 때(SyncFragments) 이미 요청됐다. 여기서는 효과음만
-                for (int i = recordsBefore; i < records.Count && !travelPlayed; i++)
+                // 조각은 퍼즐이 바뀔 때(SyncFragments) 이미 요청됐다. 여기서는 효과음만.
+                // 아이템 효과음: 연출 없이 바로 적용된 아이템(도돌이표 놓기 등)만. 연출이 있었으면 시작 때 이미 냄. 자동 복귀는 소리 없음
+                bool alreadyPlayed = travelPlayed || travelItemSfxPlayed;
+                travelItemSfxPlayed = false;
+                for (int i = recordsBefore; i < records.Count && !alreadyPlayed; i++)
                 {
+                    var r = records[i];
                     ItemKind usedItem;
-                    if (!StarRules.ItemOf(records[i].Kind, out usedItem)) continue;
-                    if (sfx != null) sfx.Play(SfxKind.ItemUse);
+                    if (r.Auto) continue;
+                    if (r.Kind == ActionKind.RepeatReturn) usedItem = ItemKind.Repeat;   // 조기 복귀 (연출 없이 적용된 경우)
+                    else if (!StarRules.ItemOf(r.Kind, out usedItem)) continue;
+                    fragments.PlayItemSfx(usedItem, IsUpward(map.CellOf(r.Cell) - map.CellOf(r.From)));
                     if (fragments.Mood != null) fragments.Mood.OnItemUsed(usedItem);
                 }
                 PlayPickupSfx(step);

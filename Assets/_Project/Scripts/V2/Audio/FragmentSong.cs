@@ -21,7 +21,11 @@ namespace Dacapo.V2
         public AudioClip intro;
         [Tooltip("인트로의 연주 박 수. 이 박이 끝나는 순간 드럼 루프가 시작되고 이동 잠금이 풀립니다. 꼬리는 그대로 겹쳐 울림")]
         [Min(1)] public int introPlayBeats = 16;
-        [Tooltip("인트로 끝에 화면에 띄우는 카운트다운 박 수 (4면 13~16박에 4, 3, 2, 1)")]
+        [Tooltip("인트로 파일 앞에서 건너뛸 박 수. 8이면 9박째부터 울림 (드럼 시작·잠금 해제·이어 붙이기는 그대로 연주 박 끝 기준)")]
+        [Min(0)] public int introSkipBeats = 8;
+        [Tooltip("인트로를 건너뛰어 시작할 때 거는 페이드인 길이(박)")]
+        [Range(0f, 4f)] public float introFadeInBeats = 1f;
+        [Tooltip("인트로 끝에 화면에 띄우는 카운트다운 박 수 (4면 연주 박의 마지막 4박에 4, 3, 2, 1)")]
         [Min(0)] public int countdownBeats = 4;
         [Tooltip("이동 잠금을 드럼 시작보다 이만큼(초) 일찍 풉니다. 이때 들어온 입력은 드럼 시작 박에 맞춰 첫 조각을 울립니다")]
         [Range(0f, 0.3f)] public float earlyUnlockSeconds = 0.1f;
@@ -63,6 +67,10 @@ namespace Dacapo.V2
         [Min(0.1f)] public float replayDelaySeconds = 1f;
         [Tooltip("다시 듣기가 끝날 때 드럼을 줄이는 시간(초)")]
         [Min(0.05f)] public float replayDrumFadeSeconds = 1.5f;
+        [Tooltip("빠른 완주: 완주했을 때 대기열에 조각이 남아 있으면 대기열을 비우고 울리던 조각을 이 시간(초) 동안 줄인 뒤 다시 듣기")]
+        [Range(0.01f, 0.5f)] public float fastClearFadeSeconds = 0.1f;
+        [Tooltip("빠른 완주 때 다시 듣기 전 기다리는 시간(초). 최소 0.3")]
+        [Min(0.3f)] public float fastClearReplayDelaySeconds = 0.3f;
 
         [Header("믹서 그룹 (비우면 믹서 없이 재생)")]
         [Tooltip("드럼 (기본 Master/Backing)")]
@@ -72,6 +80,9 @@ namespace Dacapo.V2
 
         [Header("경로 이탈 효과 (스테이지의 Answer Route와 비교, 조각이 울릴 때 적용)")]
         public OffRouteEffect offRoute = new OffRouteEffect();
+
+        [Header("아이템 효과 (그 걸음의 조각이 울릴 때 Melody 그룹에 적용)")]
+        public ItemSoundEffect itemFx = new ItemSoundEffect();
 
         [Header("박자 가이드 (캐릭터가 박에 맞춰 움직임)")]
         public BeatGuide beatGuide = new BeatGuide();
@@ -89,9 +100,10 @@ namespace Dacapo.V2
     }
 
     /// <summary>
-    /// 경로 이탈 효과 (docs/sound-design.md "경로 이탈 효과"). 정답 경로에서 벗어난 걸음 수에 따라 조각 그룹(Melody)의
-    /// 로우패스·볼륨을 바꾸고, 많이 벗어나면 다음 조각 대신 같은 곡의 다른 조각을 무작위로 울립니다.
-    /// 값은 그 걸음의 조각이 실제로 울리기 시작할 때 적용합니다 (대기열에 밀린 조각은 그 조각 차례에).
+    /// 경로 이탈 효과 (docs/sound-design.md "경로 이탈 효과"). 정답 경로에서 벗어난 걸음 수에 따라 단계를 나눕니다.
+    ///  1단계(1걸음): 살짝 먹먹하게 / 2단계(2걸음): 더 먹먹하게 + 8분음표 끊김(게이트) 가끔
+    ///  3단계(3걸음): 끊김 더 잦게 + 불협화음 효과음 섞기 / 4단계(4걸음 이상): 엉뚱한 조각 + 끊김 + 불협화음
+    /// 필터·볼륨은 그 걸음의 조각이 실제로 울리기 시작할 때 믹서에 적용하고, 끊김·불협화음은 그 조각을 예약할 때 같이 예약합니다.
     /// 믹서에 아래 이름의 노출 파라미터가 있어야 합니다 (DacapoMixer: Melody 그룹의 Lowpass Cutoff freq, Melody 볼륨).
     /// </summary>
     [System.Serializable]
@@ -100,26 +112,30 @@ namespace Dacapo.V2
         [Tooltip("끄면 경로를 벗어나도 소리가 그대로")]
         public bool enabled = true;
 
-        [Header("단계 기준 (벗어난 걸음 수)")]
-        [Tooltip("이 걸음 수부터 약한 단계 (로우패스 약하게 + 볼륨 살짝 낮춤)")]
-        [Min(1)] public int mildFromSteps = 1;
-        [Tooltip("이 걸음 수부터 센 단계 (필터 더 세게)")]
-        [Min(1)] public int strongFromSteps = 3;
-        [Tooltip("이 걸음 수부터 다음 순서 조각 대신 같은 곡의 다른 조각을 무작위로 (필터·볼륨은 아래 '무작위 단계' 값)")]
+        [Header("단계 기준 (벗어난 걸음 수. 1단계는 1걸음부터)")]
+        [Min(1)] public int level2FromSteps = 2;
+        [Min(1)] public int level3FromSteps = 3;
+        [Tooltip("이 걸음 수부터 4단계: 다음 순서 조각 대신 같은 곡의 다른 조각을 무작위로")]
         [Min(1)] public int randomFromSteps = 4;
 
-        [Header("약한 단계")]
-        [Range(200f, 22000f)] public float mildCutoffHz = 3500f;
-        [Tooltip("원래 볼륨에 더하는 값 (dB, 음수 = 작게)")]
-        [Range(-24f, 0f)] public float mildVolumeDb = -2f;
+        [Header("단계별 값")]
+        public OffRouteTier level1 = new OffRouteTier { cutoffHz = 3500f, volumeDb = -2f, gateChance = 0f, dissonanceChance = 0f };
+        public OffRouteTier level2 = new OffRouteTier { cutoffHz = 1500f, volumeDb = -3f, gateChance = 0.2f, dissonanceChance = 0f };
+        public OffRouteTier level3 = new OffRouteTier { cutoffHz = 1000f, volumeDb = -3.5f, gateChance = 0.4f, dissonanceChance = 0.5f };
+        public OffRouteTier level4 = new OffRouteTier { cutoffHz = 1000f, volumeDb = -3.5f, gateChance = 0.4f, dissonanceChance = 0.6f };
 
-        [Header("센 단계")]
-        [Range(200f, 22000f)] public float strongCutoffHz = 1200f;
-        [Range(-24f, 0f)] public float strongVolumeDb = -3f;
+        [Header("끊김 (게이트)")]
+        [Tooltip("끊긴 동안의 길이 (8분음표에 대한 비율). 1이면 8분음표 하나 통째로 무음")]
+        [Range(0.1f, 1f)] public float gateLength = 0.6f;
+        [Tooltip("끊길 때·돌아올 때 볼륨이 바뀌는 시간(초). 너무 짧으면 '틱' 소리")]
+        [Range(0.001f, 0.02f)] public float gateEdgeSeconds = 0.004f;
 
-        [Header("무작위 단계")]
-        [Range(200f, 22000f)] public float randomCutoffHz = 1200f;
-        [Range(-24f, 0f)] public float randomVolumeDb = -3f;
+        [Header("불협화음 효과음")]
+        [Tooltip("비우면 스테이지 사운드 팩의 약한 불협화음(벽에 막힐 때 나는 소리)")]
+        public AudioClip dissonanceClip;
+        [Range(0f, 1f)] public float dissonanceVolume = 0.5f;
+
+        [Header("엉뚱한 조각")]
         [Tooltip("무작위 조각에서 마지막 조각(곡의 마무리)을 뺄지")]
         public bool randomExcludesLast = true;
 
@@ -133,25 +149,107 @@ namespace Dacapo.V2
         public string cutoffParameter = "MelodyCutoff";
         public string volumeParameter = "MelodyVolume";
 
-        /// <summary>벗어난 걸음 수 → 단계 (0 경로 위, 1 약함, 2 셈, 3 무작위)</summary>
+        /// <summary>벗어난 걸음 수 → 단계 (0 경로 위, 1~3, 4 = 엉뚱한 조각)</summary>
         public int LevelOf(int offSteps)
         {
             if (!enabled || offSteps <= 0) return 0;
-            if (offSteps >= randomFromSteps) return 3;
-            if (offSteps >= strongFromSteps) return 2;
-            if (offSteps >= mildFromSteps) return 1;
-            return 0;
+            if (offSteps >= randomFromSteps) return 4;
+            if (offSteps >= level3FromSteps) return 3;
+            if (offSteps >= level2FromSteps) return 2;
+            return 1;
         }
 
-        public float CutoffOf(int level)
+        /// <summary>단계의 값. 0이면 null</summary>
+        public OffRouteTier TierOf(int level)
         {
-            return level == 1 ? mildCutoffHz : level == 2 ? strongCutoffHz : level == 3 ? randomCutoffHz : neutralCutoffHz;
+            return level == 1 ? level1 : level == 2 ? level2 : level == 3 ? level3 : level >= 4 ? level4 : null;
         }
 
-        public float VolumeDbOf(int level)
+        public float CutoffOf(int level) { var t = TierOf(level); return t != null ? t.cutoffHz : neutralCutoffHz; }
+        public float VolumeDbOf(int level) { var t = TierOf(level); return t != null ? t.volumeDb : 0f; }
+    }
+
+    [System.Serializable]
+    public class OffRouteTier
+    {
+        [Tooltip("로우패스 (22000 = 필터 없음)")]
+        [Range(200f, 22000f)] public float cutoffHz = 22000f;
+        [Tooltip("원래 볼륨에 더하는 값 (dB, 음수 = 작게)")]
+        [Range(-24f, 0f)] public float volumeDb;
+        [Tooltip("8분음표마다 끊길 확률 (0 = 끊김 없음)")]
+        [Range(0f, 1f)] public float gateChance;
+        [Tooltip("조각마다 불협화음 효과음을 섞을 확률")]
+        [Range(0f, 1f)] public float dissonanceChance;
+    }
+
+    /// <summary>
+    /// 아이템 효과 (docs/sound-design.md "아이템 효과"). 그 아이템을 쓴 걸음의 조각이 울리기 시작할 때 Melody 그룹에 적용합니다.
+    ///  - 붙임줄: 리버브(SFX Reverb의 Room)를 빠르게 올렸다가 tieReleaseBeats박에 걸쳐 원래대로. 그 조각은 다음 조각이 와도 길게 줄어듦(꼬리 길게)
+    ///  - 글리산도: 짧은 에코(Echo의 Wetmix)를 올렸다가 내림
+    ///  - 아이템 효과음: 아이템을 쓰는 순간 바로(격자를 기다리지 않음) SFX 그룹으로. 칸이 비면 소리 없음
+    /// 믹서 노출 파라미터: MelodyReverbRoom(mB), MelodyEchoWet(0~1)
+    /// </summary>
+    [System.Serializable]
+    public class ItemSoundEffect
+    {
+        public bool enabled = true;
+
+        [Header("붙임줄: 리버브")]
+        [Tooltip("올렸을 때 리버브 양 (SFX Reverb Room, mB. -10000 꺼짐, 0 최대). 0 = 처음 값(-600)의 진폭 2배. 과하면 줄이세요 (-600이 절반)")]
+        [Range(-10000f, 0f)] public float tieReverbRoomMb = 0f;
+        [Tooltip("평소 리버브 양 (mB, -10000 = 꺼짐)")]
+        [Range(-10000f, 0f)] public float reverbOffRoomMb = -10000f;
+        [Tooltip("올라가는 시간(초)")]
+        [Range(0.005f, 0.5f)] public float tieAttackSeconds = 0.03f;
+        [Tooltip("원래대로 돌아가는 길이(박)")]
+        [Range(0.25f, 8f)] public float tieReleaseBeats = 2f;
+        [Tooltip("붙임줄 조각은 다음 조각이 와도 이 시간(초) 동안 천천히 줄어듦 (평소 0.06초). 꼬리가 길게 울림")]
+        [Range(0.05f, 3f)] public float tieTailSeconds = 1.2f;
+
+        [Header("글리산도: 에코")]
+        [Tooltip("올렸을 때 에코 양 (Echo Wetmix, 0~1)")]
+        [Range(0f, 1f)] public float glissEchoWet = 0.45f;
+        [Tooltip("올라가는 시간(초)")]
+        [Range(0.005f, 0.5f)] public float glissAttackSeconds = 0.02f;
+        [Tooltip("올린 채 유지하는 길이(박)")]
+        [Range(0f, 8f)] public float glissHoldBeats = 1.5f;
+        [Tooltip("내려가는 길이(박)")]
+        [Range(0.1f, 8f)] public float glissReleaseBeats = 1.5f;
+        [Header("아이템 효과음 (쓰는 순간 바로, SFX 그룹. 비우면 소리 없음)")]
+        public ItemSfxSlot tieSfx = new ItemSfxSlot();
+        [Tooltip("글리산도: 오른쪽·위로 갈 때 (올라가는 글리산도)")]
+        public ItemSfxSlot glissandoUpSfx = new ItemSfxSlot();
+        [Tooltip("글리산도: 왼쪽·아래로 갈 때 (내려가는 글리산도)")]
+        public ItemSfxSlot glissandoDownSfx = new ItemSfxSlot();
+        public ItemSfxSlot syncopationSfx = new ItemSfxSlot();
+        [Tooltip("도돌이표: 놓을 때와 조기 복귀할 때 (자동 복귀는 소리 없음)")]
+        public ItemSfxSlot repeatSfx = new ItemSfxSlot();
+        public ItemSfxSlot daCapoSfx = new ItemSfxSlot();
+
+        [Header("믹서 노출 파라미터 이름")]
+        public string reverbParameter = "MelodyReverbRoom";
+        public string echoParameter = "MelodyEchoWet";
+
+        /// <summary>아이템 효과음 칸. up = 글리산도가 오른쪽·위로 가는지</summary>
+        public ItemSfxSlot SfxOf(ItemKind item, bool up)
         {
-            return level == 1 ? mildVolumeDb : level == 2 ? strongVolumeDb : level == 3 ? randomVolumeDb : 0f;
+            switch (item)
+            {
+                case ItemKind.Tie: return tieSfx;
+                case ItemKind.Glissando: return up ? glissandoUpSfx : glissandoDownSfx;
+                case ItemKind.Syncopation: return syncopationSfx;
+                case ItemKind.Repeat: return repeatSfx;
+                case ItemKind.DaCapo: return daCapoSfx;
+            }
+            return null;
         }
+    }
+
+    [System.Serializable]
+    public class ItemSfxSlot
+    {
+        public AudioClip clip;
+        [Range(0f, 1f)] public float volume = 1f;
     }
 
     /// <summary>
