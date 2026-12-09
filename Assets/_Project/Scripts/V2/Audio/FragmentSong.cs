@@ -21,6 +21,9 @@ namespace Dacapo.V2
         public AudioClip intro;
         [Tooltip("인트로의 연주 박 수. 이 박이 끝나는 순간 드럼 루프가 시작되고 이동 잠금이 풀립니다. 꼬리는 그대로 겹쳐 울림")]
         [Min(1)] public int introPlayBeats = 16;
+        [Tooltip("인트로 파일 처음부터 연주 1박째까지의 길이(박). 연주 박이 박 단위로 안 떨어질 때 그 나머지 (Hot House 99BPM: 반 박 = 0.5). " +
+                 "드럼 시작·잠금 해제 = 인트로 시작 + (이 값 + 연주 박)")]
+        [Range(0f, 4f)] public float introLeadBeats = 0f;
         [Tooltip("인트로 파일 앞에서 건너뛸 박 수. 8이면 9박째부터 울림 (드럼 시작·잠금 해제·이어 붙이기는 그대로 연주 박 끝 기준)")]
         [Min(0)] public int introSkipBeats = 8;
         [Tooltip("인트로를 건너뛰어 시작할 때 거는 페이드인 길이(박)")]
@@ -32,24 +35,29 @@ namespace Dacapo.V2
         [Tooltip("인트로 이어 듣기(박). 연주 박이 끝난 뒤 인트로를 이만큼 더 울립니다 (1번 조각은 원곡에서 인트로 바로 다음 부분). " +
                  "이 안에 첫 이동이 들어오면 인트로를 끄고 1번 조각을 연주 박 끝(정박)부터 지난 시간만큼 건너뛴 위치에서 이어 붙입니다. " +
                  "첫 이동이 없으면 이 길이가 끝날 때 인트로를 멈춥니다. 0이면 연주 박 끝에서 바로 멈춤")]
-        [Range(0f, 4f)] public float introJoinBeats = 1f;
+        [Range(0f, 8f)] public float introJoinBeats = 1f;
         [Tooltip("인트로 이어 듣기가 끝날 때(첫 이동이 없을 때) 인트로를 멈추는 페이드(초)")]
         [Range(0.005f, 0.2f)] public float introStopFadeSeconds = 0.02f;
         [Tooltip("인트로에서 1번 조각으로 이어 붙일 때 크로스페이드(초)")]
         [Range(0.005f, 0.05f)] public float introJoinCrossfadeSeconds = 0.015f;
-        [Tooltip("드럼. 파일 길이 그대로 반복 재생합니다")]
+        [Tooltip("드럼. Drums Loop Beats가 0이면 파일 길이 그대로 반복 재생합니다")]
         public AudioClip drumsLoop;
+        [Tooltip("드럼을 이 박 수마다 처음으로 되감습니다 (격자 박의 배수로). 0이면 파일 길이 그대로 반복. " +
+                 "파일 길이가 마디로 딱 안 떨어질 때 씀 (Hot House 99BPM: 150초 = 247.5박 → 244박 = 61마디)")]
+        [Min(0)] public int drumsLoopBeats = 0;
         [Tooltip("조각 1, 2, 3 … 순서. 조각 번호 = 쓴 예산. 마지막 조각은 곡의 마무리")]
         public List<AudioClip> fragments = new List<AudioClip>();
 
-        [Header("박자 격자")]
-        [Tooltip("조각이 시작하는 격자 (박). 기본 2박, 1이면 1박 경계")]
-        [Range(1, 2)] public int gridBeats = 2;
-        [Tooltip("조각 길이 검사 기준: 마지막 조각을 뺀 조각의 박 수 (연주 2박 + 꼬리 1박). 선행 시작(픽업) 박은 빼고 셉니다")]
-        [Min(1)] public int fragmentBeats = 3;
-        [Tooltip("입력 허용 구간(초). 격자 경계를 이 시간 안으로 지나서 들어온 입력은 다음 격자까지 기다리지 않고 바로 재생합니다. " +
-                 "대기열에 밀린 조각이 있을 때와 선행 시작이 있는 조각에는 쓰지 않습니다. 0이면 끔")]
-        [Range(0f, 0.3f)] public float lateInputSeconds = 0.1f;
+        [Header("조각 길이와 박자 격자 (곡마다 다르게)")]
+        [Tooltip("조각 연주 박 수 (Satin Doll 2, Hot House 2 (99BPM)). 다시 듣기 간격, 끊김 자리 수, 붙임줄 리버브 길이의 기준")]
+        [Min(1)] public int fragmentPlayBeats = 2;
+        [Tooltip("조각 꼬리 박 수 (페이드아웃 포함). 조각 파일 길이 = 연주 + 꼬리 (+ 선행 시작)")]
+        [Min(0)] public int fragmentTailBeats = 1;
+        [Tooltip("조각이 시작하는 격자 (박). Satin Doll 2, Hot House 2. 드럼 루프 길이가 이 박의 배수여야 반복해도 격자가 유지됨")]
+        [Range(1, 8)] public int gridBeats = 2;
+        [Tooltip("입력 허용 구간(박). 격자 경계를 이만큼 안으로 지나서 들어온 입력은 다음 격자까지 기다리지 않고 바로 재생합니다 (BPM을 따라감). " +
+                 "대기열에 밀린 조각이 있을 때와 선행 시작이 있는 조각에는 쓰지 않습니다. 0이면 끔. 0.195박 = 117BPM에서 0.1초")]
+        [Range(0f, 1f)] public float lateInputBeats = 0.195f;
         [Tooltip("조각별 선행 시작(픽업, 박). n번째 값 = n번 조각이 격자보다 몇 박 일찍 시작하는지. " +
                  "값이 있는 조각은 파일 0초가 아니라 이 길이만큼 뒤가 정박입니다. 비어 있거나 모자라면 0")]
         public List<float> pickupBeats = new List<float>();
@@ -89,6 +97,20 @@ namespace Dacapo.V2
 
         public double BeatSeconds { get { return 60.0 / bpm; } }
         public int Count { get { return fragments != null ? fragments.Count : 0; } }
+        /// <summary>조각 파일의 기준 길이(박) = 연주 + 꼬리 (선행 시작 제외)</summary>
+        public int FragmentBeats { get { return Mathf.Max(1, fragmentPlayBeats) + Mathf.Max(0, fragmentTailBeats); } }
+        public int PlayBeats { get { return Mathf.Max(1, fragmentPlayBeats); } }
+
+        /// <summary>음원이 모두 들어 있어 조각 재생을 할 수 있는지 (인트로·드럼·조각 전부)</summary>
+        public bool IsPlayable
+        {
+            get
+            {
+                if (intro == null || drumsLoop == null || Count == 0) return false;
+                foreach (var c in fragments) if (c == null) return false;
+                return true;
+            }
+        }
 
         /// <summary>number번 조각(1부터)의 선행 시작 박. 없으면 0</summary>
         public double PickupBeatsOf(int number)
@@ -128,7 +150,7 @@ namespace Dacapo.V2
         [Tooltip("끊긴 동안의 길이 (8분음표에 대한 비율). 1이면 8분음표 하나 통째로 무음")]
         [Range(0.1f, 1f)] public float gateLength = 0.6f;
         [Tooltip("끊길 때·돌아올 때 볼륨이 바뀌는 시간(초). 너무 짧으면 '틱' 소리")]
-        [Range(0.001f, 0.02f)] public float gateEdgeSeconds = 0.004f;
+        [Range(0.001f, 0.02f)] public float gateEdgeSeconds = 0.005f;
 
         [Header("불협화음 효과음")]
         [Tooltip("비우면 스테이지 사운드 팩의 약한 불협화음(벽에 막힐 때 나는 소리)")]
@@ -201,8 +223,8 @@ namespace Dacapo.V2
         [Range(-10000f, 0f)] public float reverbOffRoomMb = -10000f;
         [Tooltip("올라가는 시간(초)")]
         [Range(0.005f, 0.5f)] public float tieAttackSeconds = 0.03f;
-        [Tooltip("원래대로 돌아가는 길이(박)")]
-        [Range(0.25f, 8f)] public float tieReleaseBeats = 2f;
+        [Tooltip("원래대로 돌아가는 길이(박). 0이면 조각 연주 박 수 (두 곡 모두 2박)")]
+        [Range(0f, 8f)] public float tieReleaseBeats = 0f;
         [Tooltip("붙임줄 조각은 다음 조각이 와도 이 시간(초) 동안 천천히 줄어듦 (평소 0.06초). 꼬리가 길게 울림")]
         [Range(0.05f, 3f)] public float tieTailSeconds = 1.2f;
 
@@ -211,11 +233,13 @@ namespace Dacapo.V2
         [Range(0f, 1f)] public float glissEchoWet = 0.45f;
         [Tooltip("올라가는 시간(초)")]
         [Range(0.005f, 0.5f)] public float glissAttackSeconds = 0.02f;
-        [Tooltip("올린 채 유지하는 길이(박)")]
-        [Range(0f, 8f)] public float glissHoldBeats = 1.5f;
-        [Tooltip("내려가는 길이(박)")]
-        [Range(0.1f, 8f)] public float glissReleaseBeats = 1.5f;
-        [Header("아이템 효과음 (쓰는 순간 바로, SFX 그룹. 비우면 소리 없음)")]
+        [Tooltip("올린 채 유지하는 길이(박). 0이면 조각 연주 박 수의 3/4 (Satin Doll 1.5박)")]
+        [Range(0f, 8f)] public float glissHoldBeats = 0f;
+        [Tooltip("내려가는 길이(박). 0이면 조각 연주 박 수의 3/4")]
+        [Range(0f, 8f)] public float glissReleaseBeats = 0f;
+        [Header("아이템 효과음 (쓰는 순간 바로, SFX 그룹). 칸이 비면 공용 세트 것, 거기도 비면 소리 없음")]
+        [Tooltip("공용 아이템 효과음 세트 (Assets/_Project/Audio/Songs/ItemSfxSet.asset). 아래 칸에 넣은 게 있으면 그게 우선")]
+        public ItemSfxSet sharedSet;
         public ItemSfxSlot tieSfx = new ItemSfxSlot();
         [Tooltip("글리산도: 오른쪽·위로 갈 때 (올라가는 글리산도)")]
         public ItemSfxSlot glissandoUpSfx = new ItemSfxSlot();
@@ -230,18 +254,19 @@ namespace Dacapo.V2
         public string reverbParameter = "MelodyReverbRoom";
         public string echoParameter = "MelodyEchoWet";
 
-        /// <summary>아이템 효과음 칸. up = 글리산도가 오른쪽·위로 가는지</summary>
+        /// <summary>이 곡 에셋의 아이템 효과음 칸 (비어 있을 수 있음). up = 글리산도가 오른쪽·위로 가는지</summary>
         public ItemSfxSlot SfxOf(ItemKind item, bool up)
         {
-            switch (item)
-            {
-                case ItemKind.Tie: return tieSfx;
-                case ItemKind.Glissando: return up ? glissandoUpSfx : glissandoDownSfx;
-                case ItemKind.Syncopation: return syncopationSfx;
-                case ItemKind.Repeat: return repeatSfx;
-                case ItemKind.DaCapo: return daCapoSfx;
-            }
-            return null;
+            return ItemSfxSet.Pick(item, up, tieSfx, glissandoUpSfx, glissandoDownSfx, syncopationSfx, repeatSfx, daCapoSfx);
+        }
+
+        /// <summary>실제로 쓸 효과음: 곡 에셋 칸에 음원이 있으면 그것, 없으면 공용 세트 것. 둘 다 없으면 null</summary>
+        public ItemSfxSlot ResolveSfx(ItemKind item, bool up)
+        {
+            var own = SfxOf(item, up);
+            if (own != null && own.clip != null) return own;
+            var shared = sharedSet != null ? sharedSet.SfxOf(item, up) : null;
+            return shared != null && shared.clip != null ? shared : null;
         }
     }
 

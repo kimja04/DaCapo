@@ -43,10 +43,10 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 79bc48c6bbb1c2046a081566a98997db, type: 3}
   - {fileID: 8300000, guid: bfcdf42fbfbc1f7498b6ec12ef745094, type: 3}
   - {fileID: 8300000, guid: d6538ec9828c0d94186273c34ece9962, type: 3}
+  fragmentPlayBeats: 2
+  fragmentTailBeats: 1
   gridBeats: 2
-  catchUpAfter: 2
-  fragmentBeats: 3
-  lateInputSeconds: 0.1
+  lateInputBeats: 0.195
   pickupBeats: []
   fadeInSeconds: 0.003
   handoverFadeSeconds: 0.06
@@ -55,6 +55,38 @@ MonoBehaviour:
   replayDrumFadeSeconds: 1.5
   drumsGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   fragmentsGroup: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  itemFx:
+    enabled: 1
+    tieReverbRoomMb: 0
+    reverbOffRoomMb: -10000
+    tieAttackSeconds: 0.03
+    tieReleaseBeats: 0
+    tieTailSeconds: 1.2
+    glissEchoWet: 0.45
+    glissAttackSeconds: 0.02
+    glissHoldBeats: 0
+    glissReleaseBeats: 0
+    sharedSet: {fileID: 11400000, guid: 9fc2081282e2456184834e3e5f03f887, type: 2}
+    tieSfx:
+      clip: {fileID: 0}
+      volume: 1
+    glissandoUpSfx:
+      clip: {fileID: 0}
+      volume: 1
+    glissandoDownSfx:
+      clip: {fileID: 0}
+      volume: 1
+    syncopationSfx:
+      clip: {fileID: 0}
+      volume: 1
+    repeatSfx:
+      clip: {fileID: 0}
+      volume: 1
+    daCapoSfx:
+      clip: {fileID: 0}
+      volume: 1
+    reverbParameter: MelodyReverbRoom
+    echoParameter: MelodyEchoWet
   beatGuide:
     enabled: 1
     beatScale: 0.05

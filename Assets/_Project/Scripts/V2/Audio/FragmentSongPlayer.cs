@@ -80,6 +80,7 @@ namespace Dacapo.V2
         readonly StemGain[] drumGains = new StemGain[2];
         readonly GainEnvelope[] drumEnv = { new GainEnvelope(1f), new GainEnvelope(1f) };
         int drumCurrent;
+        double drumLoopAt = double.NaN;     // 드럼을 처음으로 되감을 시각 (drumsLoopBeats > 0일 때)
         readonly Voice[] voices = new Voice[VoiceCount];
         double audioLead = MinLead;
         double beat = 60.0 / 117.0;
@@ -114,6 +115,8 @@ namespace Dacapo.V2
         double moodRampStart = double.NegativeInfinity;
         double moodAppliedStart = double.NaN;                // 마지막으로 단계를 적용한 조각의 시작 시각
         int moodLevel;
+        int forcedLevel = -1;                                // F2 디버그: 이탈 단계 강제 (-1 = 끔)
+        double debugLogAt = double.NaN;                      // F2 뒤 믹서 값을 찍을 시각
         int lastRandomIndex = -1;
         readonly System.Random random = new System.Random();
         /// <summary>지금 울리는 조각 기준의 경로 이탈 단계 (0 경로 위, 1~3, 4 엉뚱한 조각)</summary>
@@ -144,7 +147,7 @@ namespace Dacapo.V2
         {
             var fx = song != null ? song.itemFx : null;
             if (fx == null || itemSfxSource == null) return;
-            var slot = fx.SfxOf(item, up);
+            var slot = song.itemFx.ResolveSfx(item, up);   // 곡 에셋 칸 → 공용 세트
             if (slot == null || slot.clip == null) return;
             itemSfxSource.PlayOneShot(slot.clip, slot.volume);
         }
@@ -164,7 +167,7 @@ namespace Dacapo.V2
         }
         public bool IsReplaying { get { return replayPhase != ReplayPhase.None; } }
         /// <summary>다시 듣기에서 조각 사이 간격(초) = 조각의 연주 박</summary>
-        public double ReplaySpacing { get { return beat * Math.Max(1, (song != null ? song.fragmentBeats : 3) - 1); } }
+        public double ReplaySpacing { get { return beat * (song != null ? song.PlayBeats : 2); } }
 
         // ---------------- 준비 ----------------
 
@@ -193,7 +196,7 @@ namespace Dacapo.V2
             {
                 drumSources[i] = CreateSource("Drums" + (i == 0 ? "A" : "B"), song.drumsGroup);
                 drumSources[i].clip = song.drumsLoop;
-                drumSources[i].loop = true;     // 파일 길이 그대로 반복
+                drumSources[i].loop = song.drumsLoopBeats <= 0;     // 0이면 파일 길이 그대로 반복, 아니면 UpdateDrumLoop가 되감음
                 drumGains[i] = drumSources[i].gameObject.AddComponent<StemGain>();
             }
             for (int i = 0; i < VoiceCount; i++)
@@ -209,7 +212,7 @@ namespace Dacapo.V2
                 foreach (ItemKind k in Enum.GetValues(typeof(ItemKind)))
                     for (int u = 0; u < 2; u++)
                     {
-                        var slot = song.itemFx.SfxOf(k, u == 0);
+                        var slot = song.itemFx.ResolveSfx(k, u == 0);
                         if (slot != null && slot.clip != null) slot.clip.LoadAudioData();
                     }
             InitMood();
@@ -268,7 +271,7 @@ namespace Dacapo.V2
             if (latest != null && latest.start != moodAppliedStart)
             {
                 moodAppliedStart = latest.start;
-                int level = song.offRoute.LevelOf(latest.offSteps);
+                int level = forcedLevel >= 0 ? forcedLevel : song.offRoute.LevelOf(latest.offSteps);
                 if (level != moodLevel || moodToCutoff != song.offRoute.CutoffOf(level)) SetMoodLevel(level, now);
                 StartItemFx(latest.item, now);
             }
@@ -280,6 +283,44 @@ namespace Dacapo.V2
             moodVolume = Mathf.Lerp(moodFromVolume, moodToVolume, k);
             WriteMood();
             if (k >= 1f) moodRampStart = double.NegativeInfinity;
+        }
+
+        /// <summary>
+        /// F2 디버그: 이탈 단계를 끔 → 1 → 2 → 3 → 4 → 끔 순서로 강제합니다. 필터·볼륨은 바로 옮기고,
+        /// 끊김·불협화음·엉뚱한 조각은 다음에 예약하는 조각부터 그 단계로 울립니다. 옮긴 뒤 믹서 값을 Console에 찍습니다.
+        /// </summary>
+        public void DebugCycleOffRoute()
+        {
+            if (song == null || song.offRoute == null || !ready) return;
+            forcedLevel = forcedLevel < 0 ? 1 : forcedLevel >= 4 ? -1 : forcedLevel + 1;
+            double now = AudioSettings.dspTime;
+            int level = forcedLevel;
+            if (level < 0)
+            {
+                // 끔: 지금 울리는 조각의 실제 단계로
+                level = 0;
+                foreach (var v in voices)
+                    if (v != null && v.number != 0 && v.start <= now && v.start == moodAppliedStart) level = song.offRoute.LevelOf(v.offSteps);
+            }
+            SetMoodLevel(level, now);
+            Debug.Log("[조각 재생] F2 이탈 단계 강제: " + (forcedLevel < 0 ? "끔 (실제 단계 " + level + ")" : forcedLevel + "단계 " + MoodLevelName(forcedLevel)));
+            debugLogAt = now + song.offRoute.rampSeconds + 0.05;
+        }
+
+        void LogMixerValues()
+        {
+            if (moodMixer == null) { Debug.Log("[조각 재생] 믹서 없음"); return; }
+            float cutoff, volume, echo = 0f, reverb = 0f;
+            bool c = moodMixer.GetFloat(song.offRoute.cutoffParameter, out cutoff);
+            bool v = moodMixer.GetFloat(song.offRoute.volumeParameter, out volume);
+            bool e = song.itemFx != null && moodMixer.GetFloat(song.itemFx.echoParameter, out echo);
+            bool r = song.itemFx != null && moodMixer.GetFloat(song.itemFx.reverbParameter, out reverb);
+            Debug.Log("[조각 재생] 믹서 값 (단계 " + moodLevel + "): 컷오프 " + (c ? cutoff.ToString("F0") + "Hz" : "없음") +
+                ", 볼륨 " + (v ? volume.ToString("F2") + "dB" : "없음") +
+                ", 에코 웨트 " + (e ? echo.ToString("F3") : "없음") +
+                ", 리버브 룸 " + (r ? reverb.ToString("F0") + "mB" : "없음") +
+                "  ·  끊김 확률 " + song.offRoute.TierOf(moodLevel)?.gateChance.ToString("F2") +
+                ", 불협화음 확률 " + song.offRoute.TierOf(moodLevel)?.dissonanceChance.ToString("F2"));
         }
 
         // ---------------- 아이템 효과 (믹서) ----------------
@@ -312,7 +353,7 @@ namespace Dacapo.V2
                 float from = reverbPulse.active ? reverbPulse.Evaluate(now, out dummy) : MbToAmp(fx.reverbOffRoomMb);   // 리버브는 진폭 눈금으로 옮김 (mB로 옮기면 너무 빨리 사라짐)
                 reverbPulse = new ParamPulse
                 {
-                    active = true, start = now, attack = fx.tieAttackSeconds, hold = 0, release = fx.tieReleaseBeats * beat,
+                    active = true, start = now, attack = fx.tieAttackSeconds, hold = 0, release = (fx.tieReleaseBeats > 0f ? fx.tieReleaseBeats : song.PlayBeats) * beat,
                     from = from, off = MbToAmp(fx.reverbOffRoomMb), peak = MbToAmp(fx.tieReverbRoomMb),
                 };
             }
@@ -322,7 +363,7 @@ namespace Dacapo.V2
                 float from = echoPulse.active ? echoPulse.Evaluate(now, out dummy) : 0f;
                 echoPulse = new ParamPulse
                 {
-                    active = true, start = now, attack = fx.glissAttackSeconds, hold = fx.glissHoldBeats * beat, release = fx.glissReleaseBeats * beat,
+                    active = true, start = now, attack = fx.glissAttackSeconds, hold = (fx.glissHoldBeats > 0f ? fx.glissHoldBeats : song.PlayBeats * 0.75) * beat, release = (fx.glissReleaseBeats > 0f ? fx.glissReleaseBeats : song.PlayBeats * 0.75) * beat,
                     from = from, off = 0f, peak = fx.glissEchoWet,
                 };
             }
@@ -400,9 +441,12 @@ namespace Dacapo.V2
             // 인트로: 앞 introSkipBeats박을 건너뛴 복사본 + introFadeInBeats박 페이드인 (데이터를 못 읽으면 처음부터, 3ms 페이드인)
             int skipBeats = Mathf.Clamp(song.introSkipBeats, 0, Math.Max(0, song.introPlayBeats - 1));
             double introFade = Math.Max(song.fadeInSeconds, song.introFadeInBeats * beat);
-            int skipOffset = (int)Math.Round(skipBeats * beat * song.intro.frequency);
+            // 연주 1박째 앞의 나머지(introLeadBeats)는 건너뛸 때 같이 건너뛴다
+            double lead = Math.Max(0f, song.introLeadBeats);
+            int skipOffset = skipBeats > 0 ? (int)Math.Round((lead + skipBeats) * beat * song.intro.frequency) : 0;
             introClip = Slice(song.intro, skipOffset, introFade, "_intro");
             if (introClip == null) { introClip = WithFadeIn(song.intro); skipBeats = 0; }
+            double untilDrums = (skipBeats > 0 ? 0 : lead) + song.introPlayBeats - skipBeats;   // 인트로 시작 → 드럼 시작 (박)
             clips = new AudioClip[song.Count];
             for (int i = 0; i < clips.Length; i++) clips[i] = WithFadeIn(song.fragments[i]);
             introSource.clip = introClip;
@@ -412,7 +456,7 @@ namespace Dacapo.V2
             introStart = AudioSettings.dspTime + StartDelay;
             introSource.timeSamples = 0;
             introSource.PlayScheduled(introStart);
-            unlockAt = introStart + (song.introPlayBeats - skipBeats) * beat;
+            unlockAt = introStart + untilDrums * beat;
             StartDrums(unlockAt);
             // 인트로는 연주 박 뒤 introJoinBeats박만 더 울리고 멈춘다 (그 안에 첫 이동이 오면 JoinFromIntro가 이 예약을 바꿈)
             double joinEnd = IntroJoinEnd;
@@ -420,8 +464,8 @@ namespace Dacapo.V2
             introSource.SetScheduledEndTime(joinEnd + song.introStopFadeSeconds + 0.02);
             introJoinOpen = true;
             Debug.Log("[조각 재생] " + song.name + ": 조각 " + clips.Length + "개, BPM " + song.bpm + ", 격자 " + song.gridBeats + "박, 인트로 " +
-                song.introPlayBeats + "박 중 앞 " + skipBeats + "박 건너뜀 → " + (song.introPlayBeats - skipBeats) + "박 뒤 드럼 시작 (" +
-                ((song.introPlayBeats - skipBeats) * beat).ToString("F3") + "초). 페이드인 준비 " +
+                song.introPlayBeats + "박(앞 나머지 " + lead.ToString("0.###") + "박) 중 앞 " + skipBeats + "박 건너뜀 → " + untilDrums.ToString("0.###") +
+                "박 뒤 드럼 시작 (" + (untilDrums * beat).ToString("F3") + "초). 페이드인 준비 " +
                 ((Time.realtimeSinceStartup - started) * 1000f).ToString("F0") + "ms");
         }
 
@@ -531,17 +575,47 @@ namespace Dacapo.V2
             origin = at;
             lastDownbeat = double.NegativeInfinity;
             drumsLive = true;
+            drumLoopAt = song.drumsLoopBeats > 0 ? at + song.drumsLoopBeats * beat : double.NaN;
         }
 
         /// <summary>지금 드럼을 at부터 seconds 동안 줄이고 멈춥니다</summary>
         void FadeDrums(double at, double seconds)
         {
-            int i = drumCurrent;
             at = Math.Max(at, AudioSettings.dspTime + audioLead);
-            drumEnv[i] = drumEnv[i].Pruned(AudioSettings.dspTime).WithRamp(at, seconds, 0f);
-            drumGains[i].Envelope = drumEnv[i];
-            drumSources[i].SetScheduledEndTime(at + seconds + 0.02);
+            // 되감기를 막 예약한 참이면 앞 소스도 아직 울리므로 둘 다 줄인다
+            for (int k = 0; k < 2; k++)
+            {
+                int i = k == 0 ? drumCurrent : 1 - drumCurrent;
+                if (k == 1 && !drumSources[i].isPlaying) continue;
+                drumEnv[i] = drumEnv[i].Pruned(AudioSettings.dspTime).WithRamp(at, seconds, 0f);
+                drumGains[i].Envelope = drumEnv[i];
+                drumSources[i].SetScheduledEndTime(at + seconds + 0.02);
+            }
             drumsLive = false;
+            drumLoopAt = double.NaN;
+        }
+
+        /// <summary>
+        /// drumsLoopBeats > 0이면 그 박마다 다른 소스로 드럼을 처음부터 이어 붙입니다 (격자 0점은 그대로).
+        /// 앞 소스는 이어 붙는 순간 5ms에 줄여 끊김 소리를 막습니다.
+        /// </summary>
+        void UpdateDrumLoop(double now)
+        {
+            if (double.IsNaN(drumLoopAt) || now + audioLead + 0.05 < drumLoopAt) return;
+            double at = Math.Max(drumLoopAt, now + audioLead);
+            const double edge = 0.005;
+            int cur = drumCurrent, next = 1 - cur;
+            drumEnv[cur] = drumEnv[cur].Pruned(now).WithRamp(at - edge, edge, 0f);
+            drumGains[cur].Envelope = drumEnv[cur];
+            drumSources[cur].SetScheduledEndTime(at + 0.02);
+            var s = drumSources[next];
+            s.Stop();
+            s.timeSamples = 0;
+            drumEnv[next] = new GainEnvelope(1f);
+            drumGains[next].Envelope = drumEnv[next];
+            s.PlayScheduled(at);
+            drumCurrent = next;
+            drumLoopAt = drumLoopAt + song.drumsLoopBeats * beat;
         }
 
         // ---------------- 조각 ----------------
@@ -642,7 +716,7 @@ namespace Dacapo.V2
             if (number < 1 || number > clips.Length) return;   // 예산이 조각 수보다 많은 스테이지: 소리 없이 박만 씀
             bool game = replayPhase == ReplayPhase.None;
             var off = song.offRoute;
-            int level = game && off != null ? off.LevelOf(offSteps) : 0;
+            int level = game && off != null ? (forcedLevel >= 0 ? forcedLevel : off.LevelOf(offSteps)) : 0;
             var tier = off != null ? off.TierOf(level) : null;
             var clip = clipOverride;
             if (clip == null && level >= 4) clip = RandomClipInstead(number);
@@ -670,16 +744,23 @@ namespace Dacapo.V2
             v.extra = null;
 
             // 경로 이탈 3단계부터: 불협화음 효과음을 조각 사이(8분음표 자리)에 섞는다
-            if (tier != null && tier.dissonanceChance > 0f && random.NextDouble() < tier.dissonanceChance)
+            // 동시에 최대 1개: 앞 불협화음이 아직 울리거나 예약돼 있으면 이번엔 넣지 않는다
+            if (tier != null && tier.dissonanceChance > 0f && random.NextDouble() < tier.dissonanceChance && !DissonanceBusy())
             {
                 var clipD = off.dissonanceClip != null ? off.dissonanceClip : dissonanceClip;
                 double eighth = beat * 0.5;
-                int slots = Math.Max(1, Math.Max(1, song.fragmentBeats - 1) * 2 - 1);   // 연주 2박이면 8분음표 자리 1~3
+                int slots = Math.Max(1, song.PlayBeats * 2 - 1);   // 연주 박의 8분음표 자리 (2박이면 1~3, 4박이면 1~7)
                 double at = Math.Max(start, downbeat + eighth * (1 + random.Next(slots)));
                 v.extra = ScheduleOneShot(dissonanceSources, ref dissonanceNext, clipD, off.dissonanceVolume, at);
                 v.extraAt = at;
             }
             if (Mood != null && game) Mood.OnStep(number, offSteps);
+        }
+
+        bool DissonanceBusy()
+        {
+            foreach (var s in dissonanceSources) if (s != null && s.isPlaying) return true;   // isPlaying은 예약 중에도 true
+            return false;
         }
 
         /// <summary>
@@ -694,7 +775,7 @@ namespace Dacapo.V2
             double eighth = beat * 0.5;
             double length = eighth * off.gateLength;
             double edge = off.gateEdgeSeconds;
-            int slots = Math.Max(1, song.fragmentBeats - 1) * 2;   // 연주 2박 = 8분음표 4개. 첫 음(0)은 끊지 않음
+            int slots = song.PlayBeats * 2;   // 연주 박의 8분음표 수 (2박 4개, 4박 8개). 첫 음(0)은 끊지 않음
             for (int k = 1; k <= slots; k++)
             {
                 if (random.NextDouble() >= tier.gateChance) continue;
@@ -731,10 +812,10 @@ namespace Dacapo.V2
 
             // 입력 허용: 격자 경계를 조금 지나서 들어온 입력은 다음 격자까지 기다리지 않고 바로 울린다.
             // 대기열에 밀린 조각이 있을 때, 그 경계를 이미 다른 조각이 썼을 때, 선행 시작이 있는 조각은 제외 (격자를 따름)
-            if (song.lateInputSeconds > 0f && pending == 1 && pickup <= 0.0)
+            if (song.lateInputBeats > 0f && pending == 1 && pickup <= 0.0)
             {
                 double boundary = BoundaryAtOrBefore(head.Time, song.gridBeats);
-                if (boundary > lastDownbeat + 1e-3 && head.Time - boundary <= song.lateInputSeconds)
+                if (boundary > lastDownbeat + 1e-3 && head.Time - boundary <= song.lateInputBeats * beat)
                 {
                     queue.RemoveAt(0);
                     Commit(head.Number, boundary, earliest, head.OffSteps, head.Item);
@@ -752,7 +833,7 @@ namespace Dacapo.V2
         }
 
         /// <summary>인트로 이어 듣기가 끝나는 시각 (연주 박 끝 + introJoinBeats박)</summary>
-        double IntroJoinEnd { get { return unlockAt + Math.Max(0f, song.introJoinBeats) * beat; } }
+        double IntroJoinEnd { get { return unlockAt + Math.Min(Math.Max(0f, song.introJoinBeats), song.PlayBeats) * beat; } }   // 1번 조각 연주 박을 넘지 않음
 
         /// <summary>
         /// join 시각에 인트로를 끄고 1번 조각을 이어 붙입니다. 1번 조각은 "정박부터 지난 시간"만큼 건너뛴 위치부터 울리고,
@@ -916,10 +997,12 @@ namespace Dacapo.V2
                 return;
             }
             double now = AudioSettings.dspTime;
+            UpdateDrumLoop(now);
             // 다시 듣기를 기다리는 동안에도 대기열은 처리한다 (완주 순간 마지막 조각이 아직 대기 중일 수 있음)
             if (replayPhase != ReplayPhase.Playing) UpdateQueue(now);
             if (replayPhase != ReplayPhase.None) UpdateReplay(now);
             UpdateMood(now);
+            if (!double.IsNaN(debugLogAt) && now >= debugLogAt) { debugLogAt = double.NaN; LogMixerValues(); }
         }
 
         /// <summary>테스트 정보 줄</summary>
@@ -929,7 +1012,7 @@ namespace Dacapo.V2
             if (failed) return "조각 재생: 음원 문제로 소리 없음 (" + song.name + ")";
             if (!ready) return "조각 재생: 불러오는 중";
             return "조각 재생: " + song.name + "  ·  조각 " + requested + " / " + clips.Length + (queue.Count > 0 ? " (대기 " + queue.Count + ")" : "") +
-                "  ·  격자 " + song.gridBeats + "박" + (moodLevel > 0 ? "  ·  이탈 효과 " + MoodLevelName(moodLevel) : "");
+                "  ·  조각 " + song.PlayBeats + "+" + song.fragmentTailBeats + "박, 격자 " + song.gridBeats + "박" + (moodLevel > 0 ? "  ·  이탈 효과 " + MoodLevelName(moodLevel) : "") + (forcedLevel >= 0 ? "  ·  F2 강제 " + forcedLevel + "단계" : "");
         }
 
         static string MoodLevelName(int level) { return level == 1 ? "1단계(먹먹)" : level == 2 ? "2단계(끊김)" : level == 3 ? "3단계(끊김+불협)" : level >= 4 ? "4단계(엉뚱한 조각)" : "없음"; }

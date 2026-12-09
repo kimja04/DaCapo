@@ -95,9 +95,9 @@ namespace Dacapo.V2
             if (route.Problem != null) Debug.LogWarning("StarAudio: [" + stage.name + "] Answer Route " + route.Problem, stage);
             if (stage.musicMode == StageMusicMode.Fragments)
             {
-                if (stage.fragmentSong != null) return InitFragments();
+                if (stage.fragmentSong != null && stage.fragmentSong.IsPlayable) return InitFragments();
                 // 곡을 아직 넣지 않은 스테이지: 사운드 팩으로 대신 재생 (곡 에셋을 넣으면 조각 재생 모드)
-                Debug.Log("StarAudio: [" + stage.name + "] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 재생합니다.", stage);
+                Debug.Log("StarAudio: [" + stage.name + "] 조각 재생 모드인데 Fragment Song이 비어 있거나 음원 칸(인트로·드럼·조각)이 비어 있어 사운드 팩으로 재생합니다.", stage);
             }
             if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
             Backing = settings.backing; ShowLabels = settings.showLabels; // 코드 타이밍은 LoadPack에서 팩의 기본값으로
@@ -611,8 +611,8 @@ namespace Dacapo.V2
 
         public string StatusText()
         {
-            bool fallback = fragments == null && stage != null && stage.musicMode == StageMusicMode.Fragments && stage.fragmentSong == null;
-            return (fallback ? "[조각 곡 없음 → 사운드 팩]  " : "") + MusicStatusText() + RouteStatusText();
+            bool fallback = fragments == null && stage != null && stage.musicMode == StageMusicMode.Fragments && (stage.fragmentSong == null || !stage.fragmentSong.IsPlayable);
+            return (fallback ? "[조각 곡·음원 없음 → 사운드 팩]  " : "") + MusicStatusText() + RouteStatusText();
         }
 
         // 정답 경로가 있는 스테이지: 벗어난 걸음 수
@@ -653,6 +653,8 @@ namespace Dacapo.V2
             var kb = Keyboard.current;
             // F1은 다른 조건보다 먼저 받는다 (결과 재생 중이거나 팩에 문제가 있어도 줄을 숨길 수 있게)
             if (kb != null && kb.f1Key.wasPressedThisFrame) ToggleTestKeys();
+            // F2 (조각 재생 모드, 디버그): 경로 이탈 단계를 끔 → 1 → 2 → 3 → 4 → 끔으로 강제. 믹서 값은 Console에
+            if (kb != null && fragments != null && !resultAudio && kb.f2Key.wasPressedThisFrame) { fragments.DebugCycleOffRoute(); if (TestKeysOn) Changed?.Invoke(); }
             if (resultAudio || fragments != null) return;   // 조각 재생 모드는 F5~F12를 쓰지 않음
             if (kb == null || settings == null || packs.Count == 0) return;
             if (!TestKeysOn) return;   // 꺼져 있으면 아래 F5~F12를 모두 무시한다

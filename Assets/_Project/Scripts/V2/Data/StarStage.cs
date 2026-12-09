@@ -134,7 +134,9 @@ namespace Dacapo.V2
             if (musicMode == StageMusicMode.Fragments)
             {
                 if (fragmentSong == null) Debug.Log($"[{name}] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 대신 재생합니다.", this);
-                else if (fragmentSong.Count != budget)
+                else if (!fragmentSong.IsPlayable)
+                    Debug.Log($"[{name}] Fragment Song '{fragmentSong.name}'에 비어 있는 음원 칸이 있어 사운드 팩으로 대신 재생합니다.", this);
+                if (fragmentSong != null && fragmentSong.Count != budget)
                     Debug.LogWarning($"[{name}] 조각 수({fragmentSong.Count})와 예산({budget})이 다릅니다. 조각 번호 = 쓴 예산입니다.", this);
             }
             var answer = AnswerRoute.Parse(answerRoute);

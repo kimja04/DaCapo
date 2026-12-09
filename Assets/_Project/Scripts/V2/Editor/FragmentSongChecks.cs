@@ -35,23 +35,71 @@ namespace Dacapo.V2.EditorTools
             void Line(bool ok, string text) { log.AppendLine((ok ? "✓ " : "✗ ") + text); if (!ok) problems++; }
             double Beats(AudioClip c) { return c.samples / (beat * c.frequency); }
 
-            log.AppendLine("BPM " + song.bpm + ", 1박 " + beat.ToString("F4") + "초, 격자 " + song.gridBeats + "박");
+            log.AppendLine("BPM " + song.bpm + ", 1박 " + beat.ToString("F4") + "초, 조각 = 연주 " + song.PlayBeats + "박 + 꼬리 " +
+                song.fragmentTailBeats + "박 = " + song.FragmentBeats + "박, 격자 " + song.gridBeats + "박");
+            Line(song.gridBeats >= song.PlayBeats, "격자 " + song.gridBeats + "박 ≥ 연주 " + song.PlayBeats + "박" +
+                (song.gridBeats >= song.PlayBeats ? "" : " (조각 연주가 다음 조각에 잘림)"));
             if (song.intro == null) Line(false, "인트로 없음");
             else
             {
-                Line(Beats(song.intro) >= song.introPlayBeats, "인트로 " + Beats(song.intro).ToString("F2") + "박 (연주 " + song.introPlayBeats +
-                    "박 → 드럼 시작 " + (song.introPlayBeats * beat).ToString("F3") + "초)");
+                double lead = Mathf.Max(0f, song.introLeadBeats);
+                double untilDrums = lead + song.introPlayBeats;   // 건너뛰기 전 기준
+                double after = Beats(song.intro) - untilDrums;
+                Line(after >= -0.01, "인트로 " + Beats(song.intro).ToString("F3") + "박 = 앞 나머지 " + lead.ToString("0.###") + " + 연주 " + song.introPlayBeats +
+                    " + 꼬리 " + after.ToString("F3") + "박 (드럼 시작 " + (untilDrums * beat).ToString("F3") + "초" +
+                    (song.introSkipBeats > 0 ? ", 앞 " + song.introSkipBeats + "박 건너뛰면 " + ((song.introPlayBeats - song.introSkipBeats) * beat).ToString("F3") + "초" : "") + ")");
                 Import(song.intro, AudioClipLoadType.DecompressOnLoad, Line);
+                // 인트로 이어 듣기: 연주 끝 뒤 introJoinBeats박이 1번 조각의 첫 박과 같은 소리여야 함 (Satin Doll 방식)
+                double join = System.Math.Min(System.Math.Max(0f, song.introJoinBeats), song.PlayBeats);
+                if (join > 0)
+                {
+                    Line(after >= join - 0.01, "인트로 이어 듣기 " + join.ToString("0.##") + "박: 연주 끝 뒤 남은 길이 " + after.ToString("F3") + "박" +
+                        (after >= join - 0.01 ? "" : " (모자람. 이어 듣기 중 인트로가 먼저 끝남)"));
+                    var f1 = song.Count > 0 ? song.fragments[0] : null;
+                    if (f1 != null)
+                    {
+                        // 드럼 시작 지점 ±반 박에서 1번 조각 첫 박과 가장 닮은 위치를 찾는다 (정확히 같은 소리면 어긋남 0ms 부근)
+                        double shift;
+                        double c = JoinSimilarity(song.intro, untilDrums * beat, f1, song.PickupBeatsOf(1) * beat, join * beat, beat * 0.5, out shift);
+                        if (double.IsNaN(c)) log.AppendLine("  인트로 끝 ↔ 1번 조각 첫 박 비교: 음원 데이터를 읽지 못함 (Unity 포커스 후 다시)");
+                        else
+                        {
+                            bool same = c >= 0.5 && System.Math.Abs(shift) <= 0.01;
+                            Line(same, "인트로 끝 " + join.ToString("0.##") + "박 ↔ 1번 조각 첫 박: 가장 닮은 위치가 드럼 시작보다 " + (shift * 1000.0).ToString("+0.0;-0.0;0") +
+                                "ms (" + (shift / beat).ToString("+0.00;-0.00;0") + "박), 닮음 " + c.ToString("F2") +
+                                (same ? " (같은 소리, 박 위치 맞음)" : c < 0.5 ? " (같은 소리가 아님. 1번 조각이나 인트로 끝을 확인)" : " (박 위치가 어긋남. Intro Play/Lead Beats 확인)"));
+                        }
+                    }
+                    // 참고: 인트로 끝에 드럼도 들어 있으면 드럼 루프 첫 박과도 겹쳐야 함 (인트로에 같은 드럼이 없으면 낮게 나옴 → 판정하지 않음)
+                    if (song.drumsLoop != null)
+                    {
+                        double shiftD;
+                        double cd = JoinSimilarity(song.intro, untilDrums * beat, song.drumsLoop, 0, join * beat, beat * 0.5, out shiftD);
+                        if (!double.IsNaN(cd))
+                            log.AppendLine("  참고: 인트로 끝 ↔ 드럼 루프 첫 박: 가장 닮은 위치 " + (shiftD * 1000.0).ToString("+0.0;-0.0;0") + "ms, 닮음 " + cd.ToString("F2") +
+                                (cd >= 0.5 ? (System.Math.Abs(shiftD) <= 0.01 ? " (드럼 루프가 드럼 시작 박에서 이어짐)" : " (드럼 루프 시작이 어긋남)") : " (인트로 끝에 같은 드럼이 없어 비교 못함)"));
+                    }
+                }
             }
             if (song.drumsLoop == null) Line(false, "드럼 루프 없음");
             else
             {
                 double b = Beats(song.drumsLoop);
                 double grid = Mathf.Max(1, song.gridBeats);
-                bool whole = System.Math.Abs(b - System.Math.Round(b)) < 0.01;
-                bool onGrid = whole && System.Math.Round(b) % grid == 0;
-                Line(onGrid, "드럼 루프 " + b.ToString("F2") + "박 = " + (b / song.beatsPerBar).ToString("F2") + "마디" +
-                    (onGrid ? " (반복해도 " + grid + "박 격자 유지)" : " (반복하면 " + grid + "박 격자가 어긋남)"));
+                string file = "드럼 루프 파일 " + b.ToString("F3") + "박 = " + (b / song.beatsPerBar).ToString("F3") + "마디";
+                if (song.drumsLoopBeats > 0)
+                {
+                    int lb = song.drumsLoopBeats;
+                    bool fits = lb <= b + 0.01 && lb % grid == 0;
+                    Line(fits, file + " → " + lb + "박(" + ((double)lb / song.beatsPerBar).ToString("0.##") + "마디)마다 되감음" +
+                        (lb > b + 0.01 ? " (파일보다 김)" : lb % grid != 0 ? " (" + grid + "박 격자의 배수가 아님)" : " (" + grid + "박 격자 유지)"));
+                }
+                else
+                {
+                    bool whole = System.Math.Abs(b - System.Math.Round(b)) < 0.01;
+                    bool onGrid = whole && System.Math.Round(b) % grid == 0;
+                    Line(onGrid, file + (onGrid ? " (반복해도 " + grid + "박 격자 유지)" : " (반복하면 " + grid + "박 격자가 어긋남. Drums Loop Beats로 되감기 박 수를 정할 것)"));
+                }
                 Import(song.drumsLoop, AudioClipLoadType.Streaming, Line);
             }
             int count = song.Count;
@@ -67,8 +115,8 @@ namespace Dacapo.V2.EditorTools
                 bool last = i == count - 1;
                 double pickup = song.PickupBeatsOf(i + 1);
                 string pick = pickup > 0 ? ", 선행 " + pickup.ToString("0.##") + "박 포함" : "";
-                int expected = (int)System.Math.Round((song.fragmentBeats + pickup) * beat * c.frequency);
-                if (last) Line(b >= song.fragmentBeats + pickup - 0.01, label + " " + b.ToString("F2") + "박 (마무리" + pick + ")");
+                int expected = (int)System.Math.Round((song.FragmentBeats + pickup) * beat * c.frequency);
+                if (last) Line(b >= song.FragmentBeats + pickup - 0.01, label + " " + b.ToString("F2") + "박 (마무리" + pick + ")");
                 else Line(System.Math.Abs(c.samples - expected) <= 2, label + " " + b.ToString("F2") + "박 (" + c.samples + "샘플, 기준 " + expected + pick + ")");
                 Import(c, AudioClipLoadType.DecompressOnLoad, Line);
             }
@@ -100,10 +148,18 @@ namespace Dacapo.V2.EditorTools
                     Line(mixer.GetFloat(ifx.reverbParameter, out v), "아이템 효과(붙임줄 리버브): 노출 파라미터 " + ifx.reverbParameter);
                     Line(mixer.GetFloat(ifx.echoParameter, out v), "아이템 효과(글리산도 에코): 노출 파라미터 " + ifx.echoParameter);
                 }
-                string Slot(string label, ItemSfxSlot s) { return label + " " + (s != null && s.clip != null ? s.clip.name + " (" + s.volume.ToString("F2") + ")" : "없음"); }
-                log.AppendLine("  아이템 효과음: " + Slot("붙임줄", ifx.tieSfx) + " / " + Slot("글리산도↑", ifx.glissandoUpSfx) + " / " +
-                    Slot("글리산도↓", ifx.glissandoDownSfx) + " / " + Slot("당김음", ifx.syncopationSfx) + " / " +
-                    Slot("도돌이표", ifx.repeatSfx) + " / " + Slot("다카포", ifx.daCapoSfx));
+                // 실제로 쓸 효과음 (곡 에셋 칸 → 공용 세트)
+                string Slot(string label, ItemKind item, bool up)
+                {
+                    var own = ifx.SfxOf(item, up);
+                    var s = ifx.ResolveSfx(item, up);
+                    if (s == null) return label + " 없음";
+                    return label + " " + s.clip.name + " (" + s.volume.ToString("F2") + (s == own ? ", 곡" : ", 공용") + ")";
+                }
+                log.AppendLine("  공용 세트: " + (ifx.sharedSet != null ? ifx.sharedSet.name : "연결 안 됨"));
+                log.AppendLine("  아이템 효과음: " + Slot("붙임줄", ItemKind.Tie, true) + " / " + Slot("글리산도↑", ItemKind.Glissando, true) + " / " +
+                    Slot("글리산도↓", ItemKind.Glissando, false) + " / " + Slot("당김음", ItemKind.Syncopation, true) + " / " +
+                    Slot("도돌이표", ItemKind.Repeat, true) + " / " + Slot("다카포", ItemKind.DaCapo, true));
             }
             if (song.intro != null)
                 Line(song.introSkipBeats < song.introPlayBeats, "인트로: 앞 " + song.introSkipBeats + "박 건너뜀 → " +
@@ -118,6 +174,47 @@ namespace Dacapo.V2.EditorTools
                     ", 예산 " + stage.budget + (stage.budget == count ? "" : " (조각 수와 다름)"));
             }
             return problems;
+        }
+
+        /// <summary>
+        /// a의 aFrom초 부근(±search초)에서 b의 bFrom초부터 seconds초와 가장 닮은 위치를 찾습니다 (모노, 정규화 상관).
+        /// 반환: 닮음(-1~1, 읽지 못하면 NaN), shift = 가장 닮은 위치 - aFrom (초. +면 a 쪽 소리가 늦음)
+        /// </summary>
+        static double JoinSimilarity(AudioClip a, double aFrom, AudioClip b, double bFrom, double seconds, double search, out double shift)
+        {
+            shift = 0;
+            float[] Mono(AudioClip c)
+            {
+                if (c.loadState != AudioDataLoadState.Loaded) c.LoadAudioData();
+                var data = new float[c.samples * c.channels];
+                if (!c.GetData(data, 0)) return null;
+                var m = new float[c.samples];
+                for (int i = 0; i < m.Length; i++) { float s = 0; for (int k = 0; k < c.channels; k++) s += data[i * c.channels + k]; m[i] = s / c.channels; }
+                return m;
+            }
+            if (a.frequency != b.frequency) return double.NaN;
+            var x = Mono(a); var y = Mono(b);
+            if (x == null || y == null) return double.NaN;
+            int rate = a.frequency;
+            int a0 = (int)System.Math.Round(aFrom * rate), b0 = (int)System.Math.Round(bFrom * rate);
+            int len = (int)System.Math.Round(seconds * rate), range = (int)System.Math.Round(search * rate);
+            double Corr(int off)
+            {
+                int start = a0 + off;
+                if (start < 0) return double.NaN;
+                int n = System.Math.Min(len, System.Math.Min(x.Length - start, y.Length - b0));
+                if (n < len / 4) return double.NaN;   // 겹치는 길이가 너무 짧음
+                double sxy = 0, sxx = 0, syy = 0;
+                for (int i = 0; i < n; i++) { double p = x[start + i], q = y[b0 + i]; sxy += p * q; sxx += p * p; syy += q * q; }
+                return sxx <= 0 || syy <= 0 ? double.NaN : sxy / System.Math.Sqrt(sxx * syy);
+            }
+            double best = double.NaN; int bestOff = 0;
+            for (int off = -range; off <= range; off += 8) { double c = Corr(off); if (!double.IsNaN(c) && (double.IsNaN(best) || c > best)) { best = c; bestOff = off; } }
+            if (double.IsNaN(best)) return best;
+            int coarse = bestOff;
+            for (int off = coarse - 8; off <= coarse + 8; off++) { double c = Corr(off); if (!double.IsNaN(c) && c > best) { best = c; bestOff = off; } }
+            shift = bestOff / (double)rate;
+            return best;
         }
 
         static void Import(AudioClip clip, AudioClipLoadType want, System.Action<bool, string> line)
