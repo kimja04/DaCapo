@@ -13,7 +13,7 @@ namespace Dacapo.EditorTools
     ///
     ///   Master
     ///    ├ Backing  반주, 드럼 스템
-    ///    ├ Melody   멜로디 스템 (나중에 경로 이탈 로우패스를 걸 자리)
+    ///    ├ Melody   멜로디 스템, 조각 재생: Lowpass(노출 MelodyCutoff) + 볼륨(노출 MelodyVolume). 경로 이탈 효과용, 믹서 파일에 직접 넣음 (이 메뉴는 만들지 않음)
     ///    ├ Chords   칸별 코드: High Pass 150Hz → SFX Reverb(꺼짐) → 볼륨 -6dB
     ///    └ SFX      피드백 효과음
     ///

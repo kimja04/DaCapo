@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace Dacapo.V2
 {
+    /// <summary>스테이지 음악 재생 방식 (docs/sound-design.md). SoundPack = 칸마다 코드, Fragments = 예산마다 곡의 다음 조각</summary>
+    public enum StageMusicMode { SoundPack, Fragments }
+
     /// <summary>
     /// 프로토타입 v2 스테이지 (docs/prototype-v2.md). 기존 StageData와 별개의 에셋입니다.
     /// 맵 기호: # 벽  _ 공백(벽처럼 막히고 그리지 않음)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
@@ -68,8 +71,15 @@ namespace Dacapo.V2
         public StageTheme theme;
         [Tooltip("재생 설정")]
         public StarSoundSettings sound;
-        [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/)")]
+        [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/). 조각 재생 모드에서도 효과음은 이 팩에서 가져옵니다")]
         public SoundPack soundPack;
+        [Tooltip("음악 재생 방식. 사운드 팩: 칸마다 코드 (기존). 조각: 예산을 1 쓸 때마다 곡의 다음 조각 (Fragment Song)")]
+        public StageMusicMode musicMode = StageMusicMode.SoundPack;
+        [Tooltip("조각 재생 모드의 곡 (Assets/_Project/Audio/Songs/곡이름/)")]
+        public FragmentSong fragmentSong;
+        [Tooltip("정답 경로. 플레이어의 행동과 비교해 벗어난 걸음 수를 셉니다 (F1 정보 줄, 조각 재생 모드의 경로 이탈 효과). " +
+                 "예: ← ← ↑ → 붙임↓ 글리← ↓  (아이템: 붙임 글리 당김 + 화살표, 다카포 도돌이 복귀). 비우면 세지 않음")]
+        public string answerRoute = "";
 
         [Header("코드 배치 (docs/prototype-v2.md 5장)")]
         [Tooltip("규칙 기반 배치의 값 (친화도 표 등). 비우면 문서의 기본값")]
@@ -121,6 +131,16 @@ namespace Dacapo.V2
             foreach (var problem in m.Problems) Debug.LogWarning($"[{name}] {problem}", this);
             if (m.StarsTotal < minStarsToFinish)
                 Debug.LogWarning($"[{name}] 별({m.StarsTotal}개)이 minStarsToFinish({minStarsToFinish})보다 적습니다.", this);
+            if (musicMode == StageMusicMode.Fragments)
+            {
+                if (fragmentSong == null) Debug.Log($"[{name}] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 대신 재생합니다.", this);
+                else if (fragmentSong.Count != budget)
+                    Debug.LogWarning($"[{name}] 조각 수({fragmentSong.Count})와 예산({budget})이 다릅니다. 조각 번호 = 쓴 예산입니다.", this);
+            }
+            var answer = AnswerRoute.Parse(answerRoute);
+            if (answer.Problem != null) Debug.LogWarning($"[{name}] Answer Route: {answer.Problem}", this);
+            else if (!answer.IsEmpty && musicMode == StageMusicMode.Fragments && fragmentSong != null && answer.Count > fragmentSong.Count)
+                Debug.LogWarning($"[{name}] Answer Route 걸음({answer.Count})이 조각 수({fragmentSong.Count})보다 많습니다.", this);
             if (!string.IsNullOrWhiteSpace(chordLayout))
             {
                 int[,] d; string problem, note;

@@ -40,7 +40,7 @@ MonoBehaviour:
 
     ###*#########'
   budget: 23
-  minStarsToFinish: 2
+  minStarsToFinish: 4
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8

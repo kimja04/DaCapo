@@ -60,6 +60,10 @@ namespace Dacapo.V2
         Vector2Int playerCell;
         /// <summary>박마다 1에서 0으로 줄어드는 값을 주는 곳 (반주가 재생 중일 때). 비어 있으면 박동 없이 그린다.</summary>
         public System.Func<float> PulseSource;
+        /// <summary>격자 박(조각이 시작될 수 있는 박)에서만 1에서 0으로 줄어드는 값. 비어 있으면 0</summary>
+        public System.Func<float> AccentSource;
+        /// <summary>박자 가이드 설정. 있으면(켜져 있으면) 캐릭터가 매 박 살짝, 격자 박에 조금 더 커지고 고리가 퍼짐. 없으면 기존 박 표시</summary>
+        public BeatGuide Guide;
 
         public bool Traveling { get { return travelPlan != null; } }
 
@@ -356,13 +360,31 @@ namespace Dacapo.V2
             float breath = 0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f);
             float g = Mathf.Max(0.4f, theme.glowStrength);
             void Put(UnityEngine.UI.Image img, float size, Color c) { img.rectTransform.anchoredPosition = pos; img.rectTransform.sizeDelta = Vector2.one * size; img.color = c; }
-            Put(orbHalo, cs * (1.7f + 0.14f * breath + 0.24f * pulse), Alpha(OrbColor, (0.16f + 0.08f * pulse) * g));
-            Put(orbInner, cs * (0.66f + 0.06f * breath), Alpha(OrbColor, 0.6f));
-            Put(orbCore, cs * (0.27f + 0.04f * pulse), Color.white);
-            Put(orbRing, cs * (0.56f + 0.05f * breath), Alpha(OrbColor, 0.55f + 0.2f * breath));
-            // 박마다 고리가 퍼지며 사라진다
-            float spread = 1f - pulse;
-            Put(orbBeat, cs * (0.56f + 0.55f * spread), Alpha(OrbColor, 0.6f * pulse));
+            var guide = Guide != null && Guide.enabled ? Guide : null;
+            if (guide != null)
+            {
+                // 박자 가이드: 매 박 살짝(beatScale), 격자 박에는 조금 더(accentScale) 커졌다 작아진다. 고리도 격자 박에 더 밝고 멀리 퍼진다
+                float accent = AccentSource != null ? AccentSource() : 0f;
+                float k = 1f + guide.beatScale * pulse + guide.accentScale * accent;
+                Put(orbHalo, cs * (1.7f + 0.14f * breath) * k, Alpha(OrbColor, (0.16f + guide.glow * pulse) * g));
+                Put(orbInner, cs * (0.66f + 0.06f * breath) * k, Alpha(OrbColor, 0.6f));
+                Put(orbCore, cs * 0.27f * k, Color.white);
+                Put(orbRing, cs * (0.56f + 0.05f * breath) * k, Alpha(OrbColor, 0.55f + 0.2f * breath));
+                bool strong = accent > 0.0001f;
+                float reach = strong ? guide.accentRingSpread : guide.beatRingSpread;
+                float ringAlpha = strong ? guide.accentRing * accent : guide.beatRing * pulse;
+                Put(orbBeat, cs * (0.56f + reach * (1f - pulse)), Alpha(OrbColor, ringAlpha));
+            }
+            else
+            {
+                Put(orbHalo, cs * (1.7f + 0.14f * breath + 0.24f * pulse), Alpha(OrbColor, (0.16f + 0.08f * pulse) * g));
+                Put(orbInner, cs * (0.66f + 0.06f * breath), Alpha(OrbColor, 0.6f));
+                Put(orbCore, cs * (0.27f + 0.04f * pulse), Color.white);
+                Put(orbRing, cs * (0.56f + 0.05f * breath), Alpha(OrbColor, 0.55f + 0.2f * breath));
+                // 박마다 고리가 퍼지며 사라진다
+                float spread = 1f - pulse;
+                Put(orbBeat, cs * (0.56f + 0.55f * spread), Alpha(OrbColor, 0.6f * pulse));
+            }
 
             // 빛 꼬리: 움직인 거리마다 지난 자리에 작은 빛을 남긴다
             if (!orbTrailPlaced) { orbLastTrail = pos; orbTrailPlaced = true; }

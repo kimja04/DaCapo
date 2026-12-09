@@ -20,6 +20,10 @@ namespace Dacapo.V2
     ///
     /// 플레이 중 F5 백킹 / F6 코드 타이밍 / F7 배치(규칙·직접) / F8 칸 위 코드 이름 / F9 팩 / F10 악기 / F11 시드 다시 뽑기
     /// (설정 파일은 바뀌지 않음). F12만 지금 시드를 스테이지 에셋에 저장합니다.
+    ///
+    /// 스테이지의 musicMode가 Fragments면 조각 재생 모드 (FragmentSongPlayer, docs/sound-design.md "조각 재생 모드"):
+    /// 팩의 백킹·코드는 쓰지 않고 효과음만 팩에서 가져옵니다. 조각 번호는 퍼즐의 쓴 예산(+ 진행 중인 아이템 연출의 예산)에 맞춥니다.
+    /// F5~F12 테스트 키는 이 모드에서 쓰지 않습니다.
     /// </summary>
     public sealed class StarAudio : MonoBehaviour
     {
@@ -49,7 +53,7 @@ namespace Dacapo.V2
         public bool ShowLabels { get; private set; }
         /// <summary>테스트 정보 줄과 F5~F12 키가 켜져 있는지. F1로 켜고 끈다. 스테이지에 들어갈 때마다 StarSoundSettings.testKeysOnStart로 시작</summary>
         public bool TestKeysOn { get; private set; } = true;
-        public bool IsReplaying => replay != null;
+        public bool IsReplaying => replay != null || (fragments != null && fragments.IsReplaying);
         public bool Ready { get; private set; }
         public SoundPack Pack { get { return packs.Count > 0 ? packs[packIndex] : null; } }
         public string Instrument { get { return source != null ? source.Instrument : ""; } }
@@ -59,11 +63,42 @@ namespace Dacapo.V2
         public StarSfx Sfx { get { return sfx; } }
         public ChordBoard Board { get { return board; } }
 
+        // ---- 조각 재생 모드 ----
+        FragmentSongPlayer fragments;
+        StarPuzzle puzzle;
+        int travelBudget;          // 진행 중인 아이템 연출이 쓸 예산 (연출이 시작될 때 조각을 미리 요청)
+        Coroutine fragmentCells;
+
+        // ---- 정답 경로 (경로 이탈) ----
+        AnswerRoute route;
+        AnswerRoute.Step? travelStep;   // 진행 중인 아이템 연출의 걸음 (기록이 생기기 전)
+        /// <summary>정답 경로에서 벗어난 걸음 수 (경로 위면 0, 정답 경로가 없으면 늘 0)</summary>
+        public int OffRouteSteps { get; private set; }
+        /// <summary>조각 재생 모드인지 (스테이지의 musicMode = Fragments이고 곡이 있음)</summary>
+        public bool FragmentMode { get { return fragments != null; } }
+        public FragmentSongPlayer Fragments { get { return fragments; } }
+        /// <summary>인트로 동안 이동을 잠글지 (조각 재생 모드만)</summary>
+        public bool InputLocked { get { return fragments != null && fragments.InputLocked; } }
+        /// <summary>박마다 1에서 0으로 줄어드는 값 (화면 박동)</summary>
+        public float Pulse { get { return fragments != null ? fragments.Pulse : backing != null ? backing.Pulse : 0f; } }
+        /// <summary>격자 박(조각이 시작될 수 있는 박)에서만 1에서 0으로 줄어드는 값 (조각 재생 모드만, 그 밖에는 0)</summary>
+        public float AccentPulse { get { return fragments != null ? fragments.AccentPulse : 0f; } }
+        /// <summary>박자 가이드 설정 (조각 재생 모드의 곡에 있음). 없으면 null = 기존 박 표시</summary>
+        public BeatGuide Guide { get { return fragments != null && fragments.Song != null ? fragments.Song.beatGuide : null; } }
+
         public bool Init(StarStage starStage)
         {
             stage = starStage;
             map = stage.Map;
             settings = stage.sound;
+            route = AnswerRoute.Parse(stage.answerRoute);
+            if (route.Problem != null) Debug.LogWarning("StarAudio: [" + stage.name + "] Answer Route " + route.Problem, stage);
+            if (stage.musicMode == StageMusicMode.Fragments)
+            {
+                if (stage.fragmentSong != null) return InitFragments();
+                // 곡을 아직 넣지 않은 스테이지: 사운드 팩으로 대신 재생 (곡 에셋을 넣으면 조각 재생 모드)
+                Debug.Log("StarAudio: [" + stage.name + "] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 재생합니다.", stage);
+            }
             if (settings == null) { Debug.LogWarning("StarAudio: StarStage의 Sound 칸이 비어 있어 소리 없이 진행합니다.", stage); return false; }
             Backing = settings.backing; ShowLabels = settings.showLabels; // 코드 타이밍은 LoadPack에서 팩의 기본값으로
             TestKeysOn = settings.testKeysOnStart;   // 따로 기억하지 않으므로 스테이지마다 이 값으로 다시 시작
@@ -78,6 +113,82 @@ namespace Dacapo.V2
                 return false;
             }
             return LoadPack(0, null);
+        }
+
+        // 조각 재생 모드: 곡 재생기 + 팩의 효과음만
+        bool InitFragments()
+        {
+            ShowLabels = false;
+            TestKeysOn = settings != null && settings.testKeysOnStart;
+            board = new ChordBoard(stage);
+            if (stage.fragmentSong == null)
+            {
+                Debug.LogWarning("StarAudio: 조각 재생 모드인데 StarStage의 Fragment Song이 비어 있어 소리 없이 진행합니다.", stage);
+                return false;
+            }
+            var player = new GameObject("FragmentSong_" + stage.fragmentSong.name);
+            player.transform.SetParent(transform, false);
+            fragments = player.AddComponent<FragmentSongPlayer>();
+            bool ok = fragments.Init(stage.fragmentSong);
+            if (stage.soundPack != null)
+            {
+                packs.Clear(); packs.Add(stage.soundPack);
+                rig = new GameObject("Sfx_" + stage.soundPack.DisplayName);
+                rig.transform.SetParent(transform, false);
+                sfx = rig.AddComponent<StarSfx>();
+                sfx.Init(stage.soundPack, stage.soundPack.sfxGroup);
+            }
+            else Debug.LogWarning("StarAudio: Sound Pack이 비어 있어 효과음 없이 진행합니다.", stage);
+            Ready = ok;
+            return ok;
+        }
+
+        /// <summary>퍼즐을 연결합니다. 조각 재생 모드는 퍼즐이 바뀔 때마다(행동·되돌리기·처음부터) 조각 번호를 쓴 예산에 맞춥니다.</summary>
+        public void AttachPuzzle(StarPuzzle p)
+        {
+            if (puzzle != null) puzzle.Changed -= SyncFragments;
+            puzzle = p;
+            if (puzzle != null) puzzle.Changed += SyncFragments;
+            SyncFragments();
+        }
+
+        // 퍼즐이 바뀔 때: 벗어난 걸음 수를 다시 세고, 조각 재생 모드면 조각 번호를 맞춘다 (새 조각은 이 걸음 수를 기억)
+        void SyncFragments()
+        {
+            if (puzzle == null) return;
+            int before = OffRouteSteps;
+            OffRouteSteps = route != null ? route.OffSteps(puzzle.Records, map, travelStep) : 0;
+            if (fragments != null) fragments.SyncTo(puzzle.BudgetUsed + travelBudget, OffRouteSteps);
+            if (before != OffRouteSteps && TestKeysOn) Changed?.Invoke();
+        }
+
+        /// <summary>아이템 이동 연출 시작 (조각 재생 모드: 그 아이템이 쓸 예산만큼 조각을 미리 요청). from → to = 연출의 출발·도착 칸</summary>
+        public void OnTravelBegin(ItemKind item, Vector2Int from, Vector2Int to)
+        {
+            travelStep = AnswerRoute.StepOfItem(item, from, to);
+            travelBudget = fragments != null ? BudgetCost(item) : 0;
+            SyncFragments();
+            if (fragments != null && fragments.Mood != null) fragments.Mood.OnItemUsed(item);
+        }
+
+        /// <summary>아이템 이동 연출 끝. cancelled = 되돌리기로 취소 (미리 요청한 조각도 취소)</summary>
+        public void OnTravelStopped(bool cancelled)
+        {
+            travelStep = null;
+            travelBudget = 0;
+            if (cancelled) SyncFragments();
+        }
+
+        /// <summary>아이템이 쓰는 예산 (StarRules.ApplyUnchecked와 같은 규칙: 붙임줄·당김음·글리산도 1, 다카포·도돌이표 0)</summary>
+        static int BudgetCost(ItemKind item)
+        {
+            return item == ItemKind.Tie || item == ItemKind.Syncopation || item == ItemKind.Glissando ? 1 : 0;
+        }
+
+        static int BudgetCost(ActionRecord r)
+        {
+            if (r.Auto) return 0;
+            return r.Kind == ActionKind.Move || r.Kind == ActionKind.Tie || r.Kind == ActionKind.Syncopation || r.Kind == ActionKind.Glissando ? 1 : 0;
         }
 
         // ---------------- 팩 ----------------
@@ -164,15 +275,26 @@ namespace Dacapo.V2
         // ---------------- 이동 연출용 (박에 맞춘 시각과 코드 예약) ----------------
 
         /// <summary>박 단위 시각을 쓸 수 있는지 (소리 준비됨 + 백킹 재생 중)</summary>
-        public bool GridReady { get { return Ready && backing != null && backing.IsStarted; } }
-        public double BeatSeconds { get { return backing != null && backing.Clock != null ? backing.Clock.BeatSeconds : 60.0 / 110.0; } }
+        public bool GridReady { get { return fragments != null ? Ready && fragments.GridReady : Ready && backing != null && backing.IsStarted; } }
+        public double BeatSeconds
+        {
+            get
+            {
+                if (fragments != null) return fragments.BeatSeconds;
+                return backing != null && backing.Clock != null ? backing.Clock.BeatSeconds : 60.0 / 110.0;
+            }
+        }
         /// <summary>after 이후 처음 오는 박 분할 경계 (divisions: 1 박, 2 8분음표, 4 16분음표)</summary>
-        public double GridTime(double after, int divisions) { return backing != null ? backing.NextGridTime(after, divisions) : after; }
+        public double GridTime(double after, int divisions)
+        {
+            if (fragments != null) return fragments.GridTime(after, divisions);
+            return backing != null ? backing.NextGridTime(after, divisions) : after;
+        }
 
-        /// <summary>그 칸의 코드를 time(dspTime)에 울리도록 예약합니다.</summary>
+        /// <summary>그 칸의 코드를 time(dspTime)에 울리도록 예약합니다. (조각 재생 모드에서는 코드를 울리지 않음)</summary>
         public void PlayChordAt(Vector2Int cell, bool high, double time)
         {
-            if (!Ready) return;
+            if (!Ready || fragments != null) return;
             int degree = DegreeAt(cell);
             int pattern = chords.PlayAt(degree, high, time);
             travelNotes.Add(new TravelNote { Cell = cell, Degree = degree, Pattern = pattern, Fill = chords.LastFill });
@@ -183,7 +305,7 @@ namespace Dacapo.V2
         readonly List<TravelNote> travelNotes = new List<TravelNote>();
 
         /// <summary>이동 연출이 시작될 때의 아이템 사용 효과음</summary>
-        public void OnItemUsed() { travelNotes.Clear(); if (Ready) sfx.Play(SfxKind.ItemUse); }
+        public void OnItemUsed() { travelNotes.Clear(); if (Ready && sfx != null) sfx.Play(SfxKind.ItemUse); }
 
         // 행동 기록에 칸별 도수와 착지 패턴을 남긴다. 이동 연출이 이미 울렸으면 그때 쓴 도수·패턴을 그대로 옮긴다.
         void RecordTravel(ActionRecord r, ref int noteCursor)
@@ -216,6 +338,19 @@ namespace Dacapo.V2
             if (!Ready) return;
             var step = puzzle.LastStep;
             var records = puzzle.Records;
+            if (fragments != null)
+            {
+                // 조각은 퍼즐이 바뀔 때(SyncFragments) 이미 요청됐다. 여기서는 효과음만
+                for (int i = recordsBefore; i < records.Count && !travelPlayed; i++)
+                {
+                    ItemKind usedItem;
+                    if (!StarRules.ItemOf(records[i].Kind, out usedItem)) continue;
+                    if (sfx != null) sfx.Play(SfxKind.ItemUse);
+                    if (fragments.Mood != null) fragments.Mood.OnItemUsed(usedItem);
+                }
+                PlayPickupSfx(step);
+                return;
+            }
             if (travelPlayed)
             {
                 // 소리는 이미 났다. 기록만 남긴다 (완주 재생이 같은 도수·패턴을 쓰도록)
@@ -239,6 +374,13 @@ namespace Dacapo.V2
                     : chords.Play(degree, high, Timing);
                 r.LandingFill = chords.LastFill;
             }
+            PlayPickupSfx(step);
+        }
+
+        // 별·아이템 획득 효과음
+        void PlayPickupSfx(StepInfo step)
+        {
+            if (sfx == null) return;
             if (step.Gained != 0)
             {
                 bool star = false, item = false;
@@ -273,8 +415,56 @@ namespace Dacapo.V2
             Action<double, IReadOnlyList<ReplayNote>> onStart)
         {
             if (!Ready || replay != null) return;
+            if (fragments != null) { BeginFragmentReplay(puzzle, onCell, onEnd, onStart); return; }
             resultAudio = true;
             replay = StartCoroutine(ReplayRoute(puzzle.Records, onCell, onEnd, onStart));
+        }
+
+        // 조각 재생 모드의 다시 듣기: 조각 1~N을 이어서. 칸 표시는 조각 번호(쓴 예산)에 맞춘다
+        void BeginFragmentReplay(StarPuzzle p, Action<int, int, Vector2Int> onCell, Action onEnd, Action<double, IReadOnlyList<ReplayNote>> onStart)
+        {
+            if (fragments.IsReplaying) return;
+            var records = p.Records;
+            var notes = BuildFragmentNotes(records, fragments.ReplaySpacing);
+            resultAudio = true;
+            fragments.BeginReplay(p.BudgetUsed, start =>
+            {
+                onStart?.Invoke(start, notes);
+                if (onCell != null) fragmentCells = StartCoroutine(FragmentCells(notes, start, records.Count, onCell));
+            }, () =>
+            {
+                fragmentCells = null;
+                onEnd?.Invoke();
+            });
+        }
+
+        List<ReplayNote> BuildFragmentNotes(IReadOnlyList<ActionRecord> records, double spacing)
+        {
+            var notes = new List<ReplayNote>();
+            int number = 0;
+            for (int i = 0; i < records.Count; i++)
+            {
+                var r = records[i];
+                int cost = BudgetCost(r);
+                number += cost;
+                // 예산을 쓴 행동은 그 조각이 시작할 때, 예산을 안 쓴 행동(자동 복귀 등)은 직전 조각 가운데쯤
+                double at = Math.Max(0, number - 1) * spacing + (cost == 0 && number > 0 ? spacing * 0.5 : 0);
+                double span = cost > 0 ? spacing : spacing * 0.5;
+                int n = r.Cells.Length;
+                for (int j = 0; j < n; j++)
+                    notes.Add(new ReplayNote { Cell = map.CellOf(r.Cells[j]), Offset = at + span * j / n, Record = i, Pattern = -1, Fill = -1 });
+            }
+            return notes;
+        }
+
+        IEnumerator FragmentCells(List<ReplayNote> notes, double start, int total, Action<int, int, Vector2Int> onCell)
+        {
+            foreach (var note in notes)
+            {
+                while (AudioSettings.dspTime < start + note.Offset) yield return null;
+                onCell(note.Record + 1, total, note.Cell);
+            }
+            fragmentCells = null;
         }
 
         List<ReplayNote> BuildReplayNotes(IReadOnlyList<ActionRecord> records, double fillOffset, out double end)
@@ -337,6 +527,12 @@ namespace Dacapo.V2
 
         public void SkipReplay()
         {
+            if (fragments != null)
+            {
+                if (fragmentCells != null) { StopCoroutine(fragmentCells); fragmentCells = null; }
+                fragments.SkipReplay();
+                return;
+            }
             if (replay == null) return;
             StopCoroutine(replay);
             replay = null;
@@ -348,6 +544,15 @@ namespace Dacapo.V2
         {
             if (chords != null) chords.Silence();
             travelNotes.Clear();
+            if (fragments != null)
+            {
+                // 조각 번호는 퍼즐이 바뀔 때 SyncFragments가 맞춘다. 결과 화면에서 돌아오면 다시 듣기를 멈추고 드럼을 다시 켠다
+                if (!resultAudio) return;
+                SkipReplay();
+                resultAudio = false;
+                fragments.ResumeGameplay();
+                return;
+            }
             if (!resultAudio) return;
             SkipReplay();
             resultAudio = false;
@@ -369,6 +574,20 @@ namespace Dacapo.V2
 
         public string StatusText()
         {
+            bool fallback = fragments == null && stage != null && stage.musicMode == StageMusicMode.Fragments && stage.fragmentSong == null;
+            return (fallback ? "[조각 곡 없음 → 사운드 팩]  " : "") + MusicStatusText() + RouteStatusText();
+        }
+
+        // 정답 경로가 있는 스테이지: 벗어난 걸음 수
+        string RouteStatusText()
+        {
+            if (route == null || route.IsEmpty) return "";
+            return "  ·  경로 이탈 " + OffRouteSteps + "걸음" + (route.Problem != null ? " (정답 경로에 읽지 못한 걸음 있음)" : "");
+        }
+
+        string MusicStatusText()
+        {
+            if (fragments != null) return fragments.StatusText() + (sfx == null ? "  ·  효과음 없음" : "");
             if (settings == null || packs.Count == 0) return "소리 없음 (StarStage의 Sound·Sound Pack 확인)";
             string pack = Pack.DisplayName + (packs.Count > 1 ? " " + (packIndex + 1) + "/" + packs.Count : "");
             string inst = Instrument + (instruments.Count > 1 ? " " + (instrumentIndex + 1) + "/" + instruments.Count : "");
@@ -397,7 +616,7 @@ namespace Dacapo.V2
             var kb = Keyboard.current;
             // F1은 다른 조건보다 먼저 받는다 (결과 재생 중이거나 팩에 문제가 있어도 줄을 숨길 수 있게)
             if (kb != null && kb.f1Key.wasPressedThisFrame) ToggleTestKeys();
-            if (resultAudio) return;
+            if (resultAudio || fragments != null) return;   // 조각 재생 모드는 F5~F12를 쓰지 않음
             if (kb == null || settings == null || packs.Count == 0) return;
             if (!TestKeysOn) return;   // 꺼져 있으면 아래 F5~F12를 모두 무시한다
             if (kb.f9Key.wasPressedThisFrame)
@@ -426,6 +645,10 @@ namespace Dacapo.V2
             }
         }
 
-        void OnDestroy() { if (source != null) source.Dispose(); }
+        void OnDestroy()
+        {
+            if (source != null) source.Dispose();
+            if (puzzle != null) puzzle.Changed -= SyncFragments;
+        }
     }
 }

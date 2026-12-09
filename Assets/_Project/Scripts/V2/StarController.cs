@@ -59,6 +59,8 @@ namespace Dacapo.V2
 
         public StarPuzzle Puzzle { get { return puzzle; } }
         public AimState Aim { get { return aim; } }
+        /// <summary>조각 재생 모드의 인트로 동안 true: 이동·아이템·되돌리기·처음부터·완주를 받지 않는다 (돌아가기 버튼은 그대로)</summary>
+        public bool InputLocked { get { return audioOut != null && audioOut.InputLocked; } }
 
         /// <summary>지금 화면의 컨트롤러 (자동 시연·테스트용)</summary>
         public static StarController Current { get; private set; }
@@ -191,7 +193,7 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (travel != null || result.IsVisible || puzzle.IsFinished) return;
+            if (InputLocked || travel != null || result.IsVisible || puzzle.IsFinished) return;
             if (puzzle.Count(item) == 0 && !(item == ItemKind.Repeat && puzzle.InExcursion)) return;
             heldDir = null;
             if (aim.Active && aim.Item == item)
@@ -272,7 +274,7 @@ namespace Dacapo.V2
             travel = plan;
             travelLabel = label;
             board.BeginTravel(plan);
-            if (audioOut != null) audioOut.OnItemUsed();
+            if (audioOut != null) { audioOut.OnItemUsed(); audioOut.OnTravelBegin(item, puzzle.Current, target); }
             AdvanceTravel(TravelNow());
             return true;
         }
@@ -315,6 +317,7 @@ namespace Dacapo.V2
             if (travel == null) return;
             travel = null;
             if (board != null) board.EndTravel();
+            if (audioOut != null) audioOut.OnTravelStopped(silence);   // 조각 재생: 되돌리기로 취소하면 미리 요청한 조각도 취소
             if (silence && audioOut != null) audioOut.OnUndoOrReset();
         }
 
@@ -322,7 +325,7 @@ namespace Dacapo.V2
 
         void Finish()
         {
-            if (travel != null || result.IsVisible) return;
+            if (InputLocked || travel != null || result.IsVisible) return;
             if (ItemInfoOpen || itemInfoClosedFrame == Time.frameCount) return;
             aim.Cancel();
             puzzle.Finish();
@@ -330,6 +333,7 @@ namespace Dacapo.V2
 
         void Undo()
         {
+            if (InputLocked) return;
             heldDir = null; aim.Cancel();
             if (travel != null)
             {
@@ -343,6 +347,7 @@ namespace Dacapo.V2
 
         void ResetPuzzle()
         {
+            if (InputLocked) return;
             heldDir = null; aim.Cancel();
             StopTravel(false);
             if (audioOut != null) audioOut.OnUndoOrReset();
@@ -356,6 +361,7 @@ namespace Dacapo.V2
             if (puzzle == null) return;
             hud.Tick();
             UpdateTravelClock(Time.unscaledDeltaTime);
+            if (InputLocked) { heldDir = null; return; }   // 인트로: 맵은 보이고 입력만 잠금
             var kb = Keyboard.current;
             if (travel != null)
             {

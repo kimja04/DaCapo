@@ -20,7 +20,7 @@ MonoBehaviour:
   startHint: "아이템을 적절히 활용해 편지지를 모아보세요"
   layout: "#*....#...*.#\n###.#.#.###.#\n#...#.@...#.#\n#.#...S.#...#\n#.###.#.###.#\n#~..>.#..~#*#\n#*###...#####"
   budget: 27
-  minStarsToFinish: 2
+  minStarsToFinish: 4
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8

@@ -132,11 +132,17 @@ namespace Dacapo.V2
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
 
-            System.Func<float> pulse = () => audioOut.BackingPlayer != null ? audioOut.BackingPlayer.Pulse : 0f;
+            System.Func<float> pulse = () => audioOut.Pulse;
             ModernHud.ExternalPulse = pulse;
             board.PulseSource = pulse;
+            // 박자 가이드 (조각 재생 모드): 캐릭터가 매 박 + 격자 박에 맞춰 움직임. 인트로 카운트다운부터 같은 박으로 이어짐
+            board.AccentSource = () => audioOut.AccentPulse;
+            board.Guide = audioOut.Guide;
+            // 조각 재생 모드: 인트로 끝 4, 3, 2, 1 (맵은 보이고 이동만 잠금)
+            if (audioOut.FragmentMode) IntroCountdown.Create(boardArea, audioOut.Fragments, theme);
 
             var puzzle = new StarPuzzle(map);
+            audioOut.AttachPuzzle(puzzle);   // 조각 재생 모드: 쓴 예산에 조각 번호를 맞춤
             if (onLessonCompleted != null)
             {
                 void SaveWhenFinished()

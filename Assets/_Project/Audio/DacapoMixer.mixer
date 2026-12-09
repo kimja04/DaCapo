@@ -50,7 +50,11 @@ AudioMixerController:
   m_SuspendThreshold: -80
   m_EnableSuspend: 1
   m_UpdateMode: 0
-  m_ExposedParameters: []
+  m_ExposedParameters:
+  - guid: ec53e51960874c13b0159e136c010f15
+    name: MelodyCutoff
+  - guid: 5b4cefe1974d17a4fbffc3e85dc2139b
+    name: MelodyVolume
   m_AudioMixerGroupViews:
   - guids:
     - 4dbe6c7f585e57b499f4cdd4039e55d1
@@ -112,6 +116,8 @@ AudioMixerSnapshotController:
     eb8f1f276d4b2924a9a2799b349698a8: -10000
     2eeaa159b1fbbeb4e86e3b890257593a: -6
     a15b540ae8d8eda49a4a9b4f03c95cde: 0
+    ec53e51960874c13b0159e136c010f15: 22000
+    d2bfbfdfeeb0413fa2d57d2e707fc346: 1
   m_TransitionOverrides: {}
 --- !u!243 &461213144819533632
 AudioMixerGroupController:
@@ -192,6 +198,7 @@ AudioMixerGroupController:
   m_Pitch: 201b28ce107b984499085486f40c94ab
   m_Send: 00000000000000000000000000000000
   m_Effects:
+  - {fileID: 7310526184935271044}
   - {fileID: 5907646851636933472}
   m_UserColorIndex: 0
   m_Mute: 0
@@ -208,6 +215,24 @@ AudioMixerEffectController:
   m_EffectName: Attenuation
   m_MixLevel: 05d8a495127c1d94497c24ab11f97428
   m_Parameters: []
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!244 &7310526184935271044
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name:
+  m_EffectID: 127140b63e90428fb45aac22df040548
+  m_EffectName: Lowpass
+  m_MixLevel: 9df809c224c747feb2240de727fee755
+  m_Parameters:
+  - m_ParameterName: Cutoff freq
+    m_GUID: ec53e51960874c13b0159e136c010f15
+  - m_ParameterName: Resonance
+    m_GUID: d2bfbfdfeeb0413fa2d57d2e707fc346
   m_SendTarget: {fileID: 0}
   m_EnableWetMix: 0
   m_Bypass: 0
