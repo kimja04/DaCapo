@@ -75,7 +75,9 @@ namespace Dacapo.V2
             var boardBackground = stage.useThemeArtwork ? null : background;
             bool glassGrid = stage.squareGrid && boardArt == null;
             BackgroundView.StarsBehindMap = glassGrid;
+            BackgroundView.RectDust = true;       // 별가루를 스토리 컷신의 조각과 같은 직사각형으로 (모일 때도 같은 모양)
             var backdrop = theme.modernUi ? BackgroundView.Build(root, theme) : null;
+            BackgroundView.RectDust = false;
             if (boardBackground != null)
             {
                 var image = UiFactory.Img("StageBackground", backdrop != null ? backdrop.transform : root, boardBackground, Color.white);

@@ -347,7 +347,7 @@ namespace Dacapo.V2
             pieceWriting.alpha = 0.6f + 0.15f * breathe;
 
             // 팀원의 단서 문서 화면 (있을 때만), 다 읽으면 버튼
-            if (!docsAsked && t > 2.6f)
+            if (!docsAsked && t > 4.0f)
             {
                 docsAsked = true;
                 if (ShowDocuments != null) { phase = Phase.Documents; ShowDocuments(Mathf.Max(0, StageSelection.CurrentIndex), () => { docsDone = true; phase = Phase.Result; }); return; }
@@ -467,14 +467,10 @@ namespace Dacapo.V2
 
         Image Dot(Transform parent, Vector2 pos, float size, Color c, bool halo)
         {
-            if (halo)
-            {
-                var h = UiFactory.Img("H", parent, SpriteFactory.SoftCircle(), A(c, c.a * 0.3f));
-                h.rectTransform.sizeDelta = Vector2.one * size * 3.4f;
-                h.rectTransform.anchoredPosition = pos;
-            }
-            var d = UiFactory.Img("D", parent, SpriteFactory.Circle(), c);
-            d.rectTransform.sizeDelta = Vector2.one * size;
+            // 스토리 컷신의 조각과 같은 직사각형 (번짐 없이)
+            var d = UiFactory.Img("D", parent, null, c);
+            float h = size * (halo ? 1.35f : 1f);
+            d.rectTransform.sizeDelta = new Vector2(h * 1.5f, h);
             d.rectTransform.anchoredPosition = pos;
             return d;
         }

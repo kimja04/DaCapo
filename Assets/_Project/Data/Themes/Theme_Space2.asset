@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e6aa319e040b4bb39b899b01fd091da, type: 3}
+  m_Name: Theme_Space2
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.StageTheme
+  rehearsalRoom: 0
+  modernUi: 1
+  cleanSpace: 1
+  mapBase: {r: 0.02, g: 0.10, b: 0.15, a: 0.5}
+  mapLine: {r: 0.80, g: 0.92, b: 0.95, a: 0.18}
+  starColor: {r: 1.0, g: 0.82, b: 0.52, a: 1.0}
+  ringColor: {r: 0.95, g: 0.74, b: 0.45, a: 1.0}
+  particleColor: {r: 0.90, g: 0.96, b: 1.0, a: 1.0}
+  dustColor: {r: 0.90, g: 0.96, b: 1.0, a: 1.0}
+  glowStrength: 0.5
+  atmosphere: 0.3
+  motion: 1
+  filmGrain: 0
+  customFont: {fileID: 0}
+  osFontNames:
+  - Apple SD Gothic Neo
+  - Malgun Gothic
+  - Noto Sans CJK KR
+  - Arial
+  background: {r: 0.0039, g: 0.0275, b: 0.0392, a: 1.0}
+  nebulaViolet: {r: 0.12, g: 0.42, b: 0.62, a: 0.45}
+  nebulaPink: {r: 0.10, g: 0.50, b: 0.55, a: 0.35}
+  nebulaOrange: {r: 1, g: 0.62, b: 0.30, a: 0.22}
+  nebulaViolet2: {r: 0.20, g: 0.50, b: 0.75, a: 0.30}
+  ringViolet: {r: 0.45, g: 0.80, b: 0.90, a: 0.22}
+  ringPink: {r: 0.55, g: 0.85, b: 0.85, a: 0.20}
+  ringOrange: {r: 1, g: 0.70, b: 0.40, a: 0.16}
+  star: {r: 0.93, g: 0.97, b: 1, a: 0.65}
+  bgShift: 0.6
+  bgBaseTint: 0.06
+  bgTransition: 1.2
+  pulseScale: 0.07
+  pulseBrighten: 0.35
+  idlePulse: 0.4
+  resultDim: {r: 0.0039, g: 0.0275, b: 0.039, a: 0.72}
+  resultCard: {r: 0.02, g: 0.09, b: 0.13, a: 1.0}
+  resultBorder: {r: 0.16, g: 0.40, b: 0.52, a: 1.0}
+  failColor: {r: 1.0, g: 0.60, b: 0.45, a: 1.0}
+  starOn: {r: 1.0, g: 0.82, b: 0.52, a: 1.0}
+  starOff: {r: 0.10, g: 0.22, b: 0.28, a: 1.0}
+  floorFill: {r: 0, g: 0, b: 0, a: 0}
+  floorBorder: {r: 0.09, g: 0.27, b: 0.36, a: 1.0}
+  wallFill: {r: 0.004, g: 0.03, b: 0.04, a: 0.92}
+  wallMark: {r: 0.14, g: 0.36, b: 0.46, a: 1.0}
+  goalFill: {r: 0.08, g: 0.26, b: 0.34, a: 1.0}
+  accent: {r: 1.0, g: 0.72, b: 0.38, a: 1.0}
+  pathStart: {r: 1.0, g: 0.72, b: 0.38, a: 1.0}
+  pathMid: {r: 1.0, g: 0.80, b: 0.50, a: 1.0}
+  pathEnd: {r: 1.0, g: 0.95, b: 0.85, a: 1.0}
+  repeatPathColor: {r: 0.55, g: 0.86, b: 0.92, a: 1.0}
+  visitedBlend: 0.45
+  currentBlend: 0.6
+  playerBody: {r: 1.0, g: 0.97, b: 0.90, a: 1.0}
+  playerShine: {r: 1, g: 1, b: 1, a: 0.9}
+  lightDuration: 0.9
+  lightGlowAlpha: 0.85
+  lightGlowSpread: 2.6
+  lightColorWhiten: 0.35
+  lightFlash: 0.6
+  textPrimary: {r: 0.94, g: 0.97, b: 1.0, a: 1.0}
+  textMuted: {r: 0.55, g: 0.70, b: 0.78, a: 1.0}
+  buttonFill: {r: 0.03, g: 0.10, b: 0.14, a: 1.0}
+  buttonBorder: {r: 0.16, g: 0.40, b: 0.52, a: 1.0}
+  buttonIcon: {r: 0.94, g: 0.97, b: 1.0, a: 1.0}
+  playFill: {r: 1.0, g: 0.78, b: 0.45, a: 1.0}
+  playIcon: {r: 0.004, g: 0.03, b: 0.04, a: 1.0}

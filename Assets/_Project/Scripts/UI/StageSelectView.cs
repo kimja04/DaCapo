@@ -126,6 +126,10 @@ namespace Dacapo
             {
                 Dacapo.Story.DiveHandoff.Pending = false;
                 arriving = true; arriveT = 0f;
+                StageSelection.ReturningFrom = -1;
+                // 방금 깬 조각이 밝아지는 연출은 맵이 다 다가온 뒤에 시작하도록 늦춘다
+                for (int i = 0; i < pieces.Count; i++) if (pieces[i].delay > 0f) pieces[i].delay += 2.4f;
+                assembleDelay += 2.4f;
                 letter.localScale = Vector3.one * ArriveFrom;
                 arriveGroup = letter.gameObject.AddComponent<CanvasGroup>();
                 arriveGroup.alpha = 0f;

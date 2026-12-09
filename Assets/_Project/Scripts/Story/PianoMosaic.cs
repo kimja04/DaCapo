@@ -15,6 +15,7 @@ namespace Dacapo.Story
             public Vector2 pos, size, scatter;
             public Color color, accent;   // accent: 알파가 있으면 조각 한가운데에 사진 썸네일처럼 색 조각이 한 겹 더 얹힌다
             public float delay, phase;
+            public bool late;           // 카메라가 앞으로 나아간 뒤에야 나타나는 조각 (처음 모양에는 보이지 않는다)
             public float z, zOff;       // 깊이(카메라에서 멀수록 큼), 처음 모일 때 더 뒤에서 날아오는 거리
         }
 
@@ -198,6 +199,50 @@ namespace Dacapo.Story
                     zOff = 900f + 2200f * (float)rnd.NextDouble(),
                     delay = (float)rnd.NextDouble() * 2.2f, phase = (float)rnd.NextDouble() * 6.283f,
                 });
+            }
+            return m;
+        }
+
+        /// <summary>화면에 이미 있는 점(직사각형)들을 그대로 조각으로 삼는다. 카메라가 제자리일 때는 화면과 똑같이 보이고, 앞으로 나아가면 깊이에 따라 흩어진다.</summary>
+        public static PianoMosaic FromScreen(List<Tile> dots, int photoCount, int seed = 5)
+        {
+            var m = new PianoMosaic { worldSize = new Vector2(1920f, 1080f) };
+            var rnd = new System.Random(seed);
+            Vector2 sum = Vector2.zero;
+            foreach (var d in dots)
+            {
+                var t = d;
+                t.scatter = Vector2.zero;
+                t.z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble());
+                t.zOff = 0f; t.delay = 0f; t.phase = (float)rnd.NextDouble() * 6.283f;
+                m.tiles.Add(t);
+                sum += t.pos;
+            }
+            m.center = dots.Count > 0 ? sum / dots.Count : Vector2.zero;
+            // 앞으로 나아갈 때 공간이 비어 보이지 않도록, 처음 화면에는 보이지 않다가 나아가면서 나타나는 조각을 더 뿌린다
+            if (dots.Count > 0)
+            {
+                for (int n = 0; n < 1400; n++)
+                {
+                    var src = dots[rnd.Next(dots.Count)];
+                    float gx = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;
+                    float gy = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;
+                    var col = src.color; col.a = Mathf.Lerp(0.25f, 0.8f, (float)rnd.NextDouble());
+                    float s = Mathf.Lerp(0.8f, 1.8f, (float)rnd.NextDouble());
+                    m.tiles.Add(new Tile
+                    {
+                        pos = m.center + new Vector2(gx * 330f, gy * 190f), size = src.size * s, color = col, late = true,
+                        z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble()), phase = (float)rnd.NextDouble() * 6.283f,
+                    });
+                }
+            }
+            // 사진 자리: 가운데 근처에서 좌우로 번갈아 (읽는 순서는 왼쪽에서 오른쪽)
+            for (int q = 0; q < photoCount; q++)
+            {
+                // 첫 사진은 카메라가 미끄러져 가는 쪽(오른쪽)에, 그다음부터 좌우로 번갈아
+                float x = (q % 2 == 0 ? 1f : -1f) * 230f;
+                float y = m.center.y + (q % 2 == 0 ? 36f : -36f);
+                m.slots.Add(new PhotoSlot { pos = new Vector2(x, y), size = new Vector2(34f, 48f), z = CardZ(q) });
             }
             return m;
         }

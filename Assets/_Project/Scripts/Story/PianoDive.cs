@@ -29,6 +29,8 @@ namespace Dacapo.Story
         PianoTileCloud cloudFar, cloudNear;
         Image cover;
         Text title;
+        Text caption;
+        float captionTarget, captionAlpha;
         float titleBase;
         float tileFade = 1f;
         PianoMosaic mosaic;
@@ -48,12 +50,61 @@ namespace Dacapo.Story
         public static readonly Color TileColor = new Color(0.82f, 0.85f, 0.94f, 1f);
 
         /// <summary>pageIds 순서대로 사진을 보여 주고, 끝나면 onDone 을 부른다 (화면은 이미 어둡게 가라앉은 상태)</summary>
-        public static PianoDive Play(IList<string> pageIds, Action onDone)
+        /// <param name="intro">true 면 피아노와 이름이 먼저 나오고 화면을 누르면 시작한다 (프롤로그).
+        /// false 면 지금 화면 위로 조각들이 서서히 나타나며 곧바로 첫 사진으로 들어간다 (스테이지를 깬 뒤의 이야기).</param>
+        public static PianoDive Play(IList<string> pageIds, Action onDone, bool intro = true)
         {
             var go = new GameObject("PianoDive");
             var d = go.AddComponent<PianoDive>();
-            d.pageIds = pageIds; d.onDone = onDone;
+            d.pageIds = pageIds; d.onDone = onDone; d.intro = intro;
             return d;
+        }
+        bool intro = true;
+        Image bgImg;
+        List<PianoMosaic.Tile> screenDots;
+        static readonly List<Image> sourceDots = new List<Image>();      // 조각으로 옮겨 간 원래 화면의 점들 (겹쳐 보이지 않게 숨긴다; 스테이지 완료 화면)
+
+        /// <summary>
+        /// 지금 화면에 떠 있는 별 조각들(완료 화면의 별점·숫자·편지 조각·배경 별)이 그대로 조각이 되어, 그 안으로 들어가며 사진을 본다.
+        /// 끝나면 어두워졌다가 onDone (보통 스테이지 맵으로 이동) 을 부른다.
+        /// </summary>
+        public static PianoDive PlayFromScreen(IList<string> pageIds, Action onDone)
+        {
+            var dots = CollectScreenDots();
+            var go = new GameObject("PianoDive");
+            var d = go.AddComponent<PianoDive>();
+            d.pageIds = pageIds; d.onDone = onDone; d.intro = false; d.screenDots = dots;
+            return d;
+        }
+
+        /// <summary>화면에 보이는 점(이름이 D 또는 Dust 인 사각형 그림)을 캔버스 좌표(가운데 원점, 위가 +y)의 조각으로 모은다</summary>
+        static List<PianoMosaic.Tile> CollectScreenDots()
+        {
+            var list = new List<PianoMosaic.Tile>();
+            sourceDots.Clear();
+            var corners = new Vector3[4];
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (canvas.renderMode != RenderMode.ScreenSpaceOverlay || !canvas.isRootCanvas) continue;
+                var root = (RectTransform)canvas.transform;
+                foreach (var img in canvas.GetComponentsInChildren<Image>(false))
+                {
+                    if (img.name != "D" && img.name != "Dust") continue;
+                    var cr = img.canvasRenderer;
+                    float a = img.color.a * cr.GetAlpha() * cr.GetInheritedAlpha();
+                    if (a < 0.06f || !img.enabled) continue;
+                    img.rectTransform.GetWorldCorners(corners);
+                    var p0 = (Vector2)root.InverseTransformPoint(corners[0]);
+                    var p2 = (Vector2)root.InverseTransformPoint(corners[2]);
+                    var size = new Vector2(Mathf.Abs(p2.x - p0.x), Mathf.Abs(p2.y - p0.y));
+                    var pos = (p0 + p2) * 0.5f;
+                    if (size.x < 0.5f || Mathf.Abs(pos.x) > 1000f || Mathf.Abs(pos.y) > 580f) continue;
+                    var c = img.color; c.a = Mathf.Clamp01(a);
+                    list.Add(new PianoMosaic.Tile { pos = pos, size = size, color = c });
+                    sourceDots.Add(img);
+                }
+            }
+            return list;
         }
 
         // ------------------------------------------------------------------ 화면 만들기
@@ -67,23 +118,27 @@ namespace Dacapo.Story
                 es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().AssignDefaultActions();
             }
             var canvas = UiFactory.CreateCanvas();
+            canvas.sortingOrder = 5000;                      // 다른 화면(스테이지 완료 화면 등) 위에 올라오도록
             canvas.transform.SetParent(transform, false);
             root = (RectTransform)canvas.transform;
 
             var bg = UiFactory.Img("Bg", root, BackgroundView.DepthGradient(Navy), Color.white);   // 스테이지 맵 배경과 같은 깊은 남색 그라데이션
             UiFactory.Stretch(bg.rectTransform); bg.raycastTarget = false;
+            bgImg = bg;
 
             var piano = Resources.Load<Texture2D>("Piano/piano");
             if (piano == null) Debug.LogWarning("PianoDive: Resources/Piano/piano.png 가 없어 임시 모양으로 보여 줍니다. 피아노 그림을 그 자리에 넣어 주세요.");
-            mosaic = PianoMosaic.Build(piano, pageIds.Count);
+            mosaic = screenDots != null ? PianoMosaic.FromScreen(screenDots, pageIds.Count) : PianoMosaic.Build(piano, pageIds.Count);
 
             cloudFar = NewCloud("TilesFar");
             cloudFar.tiles = mosaic.tiles;
+            cloudFar.assemble = screenDots == null;
 
             var cardsRt = UiFactory.Rect("Cards", root);
             cardsRt.anchorMin = cardsRt.anchorMax = cardsRt.pivot = new Vector2(0.5f, 0.5f);
             cardsRt.sizeDelta = Vector2.zero;
-            for (int i = 0; i < pageIds.Count && i < mosaic.slots.Count; i++)
+            // 먼 사진이 아래, 가까운 사진이 위에 그려지도록 먼 것(뒤 번호)부터 만든다 (안 그러면 뒤 사진이 앞 사진 위로 비쳐 보인다)
+            for (int i = Mathf.Min(pageIds.Count, mosaic.slots.Count) - 1; i >= 0; i--)
             {
                 var slot = mosaic.slots[i];
                 var tex = Resources.Load<Texture2D>("StoryPhotos/" + pageIds[i]);
@@ -99,9 +154,12 @@ namespace Dacapo.Story
                 c.raw.texture = tex; c.raw.color = new Color(1f, 1f, 1f, 0f); c.raw.raycastTarget = false;
                 cards.Add(c);
             }
+            cards.Reverse();                  // 사진 번호 순서로 되돌린다
 
             cloudNear = NewCloud("TilesNear");
             cloudNear.tiles = mosaic.tiles;
+            cloudNear.assemble = screenDots == null;
+            if (screenDots != null) cloudFar.reveal = cloudNear.reveal = 0f;      // 뒤에 가려진 별은 슬라이드가 시작될 때까지 보이지 않는다
 
             // 게임 이름: 화면 아래에 가로로 꽉 차는 큰 이탤릭 세리프 (레퍼런스의 큰 이름)
             var tr = UiFactory.Rect("Title", root);
@@ -120,10 +178,39 @@ namespace Dacapo.Story
             title.color = new Color(1f, 1f, 1f, 0f);
             tr.gameObject.AddComponent<PianoTitleGradient>();
 
+            // 사진 아래 한 줄 자막 (사진에 가까이 도착하면 떠오르고, 다음 사진으로 넘어갈 때 사라진다)
+            var cr = UiFactory.Rect("Caption", root);
+            cr.anchorMin = cr.anchorMax = new Vector2(0.5f, 0f);
+            cr.pivot = new Vector2(0.5f, 0f);
+            cr.anchoredPosition = new Vector2(0f, 26f);
+            cr.sizeDelta = new Vector2(1800f, 60f);
+            caption = cr.gameObject.AddComponent<Text>();
+            caption.font = StoryFonts.Myeongjo;
+            caption.fontSize = 34;
+            caption.alignment = TextAnchor.LowerCenter;
+            caption.horizontalOverflow = HorizontalWrapMode.Overflow;
+            caption.verticalOverflow = VerticalWrapMode.Overflow;
+            caption.raycastTarget = false;
+            caption.color = new Color(0.82f, 0.85f, 0.94f, 0f);
+            cr.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0.02f, 0.9f);
+
             cover = UiFactory.Img("Cover", root, null, Navy);
             UiFactory.Stretch(cover.rectTransform); cover.raycastTarget = false;
 
             cam = Vector3.zero;
+            if (!intro)
+            {
+                cover.color = new Color(Navy.r, Navy.g, Navy.b, 0f);   // 지금 화면 위로 서서히
+                bgImg.color = new Color(1f, 1f, 1f, 0f);
+                tileFade = screenDots != null ? 1f : 0f;              // 화면의 점은 처음부터 그 자리에 그대로
+                for (int i = 0; i < cards.Count; i++) cards[i].alpha = 0f;
+            }
+            if (screenDots != null)
+            {
+                // 점은 같은 자리의 조각이 이어받으므로, 원래 점은 지금 바로 숨긴다 (아니면 새로 모이는 점과 겹쳐 글씨가 깨져 보인다)
+                foreach (var im in sourceDots) if (im != null) im.enabled = false;
+                sourceDots.Clear();
+            }
             StartCoroutine(Run());
         }
 
@@ -214,7 +301,17 @@ namespace Dacapo.Story
             // 1) 어둠 속에서 조각들이 깊은 곳에서 날아와 피아노가 되고, 이름이 올라온다.
             float t = 0f;
             const float Build = 5.0f;
-            while (t < Build)
+            while (!intro && t < (screenDots != null ? 0.7f : 1.0f))
+            {
+                // 스테이지 뒤 이야기: 지금 화면 위로 조각이 서서히 나타난다 (이미 모여 있는 채로)
+                t += Time.deltaTime;
+                float f = Smooth(0f, 1f, t / (screenDots != null ? 0.7f : 1.0f));
+                bgImg.color = new Color(1f, 1f, 1f, f);
+                if (screenDots == null) tileFade = f;
+                for (int i = 0; i < cards.Count; i++) cards[i].alpha = screenDots != null ? 0f : f;   // 화면의 점으로 시작할 땐 사진이 아직 보이지 않는다
+                yield return null;
+            }
+            while (intro && t < Build)
             {
                 t += Time.deltaTime;
                 cover.color = new Color(Navy.r, Navy.g, Navy.b, 1f - Smooth(0f, 0.9f, t));
@@ -223,8 +320,27 @@ namespace Dacapo.Story
                 for (int i = 0; i < cards.Count; i++) cards[i].alpha = pa;
                 yield return null;
             }
+            // 화면의 점으로 시작한 경우: 평면으로 보이던 화면 뒤에 별이 깊이 흩어져 있었음을 카메라가 옆으로 미끄러지며 보여 준다
+            if (screenDots != null)
+            {
+                cloudFar.reveal = cloudNear.reveal = 0f;
+                float st = 0f; const float Slide = 2.2f;
+                while (st < Slide)
+                {
+                    st += Time.deltaTime;
+                    float u = Mathf.Clamp01(st / Slide);
+                    float e = u * u * (3f - 2f * u);
+                    cam = new Vector3(260f * e, 0f, 40f * e);
+                    cloudFar.reveal = cloudNear.reveal = Smooth(0.02f, 0.7f, u);
+                    for (int i = 0; i < cards.Count; i++) cards[i].alpha = Smooth(0.3f, 0.9f, u);
+                    yield return null;
+                }
+                cloudFar.reveal = cloudNear.reveal = 1f;
+                for (int i = 0; i < cards.Count; i++) cards[i].alpha = 1f;
+            }
             // 화면을 누를 때까지 가만히 숨 쉬듯 기다린다
-            while (!Pressed()) yield return null;
+            while (intro && !Pressed()) yield return null;
+            tileFade = 1f;
 
             // 2) 사진 한 장씩: 조각들 사이를 지나 가까이 가고, 누르면 다음 사진으로 날아간다
             int count = Mathf.Min(cards.Count, pageIds.Count);
@@ -234,8 +350,10 @@ namespace Dacapo.Story
                 bool first = i == 0;
                 yield return Fly(CardCam(i), first ? 3.1f : 2.5f, u =>
                 {
-                    if (first) titleBase = 1f - Smooth(0f, 0.4f, u);
+                    if (first && intro) titleBase = 1f - Smooth(0f, 0.4f, u);
                 });
+                caption.text = StoryCaptions.Get(pageIds[i]);
+                captionTarget = 1f;
                 float wait = 0f; bool advanced = false;
                 while (!advanced)
                 {
@@ -245,6 +363,7 @@ namespace Dacapo.Story
                     if (kb != null && kb.escapeKey.wasPressedThisFrame) { skip = true; advanced = true; }
                     yield return null;
                 }
+                captionTarget = 0f;
             }
 
             // 3) 마지막 사진을 지나 계속 앞으로 날아가 곧바로 스테이지 맵으로 이어진다 (되돌아오지 않는다)
@@ -274,7 +393,7 @@ namespace Dacapo.Story
         {
             time += Time.deltaTime;
             if (cloudFar == null) return;
-            float ct = time - 0.7f;
+            float ct = time - 0.7f + (intro ? 0f : 6f);
             cloudFar.time = ct; cloudNear.time = ct;
             cloudFar.cam = cam; cloudNear.cam = cam;
             cloudFar.alphaMul = tileFade; cloudNear.alphaMul = tileFade;
@@ -283,6 +402,11 @@ namespace Dacapo.Story
             cloudNear.depthMax = focusD;      // 사진보다 앞에 있는 조각 (카드를 가리며 지나간다)
             cloudFar.SetVerticesDirty(); cloudNear.SetVerticesDirty();
 
+            if (caption != null)
+            {
+                captionAlpha = Mathf.MoveTowards(captionAlpha, captionTarget, Time.deltaTime * (captionTarget > 0f ? 1.6f : 4f));
+                var cc = caption.color; cc.a = captionAlpha; caption.color = cc;
+            }
             if (title != null)
             {
                 title.color = new Color(1f, 1f, 1f, titleBase);

@@ -13,6 +13,7 @@ namespace Dacapo.Story
     {
         public List<PianoMosaic.Tile> tiles;
         public float time, alphaMul = 1f;
+        public float reveal = 1f;       // 0~1: 뒤에 가려져 있던 조각(late)이 드러난 정도
         public Vector3 cam;                 // 카메라 위치 (x, y 는 월드, z 는 앞으로 나아간 거리)
         public bool assemble = true;        // 처음에 깊은 곳에서 날아와 모이는 움직임
         public bool flat;                   // 별: 투영하지 않고 화면에 고정
@@ -66,7 +67,9 @@ namespace Dacapo.Story
 
                 float tw = 0.82f + 0.18f * Mathf.Sin(time * 1.7f + t.phase);
                 var c = t.color;
-                c.a = Mathf.Clamp01(c.a * e * tw * alphaMul * extra);
+                float lateK = t.late ? reveal : 1f;
+                if (lateK <= 0.003f) continue;
+                c.a = Mathf.Clamp01(c.a * e * tw * alphaMul * extra * lateK);
                 int v = vh.currentVertCount;
                 vh.AddVert(new Vector3(p.x - hx, p.y - hy), c, Vector2.zero);
                 vh.AddVert(new Vector3(p.x - hx, p.y + hy), c, Vector2.zero);
