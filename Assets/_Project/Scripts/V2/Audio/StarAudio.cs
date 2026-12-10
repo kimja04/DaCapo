@@ -129,7 +129,7 @@ namespace Dacapo.V2
             var player = new GameObject("FragmentSong_" + stage.fragmentSong.name);
             player.transform.SetParent(transform, false);
             fragments = player.AddComponent<FragmentSongPlayer>();
-            bool ok = fragments.Init(stage.fragmentSong);
+            bool ok = fragments.Init(stage.fragmentSong, map.Budget);
             if (stage.soundPack != null)
             {
                 packs.Clear(); packs.Add(stage.soundPack);

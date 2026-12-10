@@ -170,8 +170,8 @@ namespace Dacapo.V2.EditorTools
                 var stage = AssetDatabase.LoadAssetAtPath<StarStage>(AssetDatabase.GUIDToAssetPath(guid));
                 if (stage == null || stage.fragmentSong != song) continue;
                 bool used = stage.musicMode == StageMusicMode.Fragments;
-                Line(!used || stage.budget == count, "스테이지 " + stage.name + ": " + (used ? "조각 재생 모드" : "곡은 연결됐지만 사운드 팩 모드") +
-                    ", 예산 " + stage.budget + (stage.budget == count ? "" : " (조각 수와 다름)"));
+                Line(!used || stage.budget >= count, "스테이지 " + stage.name + ": " + (used ? "조각 재생 모드" : "곡은 연결됐지만 사운드 팩 모드") +
+                    ", 예산 " + stage.budget + (stage.budget > count ? " (앞부분 반복)" : stage.budget < count ? " (곡 끝까지 재생되지 않음)" : ""));
             }
             return problems;
         }

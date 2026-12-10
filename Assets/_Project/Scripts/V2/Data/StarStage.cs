@@ -78,7 +78,7 @@ namespace Dacapo.V2
         [Tooltip("조각 재생 모드의 곡 (Assets/_Project/Audio/Songs/곡이름/)")]
         public FragmentSong fragmentSong;
         [Tooltip("정답 경로. 플레이어의 행동과 비교해 벗어난 걸음 수를 셉니다 (F1 정보 줄, 조각 재생 모드의 경로 이탈 효과). " +
-                 "예: ← ← ↑ → 붙임↓ 글리← ↓  (아이템: 붙임 글리 당김 + 화살표, 다카포 도돌이 복귀). 비우면 세지 않음")]
+                 "예: ← ↑ 붙임↓ 글리←← 당김←↓↓ 다카포 도돌이 복귀. 화살표를 여러 개 쓰면 도착 칸까지 비교합니다. 비우면 세지 않음")]
         public string answerRoute = "";
 
         [Header("코드 배치 (docs/prototype-v2.md 5장)")]
@@ -136,13 +136,11 @@ namespace Dacapo.V2
                 if (fragmentSong == null) Debug.Log($"[{name}] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 대신 재생합니다.", this);
                 else if (!fragmentSong.IsPlayable)
                     Debug.Log($"[{name}] Fragment Song '{fragmentSong.name}'에 비어 있는 음원 칸이 있어 사운드 팩으로 대신 재생합니다.", this);
-                if (fragmentSong != null && fragmentSong.Count != budget)
-                    Debug.LogWarning($"[{name}] 조각 수({fragmentSong.Count})와 예산({budget})이 다릅니다. 조각 번호 = 쓴 예산입니다.", this);
+                if (fragmentSong != null && fragmentSong.Count > budget)
+                    Debug.LogWarning($"[{name}] 조각 수({fragmentSong.Count})가 예산({budget})보다 많아 곡의 끝까지 재생되지 않습니다.", this);
             }
             var answer = AnswerRoute.Parse(answerRoute);
             if (answer.Problem != null) Debug.LogWarning($"[{name}] Answer Route: {answer.Problem}", this);
-            else if (!answer.IsEmpty && musicMode == StageMusicMode.Fragments && fragmentSong != null && answer.Count > fragmentSong.Count)
-                Debug.LogWarning($"[{name}] Answer Route 걸음({answer.Count})이 조각 수({fragmentSong.Count})보다 많습니다.", this);
             if (!string.IsNullOrWhiteSpace(chordLayout))
             {
                 int[,] d; string problem, note;

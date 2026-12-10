@@ -71,6 +71,7 @@ namespace Dacapo.V2
         FragmentSong song;
         AudioClip introClip;
         AudioClip[] clips = new AudioClip[0];
+        int fragmentCount;
         readonly List<AudioClip> created = new List<AudioClip>();
         AudioSource introSource;
         StemGain introGain;
@@ -171,11 +172,12 @@ namespace Dacapo.V2
 
         // ---------------- 준비 ----------------
 
-        public bool Init(FragmentSong fragmentSong)
+        public bool Init(FragmentSong fragmentSong, int stageBudget = 0)
         {
             song = fragmentSong;
             failed = true;
             if (song == null) { Debug.LogWarning("FragmentSongPlayer: 곡(FragmentSong)이 비어 있습니다."); return false; }
+            fragmentCount = Math.Max(song.Count, stageBudget);
             if (song.intro == null || song.drumsLoop == null || song.Count == 0)
             {
                 Debug.LogWarning("FragmentSongPlayer: 곡 '" + song.name + "'에 인트로·드럼·조각 중 비어 있는 것이 있습니다.", song);
@@ -420,11 +422,12 @@ namespace Dacapo.V2
         /// <summary>무작위 단계: number번 대신 울릴 다른 조각 (번호는 그대로 두고 소리만 바꿈). 고를 수 없으면 null</summary>
         AudioClip RandomClipInstead(int number)
         {
+            int expectedIndex = FragmentIndex(number);
             int last = clips.Length - 1;
             int pool = song.offRoute.randomExcludesLast ? last : clips.Length;   // 0 ~ pool-1 에서 고름
             var choices = new List<int>();
-            for (int i = 0; i < pool; i++) if (i != number - 1 && i != lastRandomIndex) choices.Add(i);
-            if (choices.Count == 0) for (int i = 0; i < pool; i++) if (i != number - 1) choices.Add(i);
+            for (int i = 0; i < pool; i++) if (i != expectedIndex && i != lastRandomIndex) choices.Add(i);
+            if (choices.Count == 0) for (int i = 0; i < pool; i++) if (i != expectedIndex) choices.Add(i);
             if (choices.Count == 0) return null;
             lastRandomIndex = choices[random.Next(choices.Count)];
             return clips[lastRandomIndex];
@@ -721,7 +724,19 @@ namespace Dacapo.V2
         }
 
         /// <summary>number번 조각의 선행 시작 길이(초)</summary>
-        double PickupSeconds(int number) { return song.PickupBeatsOf(number) * beat; }
+        // 더 긴 스테이지에는 필요한 만큼 앞 구절을 덧붙이고 원곡 순서로 돌아와 마지막 조각으로 마무리합니다.
+        int FragmentIndex(int number)
+        {
+            int extra = fragmentCount - clips.Length;
+            if (number > extra) return number - extra - 1;
+            return (number - 1) % Math.Max(1, clips.Length - 1);
+        }
+
+        double PickupSeconds(int number)
+        {
+            if (number < 1 || number > fragmentCount) return 0.0;
+            return song.PickupBeatsOf(FragmentIndex(number) + 1) * beat;
+        }
 
         /// <summary>
         /// 조각 number를 예약합니다. downbeat = 이 조각이 차지하는 격자 경계(정박), start = 파일 0초를 울릴 시각
@@ -730,14 +745,14 @@ namespace Dacapo.V2
         void Commit(int number, double downbeat, double start, int offSteps = 0, ItemKind? item = null, AudioClip clipOverride = null)
         {
             lastDownbeat = downbeat;
-            if (number < 1 || number > clips.Length) return;   // 예산이 조각 수보다 많은 스테이지: 소리 없이 박만 씀
+            if (number < 1 || number > fragmentCount) return;
             bool game = replayPhase == ReplayPhase.None;
             var off = song.offRoute;
             int level = game && off != null ? (forcedLevel >= 0 ? forcedLevel : off.LevelOf(offSteps)) : 0;
             var tier = off != null ? off.TierOf(level) : null;
             var clip = clipOverride;
             if (clip == null && level >= 4) clip = RandomClipInstead(number);
-            if (clip == null) clip = clips[number - 1];
+            if (clip == null) clip = clips[FragmentIndex(number)];
             // 앞 조각은 짧게 줄인다 (붙임줄 조각은 길게 = 꼬리가 길게 울림)
             foreach (var other in voices)
                 if (other.number != 0 && other.end > start) FadeVoice(other, start, other.handover > 0 ? other.handover : song.handoverFadeSeconds);
@@ -918,7 +933,7 @@ namespace Dacapo.V2
         public bool BeginReplay(int count, Action<double> started, Action ended)
         {
             if (!ready || replayPhase != ReplayPhase.None) return false;
-            replayCount = Math.Min(Math.Max(0, count), clips.Length);
+            replayCount = Math.Min(Math.Max(0, count), fragmentCount);
             replayStarted = started; replayEnded = ended;
             // 빠른 완주: 마지막 걸음의 조각 말고도 아직 안 울린 조각이 있으면(플레이어가 음악보다 앞섬)
             // 대기열을 비우고 울리던 조각을 짧게 줄인 뒤 바로 다시 듣기. 아니면 지금처럼 마지막 조각이 다 울린 뒤
@@ -982,7 +997,7 @@ namespace Dacapo.V2
                 Commit(replayNext, at, Math.Max(fileStart, now + audioLead));
                 if (replayNext == replayCount)
                 {
-                    var last = clips[replayNext - 1];
+                    var last = clips[FragmentIndex(replayNext)];
                     replayEnd = Math.Max(fileStart, now + audioLead) + last.samples / (double)last.frequency;
                     replayDrumFadeAt = Math.Max(at, replayEnd - song.replayDrumFadeSeconds);
                 }
@@ -1029,7 +1044,7 @@ namespace Dacapo.V2
             if (song == null) return "조각 재생: 곡 없음";
             if (failed) return "조각 재생: 음원 문제로 소리 없음 (" + song.name + ")";
             if (!ready) return "조각 재생: 불러오는 중";
-            return "조각 재생: " + song.name + "  ·  조각 " + requested + " / " + clips.Length + (queue.Count > 0 ? " (대기 " + queue.Count + ")" : "") +
+            return "조각 재생: " + song.name + "  ·  조각 " + requested + " / " + fragmentCount + (queue.Count > 0 ? " (대기 " + queue.Count + ")" : "") +
                 "  ·  조각 " + song.PlayBeats + "+" + song.fragmentTailBeats + "박, 격자 " + song.gridBeats + "박" + (moodLevel > 0 ? "  ·  이탈 효과 " + MoodLevelName(moodLevel) : "") + (forcedLevel >= 0 ? "  ·  F2 강제 " + forcedLevel + "단계" : "");
         }
 

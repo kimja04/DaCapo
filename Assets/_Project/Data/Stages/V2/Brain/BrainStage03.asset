@@ -29,6 +29,9 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: ce1f4077d519e403cba71a99a2ea8d82, type: 2}
   sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  musicMode: 1
+  fragmentSong: {fileID: 11400000, guid: cdb56740fca07df4791e155fad442ba6, type: 2}
+  answerRoute: "↑ ← ↓ ↓ ↓ 도돌이 ← ← ← ← ↓ 복귀 ↓ → → ↑ → → 붙임→ 글리↑↑↑↑↑ ← ← ← ← 붙임← ← ← ← ←"
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86810
   chordLayout: 
