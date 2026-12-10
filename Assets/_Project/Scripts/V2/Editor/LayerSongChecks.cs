@@ -66,10 +66,30 @@ namespace Dacapo.V2.EditorTools
             if (audible == 0) log.AppendLine("  참고: 처음부터 들리는 스템이 없습니다 (첫 체크포인트까지 무음)");
             if (first > 0)
             {
-                double bars = (first - song.firstBeatSeconds) / bar;
-                bool whole = System.Math.Abs(bars - System.Math.Round(bars)) < 0.01;
-                Line(whole, "반복 길이 " + first.ToString("F3") + "초 = " + bars.ToString("0.###") + "마디" +
-                    (whole ? "" : " (마디로 딱 안 떨어짐. 반복될 때 박이 튈 수 있으니 마디 단위로 잘라 주세요)"));
+                double fileBars = (first - song.firstBeatSeconds) / bar;
+                log.AppendLine("  파일 " + first.ToString("F3") + "초 = " + fileBars.ToString("0.###") + "마디");
+                if (song.loopStartBar > 1) Line(song.BarStartSeconds(song.loopStartBar) < first, "반복 시작 " + song.loopStartBar + "마디가 파일 안에 있음");
+                if (song.loopEndBar > 0)
+                {
+                    Line(song.loopEndBar > song.loopStartBar, "반복 끝 " + song.loopEndBar + "마디 > 반복 시작 " + song.loopStartBar + "마디");
+                    Line(song.BarStartSeconds(song.loopEndBar) <= first + 0.001, "반복 끝 " + song.loopEndBar + "마디 첫 박(" +
+                        song.BarStartSeconds(song.loopEndBar).ToString("F3") + "초)이 파일 길이 이하");
+                }
+                double start, loopStart, loopEnd;
+                song.Region(first, out start, out loopStart, out loopEnd);
+                double loopBars = (loopEnd - loopStart) / bar;
+                bool whole = System.Math.Abs(loopBars - System.Math.Round(loopBars)) < 0.01;
+                Line(whole, "반복 " + loopStart.ToString("F3") + " ~ " + loopEnd.ToString("F3") + "초 = " + loopBars.ToString("0.###") + "마디" +
+                    (whole ? "" : " (마디로 딱 안 떨어짐. 반복될 때 박이 튈 수 있으니 Loop End Bar를 적거나 마디 단위로 잘라 주세요)"));
+                if (song.leadInBars > 0)
+                {
+                    bool fits = song.loopStartBar - song.leadInBars >= 1;
+                    Line(fits, "시작 구간 " + song.leadInBars + "마디: " + start.ToString("F3") + "초부터 재생, " + loopStart.ToString("F3") + "초(" +
+                        song.loopStartBar + "마디 첫 박)에 잠금 해제, 카운트다운 " + song.countdownBeats + "박" +
+                        (fits ? "" : " (반복 시작 마디보다 길어 파일 처음부터 재생)"));
+                }
+                if (song.loopSeamLeadSeconds > 0)
+                    log.AppendLine("  반복 이음매: 박보다 " + song.loopSeamLeadSeconds.ToString("0.###") + "초 앞에서 " + song.loopCrossfadeSeconds.ToString("0.###") + "초 겹쳐 바꿈");
             }
             return problems;
         }
@@ -109,6 +129,12 @@ namespace Dacapo.V2.EditorTools
             var normalize = so.FindProperty("m_Normalize") ?? so.FindProperty("normalize");
             if (normalize != null && normalize.boolValue)
                 line(false, "  " + clip.name + ": Normalize가 켜져 있습니다 (스템 사이 음량 균형이 바뀜). 끄세요");
+            else line(true, "  " + clip.name + ": Normalize 꺼짐");
+            var s = importer.defaultSampleSettings;
+            // 시작 구간·반복은 파일 중간 위치에서 재생을 시작한다. Streaming + 압축(Vorbis 등)이면 그 위치가 정확하지 않을 수 있음
+            bool exact = s.loadType != AudioClipLoadType.Streaming || s.compressionFormat == AudioCompressionFormat.PCM;
+            line(exact, "  " + clip.name + ": " + s.loadType + " / " + s.compressionFormat +
+                (exact ? "" : " (Streaming이면 Compression Format을 PCM으로. 스템끼리 어긋나지 않게)"));
         }
     }
 }

@@ -43,6 +43,12 @@ namespace Dacapo
         /// <summary>메인 음악이 완전히 줄어드는 dspTime. 이 시각 전에 스테이지 음악을 시작하지 말 것. 꺼져 있으면 -∞</summary>
         public static double QuietAtDsp { get { return instance != null ? instance.quietAt : double.NegativeInfinity; } }
 
+        /// <summary>씬 전환이 시작될 때 (SceneChanging). 인자 = 가는 씬. 스테이지 음악(StarAudio)이 이때 페이드아웃을 시작한다</summary>
+        public static event System.Action<string> Leaving;
+
+        /// <summary>스테이지에서 나갈 때 스테이지 음악 페이드아웃 시간(초). 설정이 없으면 1.5</summary>
+        public static float StageMusicFadeOutSeconds { get { return instance != null && instance.cfg != null ? instance.cfg.stageMusicFadeOutSeconds : 1.5f; } }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -111,6 +117,7 @@ namespace Dacapo
         /// </summary>
         public static void SceneChanging(string targetScene)
         {
+            Leaving?.Invoke(targetScene);
             if (instance == null) return;
             instance.RequestTransitionPage();
             instance.Apply(targetScene, false);

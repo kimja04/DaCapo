@@ -22,7 +22,7 @@ namespace Dacapo.V2
     /// - 다시 듣기: 울리던 조각이 다 끝나기를 기다린 뒤 드럼을 0박부터 다시 시작하고 조각 1~N을 연주 박 간격으로 잇습니다.
     /// AudioSource.pitch는 바꾸지 않습니다.
     /// </summary>
-    public sealed class FragmentSongPlayer : MonoBehaviour
+    public sealed class FragmentSongPlayer : MonoBehaviour, ICountdownSource
     {
         const double StartDelay = 0.3;      // 처음 시작·드럼 재시작 예약 여유
         const double CommitWindow = 0.12;   // 조각 시각을 확정하는 시점 (오디오 지연 + 이만큼 전)

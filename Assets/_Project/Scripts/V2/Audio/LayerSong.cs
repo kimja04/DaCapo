@@ -39,6 +39,22 @@ namespace Dacapo.V2
         [Header("스템 (모두 같은 길이, 동시에 시작해 계속 반복)")]
         public List<Stem> stems = new List<Stem>();
 
+        [Header("시작 구간과 반복 (마디 번호는 1부터, 첫 박 위치 기준)")]
+        [Tooltip("반복을 시작할 마디. 두 바퀴째부터는 이 마디 첫 박부터 이어집니다. 1이면 파일 처음부터")]
+        [Min(1)] public int loopStartBar = 1;
+        [Tooltip("반복 끝 마디. 이 마디의 첫 박에 닿으면 반복 시작 마디로 돌아갑니다 (이 마디는 울리지 않음). 0이면 파일 끝")]
+        [Min(0)] public int loopEndBar = 0;
+        [Tooltip("시작 구간: 반복 시작 마디보다 이 마디 수만큼 앞에서 재생을 시작합니다 (처음 한 번만). " +
+                 "이 동안 화면에 카운트다운을 띄우고 입력을 잠그며, 반복 시작 마디 첫 박에서 잠금을 풉니다. 0이면 시작 구간 없음(잠금 없음)")]
+        [Min(0)] public int leadInBars = 0;
+        [Tooltip("시작 구간 끝에 띄울 카운트다운 박 수 (4면 마지막 4박에 4, 3, 2, 1)")]
+        [Min(0)] public int countdownBeats = 4;
+        [Tooltip("반복 이음매를 박보다 이만큼(초) 앞에 둡니다. 반복 시작 박 바로 앞에 당겨 치는 음이 있을 때 (Caravan 피아노 72ms → 0.09). " +
+                 "두 바퀴째에도 그 음이 잘리지 않습니다. 박자 격자는 그대로")]
+        [Range(0f, 0.5f)] public float loopSeamLeadSeconds = 0f;
+        [Tooltip("반복 이음매에서 앞 바퀴와 다음 바퀴를 겹쳐 바꾸는 시간(초)")]
+        [Range(0.002f, 0.05f)] public float loopCrossfadeSeconds = 0.01f;
+
         [Header("스템을 켜고 끌 때")]
         [Tooltip("스템을 켤 때 다음 마디 첫 박부터 이 마디 수 동안 키웁니다 (0.5 = 반 마디)")]
         [Range(0.05f, 4f)] public float fadeInBars = 0.5f;
@@ -58,6 +74,22 @@ namespace Dacapo.V2
 
         public double BeatSeconds { get { return 60.0 / bpm; } }
         public double BarSeconds { get { return BeatSeconds * Mathf.Max(1, beatsPerBar); } }
+
+        /// <summary>n마디 첫 박의 음원 위치(초)</summary>
+        public double BarStartSeconds(int bar) { return firstBeatSeconds + (bar - 1) * BarSeconds; }
+
+        /// <summary>
+        /// 재생 구간 (초). fileSeconds = 스템 길이.
+        /// start = 처음 재생 위치(시작 구간 포함), loopStart·loopEnd = 반복 구간, 시작 구간 끝(잠금 해제) = loopStart
+        /// </summary>
+        public void Region(double fileSeconds, out double start, out double loopStart, out double loopEnd)
+        {
+            loopStart = loopStartBar <= 1 ? 0.0 : System.Math.Min(BarStartSeconds(loopStartBar), fileSeconds);
+            loopEnd = loopEndBar > 0 ? System.Math.Min(BarStartSeconds(loopEndBar), fileSeconds) : fileSeconds;
+            if (loopEnd <= loopStart + 0.01) { loopStart = 0.0; loopEnd = fileSeconds; }   // 잘못 적었으면 파일 전체
+            int startBar = loopStartBar - System.Math.Max(0, leadInBars);
+            start = leadInBars <= 0 ? loopStart : startBar <= 1 ? 0.0 : BarStartSeconds(startBar);
+        }
 
         /// <summary>재생할 수 있는지: 스템이 하나 이상이고, 모든 스템에 이름과 음원이 있음</summary>
         public bool IsPlayable

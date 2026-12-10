@@ -21,6 +21,8 @@ namespace Dacapo
         [Min(0f)] public float returnFadeInSeconds = 2f;
         [Tooltip("튜토리얼·스테이지에 들어갈 때 페이드아웃(초). 스테이지 음악은 이 페이드가 끝난 뒤 시작")]
         [Min(0.05f)] public float fadeOutSeconds = 1.5f;
+        [Tooltip("스테이지에서 나가는 화면 전환(목차로·맵 선택 등)이 시작될 때 스테이지 음악을 줄여 멈추는 시간(초). 메인 음악은 도착한 화면에서 페이드인")]
+        [Min(0.05f)] public float stageMusicFadeOutSeconds = 1.5f;
         [Tooltip("다시 틀 때 멈췄던 위치부터 (끄면 반복 시작 위치부터)")]
         public bool resumeFromStop = true;
 

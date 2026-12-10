@@ -83,8 +83,8 @@ namespace Dacapo.V2
         /// <summary>조각 재생 모드인지 (스테이지의 musicMode = Fragments이고 곡이 있음)</summary>
         public bool FragmentMode { get { return fragments != null; } }
         public FragmentSongPlayer Fragments { get { return fragments; } }
-        /// <summary>인트로 동안 이동을 잠글지 (조각 재생 모드만)</summary>
-        public bool InputLocked { get { return fragments != null && fragments.InputLocked; } }
+        /// <summary>인트로·시작 구간 동안 이동을 잠글지 (조각 재생 모드의 인트로, 악기 층 모드의 시작 구간)</summary>
+        public bool InputLocked { get { return (fragments != null && fragments.InputLocked) || (layers != null && layers.InputLocked); } }
         /// <summary>박마다 1에서 0으로 줄어드는 값 (화면 박동)</summary>
         public float Pulse { get { return fragments != null ? fragments.Pulse : layers != null ? layers.Pulse : backing != null ? backing.Pulse : 0f; } }
         /// <summary>격자 박(조각 재생: 조각이 시작될 수 있는 박, 악기 층: 마디 첫 박)에서만 1에서 0으로 줄어드는 값. 그 밖의 모드는 0</summary>
@@ -110,6 +110,8 @@ namespace Dacapo.V2
 
         public bool Init(StarStage starStage)
         {
+            MenuAudio.Leaving -= OnLeaving;
+            MenuAudio.Leaving += OnLeaving;
             stage = starStage;
             map = stage.Map;
             settings = stage.sound;
@@ -801,8 +803,24 @@ namespace Dacapo.V2
             }
         }
 
+        /// <summary>
+        /// 화면 전환이 시작됨 (목차로·맵 선택 등, MenuAudio.SceneChanging): 스테이지 음악·효과음 물체를 씬 밖으로 넘겨
+        /// Stage Music Fade Out Seconds(메인 음악 설정, 1.5초) 동안 줄이고 멈춘다. 씬이 바뀔 때까지 기다리지 않음
+        /// </summary>
+        void OnLeaving(string targetScene)
+        {
+            MenuAudio.Leaving -= OnLeaving;
+            var objects = new List<GameObject>();
+            foreach (Transform child in transform)
+                if (child.GetComponentInChildren<AudioSource>(true) != null) objects.Add(child.gameObject);
+            StageMusicFadeOut.Begin(objects, MenuAudio.StageMusicFadeOutSeconds, source);
+            source = null;   // 넘겼으니 여기서 정리하지 않음
+            Debug.Log("[스테이지 음악] 화면 전환 → " + MenuAudio.StageMusicFadeOutSeconds.ToString("0.##") + "초 페이드아웃 (" + targetScene + ")");
+        }
+
         void OnDestroy()
         {
+            MenuAudio.Leaving -= OnLeaving;
             if (source != null) source.Dispose();
             if (puzzle != null) puzzle.Changed -= SyncFragments;
             if (checkpoints != null) checkpoints.Reached -= OnCheckpoint;

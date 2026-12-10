@@ -4,19 +4,19 @@ using UnityEngine.UI;
 namespace Dacapo.V2
 {
     /// <summary>
-    /// 조각 재생 모드의 인트로 카운트다운 (docs/sound-design.md "조각 재생 모드").
+    /// 인트로 카운트다운 (조각 재생 모드의 인트로, 악기 층 모드의 시작 구간. docs/sound-design.md).
     /// 인트로 끝 countdownBeats박 동안 맵 가운데에 4, 3, 2, 1을 박에 맞춰 띄웁니다. 시각은 FragmentSongPlayer의 오디오 시계를 따릅니다.
     /// 숫자는 캐릭터 박자 가이드(StarBoardView.Guide)와 같은 박·같은 곡선으로 뜁니다. 캐릭터는 인트로 내내 박을 표시하므로 카운트다운 뒤에도 끊기지 않습니다.
     /// 카운트다운이 끝나고 이동 잠금이 풀리면 스스로 사라집니다.
     /// </summary>
     public sealed class IntroCountdown : MonoBehaviour
     {
-        FragmentSongPlayer player;
+        ICountdownSource player;
         Text label;
         RectTransform labelRect;
         Color color;
 
-        public static IntroCountdown Create(RectTransform area, FragmentSongPlayer player, StageTheme theme)
+        public static IntroCountdown Create(RectTransform area, ICountdownSource player, StageTheme theme)
         {
             var root = UiFactory.Rect("IntroCountdown", area);
             UiFactory.Stretch(root);
@@ -35,7 +35,7 @@ namespace Dacapo.V2
 
         void Update()
         {
-            if (player == null) { Destroy(gameObject); return; }
+            if (player == null || (player is Object o && o == null)) { Destroy(gameObject); return; }
             float phase;
             int n = player.CountdownNumber(out phase);
             if (n <= 0)
