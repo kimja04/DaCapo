@@ -97,6 +97,7 @@ namespace Dacapo
 
         /// <summary>엔딩으로 넘어가는 연출을 이미 봤는지 (다섯 조각을 다 깬 직후 한 번만 자동으로 나온다). 진행과 같이 게임을 켠 동안만 기억</summary>
         public static bool EndingSeen { get; set; }
+        internal static bool RouteSoundHintSeen { get; set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetAll()
@@ -105,6 +106,7 @@ namespace Dacapo
             Array.Clear(bestStars, 0, bestStars.Length);
             StageSelection.JustCleared = -1;
             EndingSeen = false;
+            RouteSoundHintSeen = false;
         }
     }
 }

@@ -86,7 +86,7 @@ namespace Dacapo.V2
         [Tooltip("인트로와 조각 (기본 Master/Melody). 경로 이탈 필터·볼륨이 이 그룹의 믹서에 걸립니다")]
         public AudioMixerGroup fragmentsGroup;
 
-        [Header("경로 이탈 효과 (스테이지의 Answer Route와 비교, 조각이 울릴 때 적용)")]
+        [Header("경로 이탈 효과 (스테이지의 Answer Route와 비교)")]
         public OffRouteEffect offRoute = new OffRouteEffect();
 
         [Header("아이템 효과 (그 걸음의 조각이 울릴 때 Melody 그룹에 적용)")]
@@ -125,7 +125,7 @@ namespace Dacapo.V2
     /// 경로 이탈 효과 (docs/sound-design.md "경로 이탈 효과"). 정답 경로에서 벗어난 걸음 수에 따라 단계를 나눕니다.
     ///  1단계(1걸음): 살짝 먹먹하게 / 2단계(2걸음): 더 먹먹하게 + 8분음표 끊김(게이트) 가끔
     ///  3단계(3걸음): 끊김 더 잦게 + 불협화음 효과음 섞기 / 4단계(4걸음 이상): 엉뚱한 조각 + 끊김 + 불협화음
-    /// 필터·볼륨은 그 걸음의 조각이 실제로 울리기 시작할 때 믹서에 적용하고, 끊김·불협화음은 그 조각을 예약할 때 같이 예약합니다.
+    /// 필터는 조각이 울릴 때, 볼륨은 이탈 걸음 수가 바뀔 때 믹서에 적용합니다. 끊김·불협화음은 조각과 함께 예약합니다.
     /// 믹서에 아래 이름의 노출 파라미터가 있어야 합니다 (DacapoMixer: Melody 그룹의 Lowpass Cutoff freq, Melody 볼륨).
     /// </summary>
     [System.Serializable]
@@ -140,11 +140,17 @@ namespace Dacapo.V2
         [Tooltip("이 걸음 수부터 4단계: 다음 순서 조각 대신 같은 곡의 다른 조각을 무작위로")]
         [Min(1)] public int randomFromSteps = 4;
 
+        [Header("멜로디 볼륨")]
+        [Tooltip("처음 경로에서 벗어났을 때 낮출 볼륨 (dB)")]
+        [Range(0f, 12f)] public float initialVolumeDropDb = 2f;
+        [Tooltip("이탈한 상태에서 한 걸음 더 갈 때마다 추가로 낮출 볼륨 (dB)")]
+        [Range(0f, 1f)] public float volumeDropPerStepDb = 0.5f;
+
         [Header("단계별 값")]
-        public OffRouteTier level1 = new OffRouteTier { cutoffHz = 3500f, volumeDb = -2f, gateChance = 0f, dissonanceChance = 0f };
-        public OffRouteTier level2 = new OffRouteTier { cutoffHz = 1500f, volumeDb = -3f, gateChance = 0.2f, dissonanceChance = 0f };
-        public OffRouteTier level3 = new OffRouteTier { cutoffHz = 1000f, volumeDb = -3.5f, gateChance = 0.4f, dissonanceChance = 0.5f };
-        public OffRouteTier level4 = new OffRouteTier { cutoffHz = 1000f, volumeDb = -3.5f, gateChance = 0.4f, dissonanceChance = 0.6f };
+        public OffRouteTier level1 = new OffRouteTier { cutoffHz = 3500f, gateChance = 0f, dissonanceChance = 0f };
+        public OffRouteTier level2 = new OffRouteTier { cutoffHz = 1500f, gateChance = 0.2f, dissonanceChance = 0f };
+        public OffRouteTier level3 = new OffRouteTier { cutoffHz = 1000f, gateChance = 0.4f, dissonanceChance = 0.55f };
+        public OffRouteTier level4 = new OffRouteTier { cutoffHz = 1000f, gateChance = 0.4f, dissonanceChance = 0.65f };
 
         [Header("끊김 (게이트)")]
         [Tooltip("끊긴 동안의 길이 (8분음표에 대한 비율). 1이면 8분음표 하나 통째로 무음")]
@@ -162,7 +168,7 @@ namespace Dacapo.V2
         public bool randomExcludesLast = true;
 
         [Header("전환")]
-        [Tooltip("단계가 바뀔 때 필터·볼륨이 옮겨 가는 시간(초). 너무 짧으면 '딱' 소리가 날 수 있음")]
+        [Tooltip("필터·볼륨이 새 값으로 옮겨 가는 시간(초). 너무 짧으면 '딱' 소리가 날 수 있음")]
         [Range(0.01f, 0.5f)] public float rampSeconds = 0.06f;
         [Tooltip("경로 위일 때 로우패스 값 (22000 = 필터 없음)")]
         [Range(200f, 22000f)] public float neutralCutoffHz = 22000f;
@@ -188,7 +194,11 @@ namespace Dacapo.V2
         }
 
         public float CutoffOf(int level) { var t = TierOf(level); return t != null ? t.cutoffHz : neutralCutoffHz; }
-        public float VolumeDbOf(int level) { var t = TierOf(level); return t != null ? t.volumeDb : 0f; }
+        public float VolumeDbForSteps(int offSteps)
+        {
+            if (!enabled || offSteps <= 0) return 0f;
+            return -(initialVolumeDropDb + (offSteps - 1) * volumeDropPerStepDb);
+        }
     }
 
     [System.Serializable]
@@ -196,8 +206,6 @@ namespace Dacapo.V2
     {
         [Tooltip("로우패스 (22000 = 필터 없음)")]
         [Range(200f, 22000f)] public float cutoffHz = 22000f;
-        [Tooltip("원래 볼륨에 더하는 값 (dB, 음수 = 작게)")]
-        [Range(-24f, 0f)] public float volumeDb;
         [Tooltip("8분음표마다 끊길 확률 (0 = 끊김 없음)")]
         [Range(0f, 1f)] public float gateChance;
         [Tooltip("조각마다 불협화음 효과음을 섞을 확률")]

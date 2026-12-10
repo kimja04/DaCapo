@@ -20,6 +20,7 @@ namespace Dacapo.V2
         StageTheme theme;
         StarStage stage;
         Text stars, moves, message, testInfo, finishLabel;
+        Text routeSoundHint;
         GameObject finishButton;
         Image finishFill;
         bool finishHighlight;
@@ -30,6 +31,21 @@ namespace Dacapo.V2
             var hud = new StarHud { theme = theme, stage = stage };
             if (theme.modernUi) hud.CreateModern(root, boardGrid);
             else hud.Create(root, stage);
+            if (!StageProgress.RouteSoundHintSeen && !stage.isItemLesson &&
+                stage.musicMode == StageMusicMode.Fragments && !string.IsNullOrWhiteSpace(stage.answerRoute) &&
+                stage.fragmentSong != null && stage.fragmentSong.IsPlayable && stage.fragmentSong.offRoute?.enabled == true)
+            {
+                hud.routeSoundHint = UiFactory.Label("RouteSoundHint", hud.message.transform,
+                    "멜로디가 먹먹해지거나 ‘띵’ 소리가 나면 잘못 가고 있는 거예요.",
+                    28, theme.textPrimary, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var line = hud.routeSoundHint.rectTransform;
+                line.anchorMin = new Vector2(0f, 0f);
+                line.anchorMax = new Vector2(1f, 0f);
+                line.pivot = new Vector2(0.5f, 1f);
+                line.sizeDelta = new Vector2(0f, 38f);
+                line.anchoredPosition = Vector2.zero;
+                StageProgress.RouteSoundHintSeen = true;
+            }
             return hud;
         }
 
@@ -213,6 +229,11 @@ namespace Dacapo.V2
 
         public void Render(StarPuzzle p, AimState aim)
         {
+            if (routeSoundHint != null && p.Records.Count > 0)
+            {
+                routeSoundHint.gameObject.SetActive(false);
+                routeSoundHint = null;
+            }
             if (modern != null) { RenderModern(p, aim); return; }
             stars.text = "★ " + p.Stars + " / " + p.StarsTotal;
             string big = ColorUtility.ToHtmlStringRGB(theme.PathColor(p.BudgetUsed / (float)Mathf.Max(1, p.Map.Budget)));

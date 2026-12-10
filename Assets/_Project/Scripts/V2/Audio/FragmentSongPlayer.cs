@@ -15,8 +15,8 @@ namespace Dacapo.V2
     ///   울리던 소리를 짧게 줄입니다. 조각은 하나도 빼지 않고 순서대로, 직전 조각 다음의 gridBeats박 경계에 시작합니다
     ///   (빨리 움직이면 대기열에 쌓이고 음악은 자기 속도로 따라감). 시각은 시작 직전에 확정합니다.
     ///   입력 허용 구간과 인트로 이어 붙이기는 대기열이 비어 있을 때(그 조각 하나뿐일 때)만 씁니다.
-    /// - 경로 이탈 효과: 조각마다 요청할 때의 벗어난 걸음 수를 기억했다가, 그 조각이 실제로 울리기 시작할 때
-    ///   믹서(조각 그룹)의 로우패스·볼륨을 그 단계로 옮깁니다. 무작위 단계면 다른 조각을 울립니다 (FragmentSong.offRoute).
+    /// - 경로 이탈 효과: 멜로디 볼륨은 현재 이탈 걸음 수에 따라 낮춥니다. 로우패스와 조각별 효과는
+    ///   조각을 요청했을 때의 이탈 단계로 적용합니다 (FragmentSong.offRoute).
     /// - 새 조각이 시작되면 앞 조각은 handoverFadeSeconds 동안 줄입니다. 멈추면 마지막 조각은 꼬리까지 울립니다.
     /// - 3ms 페이드인은 불러올 때 음원 데이터 복사본에 직접 넣습니다 (재생 시각과 무관하게 정확함).
     /// - 다시 듣기: 울리던 조각이 다 끝나기를 기다린 뒤 드럼을 0박부터 다시 시작하고 조각 1~N을 연주 박 간격으로 잇습니다.
@@ -114,7 +114,7 @@ namespace Dacapo.V2
         float moodFromCutoff, moodFromVolume, moodToCutoff, moodToVolume;
         double moodRampStart = double.NegativeInfinity;
         double moodAppliedStart = double.NaN;                // 마지막으로 단계를 적용한 조각의 시작 시각
-        int moodLevel;
+        int moodLevel, routeOffSteps;
         int forcedLevel = -1;                                // F2 디버그: 이탈 단계 강제 (-1 = 끔)
         double debugLogAt = double.NaN;                      // F2 뒤 믹서 값을 찍을 시각
         int lastRandomIndex = -1;
@@ -252,12 +252,26 @@ namespace Dacapo.V2
             if (moodVolumeOk) moodMixer.SetFloat(song.offRoute.volumeParameter, moodBaseVolume + moodVolume);
         }
 
-        void SetMoodLevel(int level, double now)
+        void SetMoodTarget(int level, double now)
         {
-            moodLevel = level;
             var fx = song.offRoute;
-            moodFromCutoff = moodCutoff; moodFromVolume = moodVolume;
-            moodToCutoff = fx.CutoffOf(level); moodToVolume = fx.VolumeDbOf(level);
+            float cutoff = fx.CutoffOf(level);
+            int offSteps = forcedLevel switch
+            {
+                1 => 1,
+                2 => fx.level2FromSteps,
+                3 => fx.level3FromSteps,
+                4 => fx.randomFromSteps,
+                _ => routeOffSteps,
+            };
+            float volume = fx.VolumeDbForSteps(offSteps);
+            if (level == moodLevel && cutoff == moodToCutoff && volume == moodToVolume) return;
+
+            moodLevel = level;
+            moodFromCutoff = moodCutoff;
+            moodFromVolume = moodVolume;
+            moodToCutoff = cutoff;
+            moodToVolume = volume;
             moodRampStart = now;
         }
 
@@ -265,16 +279,17 @@ namespace Dacapo.V2
         void UpdateMood(double now)
         {
             if (song.offRoute == null) return;
+            int level = moodLevel;
             Voice latest = null;
             foreach (var v in voices)
                 if (v != null && v.number != 0 && v.start <= now + 0.005 && (latest == null || v.start > latest.start)) latest = v;
             if (latest != null && latest.start != moodAppliedStart)
             {
                 moodAppliedStart = latest.start;
-                int level = forcedLevel >= 0 ? forcedLevel : song.offRoute.LevelOf(latest.offSteps);
-                if (level != moodLevel || moodToCutoff != song.offRoute.CutoffOf(level)) SetMoodLevel(level, now);
+                level = forcedLevel >= 0 ? forcedLevel : song.offRoute.LevelOf(latest.offSteps);
                 StartItemFx(latest.item, now);
             }
+            SetMoodTarget(level, now);
             UpdateItemFx(now);
             if (double.IsNegativeInfinity(moodRampStart) || moodMixer == null || !(moodCutoffOk || moodVolumeOk)) return;
             float k = Mathf.Clamp01((float)((now - moodRampStart) / Math.Max(0.001, song.offRoute.rampSeconds)));
@@ -302,7 +317,7 @@ namespace Dacapo.V2
                 foreach (var v in voices)
                     if (v != null && v.number != 0 && v.start <= now && v.start == moodAppliedStart) level = song.offRoute.LevelOf(v.offSteps);
             }
-            SetMoodLevel(level, now);
+            SetMoodTarget(level, now);
             Debug.Log("[조각 재생] F2 이탈 단계 강제: " + (forcedLevel < 0 ? "끔 (실제 단계 " + level + ")" : forcedLevel + "단계 " + MoodLevelName(forcedLevel)));
             debugLogAt = now + song.offRoute.rampSeconds + 0.05;
         }
@@ -628,6 +643,7 @@ namespace Dacapo.V2
         /// </summary>
         public void SyncTo(int count, int offSteps = 0, ItemKind? item = null)
         {
+            routeOffSteps = offSteps;
             count = Math.Max(0, count);
             if (count == requested) return;
             if (count > requested)
@@ -952,6 +968,7 @@ namespace Dacapo.V2
                 replayNext = 1;
                 replayEnd = double.PositiveInfinity;
                 replayDrumFadeAt = double.PositiveInfinity;
+                routeOffSteps = 0;
                 replayPhase = ReplayPhase.Playing;
                 replayStarted?.Invoke(replayStart);
                 return;
