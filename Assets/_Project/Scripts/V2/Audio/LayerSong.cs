@@ -55,6 +55,25 @@ namespace Dacapo.V2
         [Tooltip("반복 이음매에서 앞 바퀴와 다음 바퀴를 겹쳐 바꾸는 시간(초)")]
         [Range(0.002f, 0.05f)] public float loopCrossfadeSeconds = 0.01f;
 
+        [Header("템포 고정 아님 (녹음 연주처럼 템포가 변하는 곡: 마디 대신 초로)")]
+        [Tooltip("켜면 BPM·마디 대신 아래 초 값을 씁니다. 시작 구간·반복은 초, 스템은 체크포인트에서 바로 Free Fade In Seconds 동안 켜지고, " +
+                 "캐릭터 박자 가이드와 박에 맞춘 이동 연출은 꺼집니다. 위의 마디 칸(Loop Start/End Bar, Lead In Bars, Loop Seam Lead, Fade In/Out Bars)은 쓰지 않음")]
+        public bool freeTempo;
+        [Tooltip("입력 잠금을 푸는 시각(초). 보통 피아노가 처음 들어오는 시각")]
+        [Min(0f)] public float unlockSeconds;
+        [Tooltip("시작 구간 길이(초): 잠금 해제보다 이만큼 앞에서 재생 시작. 파일 처음보다 앞이면 그만큼 무음 뒤에 시작. 0이면 시작 구간·잠금 없음")]
+        [Min(0f)] public float leadInSeconds;
+        [Tooltip("카운트다운 한 박의 길이(초). 잠금 해제 근처의 실제 박 간격 (60 / 그 근처 BPM)")]
+        [Min(0.05f)] public float countdownBeatSeconds = 0.5f;
+        [Tooltip("반복 시작 위치(초). 두 바퀴째부터 여기서 이어짐. 반복 끝과 곡 형식상 같은 자리(프레이즈 경계), 소리가 조용한 곳")]
+        [Min(0f)] public float loopStartSeconds;
+        [Tooltip("반복 끝 위치(초). 여기서 반복 시작으로 넘어감. 0이면 파일 끝")]
+        [Min(0f)] public float loopEndSeconds;
+        [Tooltip("체크포인트·완주에서 스템을 켤 때 바로 이 시간(초) 동안 키움")]
+        [Range(0.05f, 8f)] public float freeFadeInSeconds = 1f;
+        [Tooltip("처음부터 다시 할 때 켜 둔 스템을 바로 이 시간(초) 동안 줄임")]
+        [Range(0.05f, 8f)] public float freeFadeOutSeconds = 1f;
+
         [Header("스템을 켜고 끌 때")]
         [Tooltip("스템을 켤 때 다음 마디 첫 박부터 이 마디 수 동안 키웁니다 (0.5 = 반 마디)")]
         [Range(0.05f, 4f)] public float fadeInBars = 0.5f;
@@ -80,8 +99,30 @@ namespace Dacapo.V2
 
         /// <summary>
         /// 재생 구간 (초). fileSeconds = 스템 길이.
-        /// start = 처음 재생 위치(시작 구간 포함), loopStart·loopEnd = 반복 구간, 시작 구간 끝(잠금 해제) = loopStart
+        /// start = 처음 재생 위치(시작 구간 포함, 템포 고정 아님이면 음수 = 그만큼 무음 뒤 시작), loopStart·loopEnd = 반복 구간,
+        /// unlock = 잠금 해제 위치 (마디 방식은 loopStart)
         /// </summary>
+        public void Region(double fileSeconds, out double start, out double unlock, out double loopStart, out double loopEnd)
+        {
+            if (freeTempo)
+            {
+                loopStart = System.Math.Min(loopStartSeconds, fileSeconds);
+                loopEnd = loopEndSeconds > 0 ? System.Math.Min(loopEndSeconds, fileSeconds) : fileSeconds;
+                if (loopEnd <= loopStart + 0.01) { loopStart = 0.0; loopEnd = fileSeconds; }
+                unlock = System.Math.Min(unlockSeconds, loopEnd);
+                start = leadInSeconds > 0 ? unlock - leadInSeconds : unlock;
+                return;
+            }
+            Region(fileSeconds, out start, out loopStart, out loopEnd);
+            unlock = loopStart;
+        }
+
+        /// <summary>시작 구간이 있는지 (카운트다운·입력 잠금)</summary>
+        public bool HasLeadIn { get { return freeTempo ? leadInSeconds > 0f : leadInBars > 0; } }
+
+        /// <summary>카운트다운 한 박(초)</summary>
+        public double CountdownBeat { get { return freeTempo ? countdownBeatSeconds : BeatSeconds; } }
+
         public void Region(double fileSeconds, out double start, out double loopStart, out double loopEnd)
         {
             loopStart = loopStartBar <= 1 ? 0.0 : System.Math.Min(BarStartSeconds(loopStartBar), fileSeconds);

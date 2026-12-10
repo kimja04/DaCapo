@@ -95,10 +95,11 @@ namespace Dacapo.V2
             get
             {
                 if (fragments != null && fragments.Song != null) return fragments.Song.beatGuide;
-                if (layers != null && layers.Song != null) return layers.Song.beatGuide;
+                if (layers != null && layers.Song != null) return layers.Song.freeTempo ? GuideOff : layers.Song.beatGuide;
                 return null;
             }
         }
+        static readonly BeatGuide GuideOff = new BeatGuide { enabled = false };   // 템포 고정 아님: 박자 가이드 끔
 
         // ---- 악기 층 모드 ----
         LayerSongPlayer layers;

@@ -12,18 +12,52 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3679cd712b9d4e2980c6fc4537b9e7c8, type: 3}
   m_Name: IWishIKnew_Stage5
   m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.LayerSong
-  bpm: 120
+  bpm: 207
   beatsPerBar: 4
   firstBeatSeconds: 0
-  stems: []
+  stems:
+  - name: Piano
+    clip: {fileID: 8300000, guid: 7eb2f7003f9a9554b98593f234f4e6fc, type: 3}
+    audibleAtStart: 1
+    volume: 1
+    group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  - name: Bass
+    clip: {fileID: 8300000, guid: 06baaada5be675544926f68a8d453e22, type: 3}
+    audibleAtStart: 1
+    volume: 1
+    group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  - name: Drums
+    clip: {fileID: 8300000, guid: be984d8cb86913c46a810f89cbf19694, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  - name: Brass
+    clip: {fileID: 8300000, guid: 93e1e67b099abf649b5af68de685ea56, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  loopStartBar: 1
+  loopEndBar: 0
+  leadInBars: 0
+  countdownBeats: 4
+  loopSeamLeadSeconds: 0
+  loopCrossfadeSeconds: 0.02
+  freeTempo: 1
+  unlockSeconds: 0.26
+  leadInSeconds: 3.429
+  countdownBeatSeconds: 0.3165
+  loopStartSeconds: 39.243
+  loopEndSeconds: 151.519
+  freeFadeInSeconds: 1
+  freeFadeOutSeconds: 1
   fadeInBars: 0.5
   fadeOutBars: 0.5
   enableAllOnClear: 1
   checkpointSfx: {fileID: 0}
   checkpointSfxVolume: 0.8
-  sfxGroup: {fileID: 0}
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   beatGuide:
-    enabled: 1
+    enabled: 0
     beatScale: 0.05
     accentScale: 0.05
     beatRing: 0.15

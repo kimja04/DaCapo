@@ -228,7 +228,7 @@
 | BrainStage05 | I Wish I Knew | Assets/_Project/Audio/Songs/IWishIKnew/IWishIKnew_Stage5.asset |
 - 세 곡 에셋은 빈 칸(스템 없음, BPM 120 임시)으로 만들어 각 스테이지의 Layer Song 칸에 연결만 해 둠.
   Music Mode는 아직 Fragments(Hot House 임시 곡) 그대로. 음원을 넣은 뒤 Music Mode를 Layers로 바꾼다
-- 2026-12-10 Caravan 음원 넣음, BrainStage03 = Layers (아래 "Caravan 값"). 4·5스테이지는 아직 빈 곡
+- 2026-12-10 Caravan 음원 넣음, BrainStage03 = Layers (아래 "Caravan 값"). 2026-12-11 4·5스테이지 음원 넣음, BrainStage04·05 = Layers, 템포 고정 아님 (아래)
 
 ### Caravan 값 (BrainStage03, 2026-12-10)
 - 파일: Audio/Songs/Caravan/Caravan_s03_Piano·Bass·drum·Brass.wav. 44.1kHz 16bit 스테레오, 모두 11,869,201샘플 = 269.143초
@@ -257,6 +257,36 @@
 - Loop Seam Lead Seconds: 이음매를 박보다 이만큼 앞에 둠. 반복 시작 박 바로 앞에 당겨 치는 음이 있을 때. 박자 격자(체크포인트의 다음 마디, 박자 가이드)는 그대로
 - 박자 격자는 음원 위치로 셈 (n마디 첫 박 = 첫 박 위치 + (n-1)마디). 시작 구간에서도 같은 격자
 - 점검 메뉴가 반복 구간이 파일 안인지, 마디로 떨어지는지, 시작 구간이 파일 처음보다 뒤인지, Streaming이면 PCM인지 확인
+
+### 템포 고정 아님 (곡 에셋 Free Tempo, 2026-12-11)
+- 녹음 연주처럼 템포가 변하는 곡용. 켜면 BPM·마디 대신 초 값을 씀 (BPM은 참고값)
+  - 시작 구간: Unlock Seconds(잠금 해제 = 보통 피아노가 처음 들어오는 시각)보다 Lead In Seconds 앞에서 재생 시작.
+    그 위치가 파일 처음보다 앞이면 그만큼 무음 뒤에 0초부터 재생
+  - 카운트다운: 잠금 해제 직전 Countdown Beats(4)박, 한 박 = Countdown Beat Seconds (잠금 해제 근처의 실제 박 간격)
+  - 반복: Loop Start Seconds ~ Loop End Seconds(0 = 파일 끝). 이 위치가 곧 이음매 (Loop Seam Lead 안 씀), Loop Crossfade Seconds만큼 겹쳐 바꿈
+  - 스템 켜기(체크포인트·완주): 마디를 기다리지 않고 바로 Free Fade In Seconds(1초). 처음부터 다시: Free Fade Out Seconds(1초)
+  - 캐릭터 박자 가이드 꺼짐, 박에 맞춘 이동 연출 꺼짐(보통 속도로 이동)
+- 박 분석 방법 (2026-12-11): 드럼+베이스+피아노 타격 세기로 박을 따라감(동적 계획법 박 추적). 같은 방법으로 Caravan 드럼은 140±0.3 BPM으로 고정이 맞게 나옴
+
+### I'll Close My Eyes 값 (BrainStage04, 2026-12-11)
+- 파일: Audio/Songs/IllCloseMyEyes/I'll close my eyes_s04_Piano·Bass·drum·Brass.wav. 44.1kHz 16bit 스테레오, 모두 13,226,820샘플 = 299.928초
+- 템포: 약 180 → 221 BPM으로 점점 빨라짐 (평균 약 208). 박 1,030개 = 32마디 코러스 8번(1,024박), 9코러스 첫 박(299.51초)에서 끝
+- 악기: 피아노·브라스 처음부터, 드럼 1.1초, 베이스 약 7초. 40마디(약 50~51초)에 브라스만 남는 브레이크
+- 피아노 첫 음 0.398초 → Unlock Seconds 0.398. 시작 박 간격 0.3355초(약 179 BPM) → Countdown Beat Seconds
+- Lead In Seconds 3.429 (Caravan 시작 구간 2마디와 같은 길이). 피아노가 파일 맨 앞이라 3.031초 무음 뒤 시작, 마지막 1.342초에 4·3·2·1
+- 반복 99.832 ~ 174.732초 (74.900초) = 81마디 ~ 145마디 첫 박 0.26초 앞 = 코러스 두 번(3코러스 17마디 ~ 5코러스 17마디, 8마디 프레이즈 경계).
+  이음매 양쪽 소리 -31dB / -28dB (주변 평균보다 약 10dB 작음). 템포는 약 200 → 208 BPM에서 넘어감
+- 스템: Piano·Bass 처음부터, Drums·Brass 음소거. 체크포인트 Step 14 Drums, Step 23 Brass
+
+### I Wish I Knew 값 (BrainStage05, 2026-12-11)
+- 파일: Audio/Songs/IWishIKnew/I_wish_I_know_s05_Piano·Bass·drum·Brass.wav. 44.1kHz 16bit 스테레오, 모두 6,698,087샘플 = 151.884초
+- 템포: 약 190 → 206 BPM (평균 약 204). 박 515개 = 32마디 코러스 4번(512박), 5코러스 첫 박(151.66초)의 마지막 음에서 끝
+- 악기: 네 악기 모두 처음부터. 32마디 끝(약 38.9초)에 짧은 쉼
+- 피아노 첫 음 0.260초 → Unlock Seconds 0.26. 시작 박 간격 0.3165초(약 190 BPM)
+- Lead In Seconds 3.429. 3.169초 무음 뒤 시작, 마지막 1.266초에 4·3·2·1
+- 반복 39.243 ~ 151.519초 (112.276초) = 33마디 ~ 129마디 첫 박 0.145초 앞 = 코러스 세 번(2~4코러스). 마지막 음 직전에 넘어감.
+  이음매 양쪽 소리 -25dB / -23dB. 템포는 약 206 → 198 BPM으로 넘어감
+- 스템: Piano·Bass 처음부터, Drums·Brass 음소거. 체크포인트 Step 13 Drums, Step 17 Brass
 - Music Mode가 Layers인데 곡이 비어 있거나 스템 칸이 하나라도 비면 사운드 팩으로 대신 재생 (F1 줄 앞에 "[악기 층 곡·음원 없음 → 사운드 팩]")
 
 ### 따라 하기 1: 곡 에셋 만들기

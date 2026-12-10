@@ -64,7 +64,30 @@ namespace Dacapo.V2.EditorTools
                 Import(s.clip, Line);
             }
             if (audible == 0) log.AppendLine("  참고: 처음부터 들리는 스템이 없습니다 (첫 체크포인트까지 무음)");
-            if (first > 0)
+            if (first > 0 && song.freeTempo)
+            {
+                // 템포 고정 아님: 초 단위
+                double start, unlock, loopStart, loopEnd;
+                song.Region(first, out start, out unlock, out loopStart, out loopEnd);
+                log.AppendLine("  템포 고정 아님: 파일 " + first.ToString("F3") + "초 (BPM " + song.bpm + "은 참고값, 박자 가이드·박 맞춘 이동 꺼짐)");
+                Line(song.loopStartSeconds < first, "반복 시작 " + song.loopStartSeconds.ToString("F3") + "초가 파일 안에 있음");
+                if (song.loopEndSeconds > 0)
+                    Line(song.loopEndSeconds > song.loopStartSeconds + 0.01 && song.loopEndSeconds <= first + 0.001,
+                        "반복 끝 " + song.loopEndSeconds.ToString("F3") + "초가 반복 시작보다 뒤, 파일 길이 이하");
+                log.AppendLine("  반복 " + loopStart.ToString("F3") + " ~ " + loopEnd.ToString("F3") + "초 = " + (loopEnd - loopStart).ToString("F3") + "초, 이음매 " +
+                    song.loopCrossfadeSeconds.ToString("0.###") + "초 겹쳐 바꿈");
+                if (song.HasLeadIn)
+                {
+                    double count = song.countdownBeats * song.countdownBeatSeconds;
+                    Line(count <= song.leadInSeconds + 0.001, "시작 구간 " + song.leadInSeconds.ToString("0.###") + "초: " + start.ToString("F3") + "초부터 재생" +
+                        (start < 0 ? " (" + (-start).ToString("F3") + "초 무음 뒤 0초부터)" : "") + ", " + unlock.ToString("F3") + "초에 잠금 해제, 카운트다운 " +
+                        song.countdownBeats + "박 × " + song.countdownBeatSeconds.ToString("0.###") + "초 = " + count.ToString("F3") + "초" +
+                        (count <= song.leadInSeconds + 0.001 ? "" : " (시작 구간보다 김)"));
+                    Line(unlock < loopEnd, "잠금 해제 시각이 반복 끝보다 앞");
+                }
+                log.AppendLine("  스템 켜기 " + song.freeFadeInSeconds.ToString("0.##") + "초 페이드인(바로), 처음부터 다시 " + song.freeFadeOutSeconds.ToString("0.##") + "초 페이드아웃");
+            }
+            else if (first > 0)
             {
                 double fileBars = (first - song.firstBeatSeconds) / bar;
                 log.AppendLine("  파일 " + first.ToString("F3") + "초 = " + fileBars.ToString("0.###") + "마디");

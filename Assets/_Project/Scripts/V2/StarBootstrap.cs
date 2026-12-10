@@ -141,7 +141,7 @@ namespace Dacapo.V2
             // 조각 재생 모드: 인트로 끝 4, 3, 2, 1 (맵은 보이고 이동만 잠금)
             if (audioOut.FragmentMode) IntroCountdown.Create(boardArea, audioOut.Fragments, theme);
             // 악기 층 모드: 시작 구간(Lead In Bars)이 있으면 그 끝에 같은 카운트다운
-            if (audioOut.LayerMode && audioOut.Layers.Song.leadInBars > 0) IntroCountdown.Create(boardArea, audioOut.Layers, theme);
+            if (audioOut.LayerMode && audioOut.Layers.Song.HasLeadIn) IntroCountdown.Create(boardArea, audioOut.Layers, theme);
 
             var puzzle = new StarPuzzle(map);
             audioOut.AttachPuzzle(puzzle);   // 조각 재생 모드: 쓴 예산에 조각 번호를 맞춤

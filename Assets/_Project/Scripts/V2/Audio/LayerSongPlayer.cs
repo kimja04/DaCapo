@@ -35,7 +35,7 @@ namespace Dacapo.V2
         AudioSource sfxSource;
         double audioLead = MinLead;
         double beat, bar, fileSeconds;
-        double startPos, loopStartPos, loopEndPos, seamLead, crossfade;   // 음원 위치(초)
+        double startPos, unlockPos, loopStartPos, loopEndPos, seamLead, crossfade;   // 음원 위치(초). startPos가 음수면 그만큼 무음 뒤 시작
         double origin = double.NaN;   // startPos가 울리는 dspTime
         int active;                   // 지금 울리는 소스 번호 (0, 1)
         int seamIndex;                // 다음 이음매 번호 (0 = 첫 바퀴 끝)
@@ -45,13 +45,14 @@ namespace Dacapo.V2
         public LayerSong Song { get { return song; } }
         public bool Ready { get { return !failed && !double.IsNaN(origin); } }
         /// <summary>박 격자를 쓸 수 있는지 (재생 예약됨)</summary>
-        public bool GridReady { get { return Ready; } }
-        public double BeatSeconds { get { return beat; } }
-        bool HasLeadIn { get { return song != null && song.leadInBars > 0; } }
+        public bool GridReady { get { return Ready && !Free; } }   // 템포 고정 아님: 박 격자 없음
+        public double BeatSeconds { get { return Free ? song.countdownBeatSeconds : beat; } }
+        bool Free { get { return song != null && song.freeTempo; } }
+        bool HasLeadIn { get { return song != null && song.HasLeadIn; } }
         double FirstLap { get { return loopEndPos - startPos; } }
         double LoopLength { get { return loopEndPos - loopStartPos; } }
         /// <summary>시작 구간이 끝나 입력 잠금이 풀리는 dspTime (시작 구간이 없으면 시작 시각)</summary>
-        public double UnlockAt { get { return origin + (loopStartPos - startPos); } }
+        public double UnlockAt { get { return origin + (unlockPos - startPos); } }
 
         /// <summary>시작 구간(카운트다운) 동안 true: 이동·아이템·R·완주를 받지 않는다. 음원 문제로 시작하지 못하면 false</summary>
         public bool InputLocked
@@ -76,9 +77,9 @@ namespace Dacapo.V2
             bar = song.BarSeconds;
             var first = song.stems[0].clip;
             fileSeconds = first.samples / (double)first.frequency;
-            song.Region(fileSeconds, out startPos, out loopStartPos, out loopEndPos);
+            song.Region(fileSeconds, out startPos, out unlockPos, out loopStartPos, out loopEndPos);
             crossfade = song.loopCrossfadeSeconds;
-            seamLead = Math.Min(song.loopSeamLeadSeconds, Math.Max(0.0, loopStartPos - crossfade));
+            seamLead = song.freeTempo ? 0.0 : Math.Min(song.loopSeamLeadSeconds, Math.Max(0.0, loopStartPos - crossfade));   // 템포 고정 아님: 반복 위치가 이미 이음매
             int bufferLength, bufferCount;
             AudioSettings.GetDSPBufferSize(out bufferLength, out bufferCount);
             int outputRate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
@@ -167,10 +168,19 @@ namespace Dacapo.V2
             foreach (var l in layers)
             {
                 var s = l.sources[0];
-                s.timeSamples = SampleAt(s.clip, startPos);
-                s.PlayScheduled(origin);
+                // 시작 위치가 파일 처음보다 앞이면(템포 고정 아님) 그만큼 늦게 0초부터
+                s.timeSamples = SampleAt(s.clip, Math.Max(0.0, startPos));
+                s.PlayScheduled(origin + Math.Max(0.0, -startPos));
             }
             active = 0; seamIndex = 0; seamScheduled = false;
+            if (Free)
+            {
+                Debug.Log("[악기 층] " + song.name + ": 스템 " + layers.Count + "개, 템포 고정 아님. 재생 시작 " + startPos.ToString("F3") + "초" +
+                    (startPos < 0 ? " (" + (-startPos).ToString("F3") + "초 무음 뒤 0초부터)" : "") +
+                    (HasLeadIn ? ", 잠금 해제 " + unlockPos.ToString("F3") + "초, 카운트다운 " + song.countdownBeats + "박 × " + song.countdownBeatSeconds.ToString("0.###") + "초" : "") +
+                    ", 반복 " + loopStartPos.ToString("F3") + "~" + loopEndPos.ToString("F3") + "초 (" + LoopLength.ToString("F3") + "초). 처음 들림: " + OnNames());
+                return;
+            }
             Debug.Log("[악기 층] " + song.name + ": 스템 " + layers.Count + "개, BPM " + song.bpm + ", " + song.beatsPerBar + "박자. 재생 시작 " +
                 startPos.ToString("F3") + "초" + (HasLeadIn ? " (시작 구간 " + song.leadInBars + "마디, 잠금 해제 " + loopStartPos.ToString("F3") + "초)" : "") +
                 ", 반복 " + loopStartPos.ToString("F3") + "~" + loopEndPos.ToString("F3") + "초 (" + (LoopLength / bar).ToString("0.##") + "마디)" +
@@ -234,7 +244,7 @@ namespace Dacapo.V2
         }
 
         /// <summary>after 이후 처음 오는 박 분할 경계 (divisions: 1 박, 2 8분음표, 4 16분음표). 이동 연출용</summary>
-        public double GridTime(double after, int divisions) { return NextBoundary(after, beat / Math.Max(1, divisions)); }
+        public double GridTime(double after, int divisions) { return Free ? after : NextBoundary(after, beat / Math.Max(1, divisions)); }
 
         /// <summary>박마다 1에서 0으로 줄어드는 값 (화면 박동)</summary>
         public float Pulse
@@ -242,7 +252,7 @@ namespace Dacapo.V2
             get
             {
                 double u;
-                if (!UnitsSince(beat, out u)) return 0f;
+                if (Free || !UnitsSince(beat, out u)) return 0f;   // 템포 고정 아님: 박 표시 없음
                 return Mathf.Pow(1f - (float)(u - Math.Floor(u)), 3f);
             }
         }
@@ -253,7 +263,7 @@ namespace Dacapo.V2
             get
             {
                 double u;
-                if (!UnitsSince(beat, out u)) return 0f;
+                if (Free || !UnitsSince(beat, out u)) return 0f;
                 int per = Math.Max(1, song.beatsPerBar);
                 double within = u - Math.Floor(u / per) * per;
                 return within < 1.0 ? Mathf.Pow(1f - (float)within, 3f) : 0f;
@@ -267,7 +277,8 @@ namespace Dacapo.V2
             if (!HasLeadIn || !Ready || song.countdownBeats <= 0) return 0;
             double now = AudioSettings.dspTime;
             if (now < origin) return 0;
-            double remaining = (UnlockAt - now) / beat;
+            double cb = song.CountdownBeat;
+            double remaining = (UnlockAt - now) / cb;
             if (remaining <= 0) return 0;
             int n = (int)Math.Ceiling(remaining - 1e-9);
             if (n > song.countdownBeats) return 0;
@@ -277,8 +288,10 @@ namespace Dacapo.V2
 
         // ---------------- 스템 켜고 끄기 ----------------
 
-        /// <summary>다음 마디 첫 박 (지금 + 오디오 지연 이후)</summary>
-        double NextBar() { return NextBoundary(AudioSettings.dspTime + audioLead, bar); }
+        /// <summary>스템을 켜고 끄기 시작할 시각: 다음 마디 첫 박 (지금 + 오디오 지연 이후). 템포 고정 아님이면 바로</summary>
+        double NextBar() { double t = AudioSettings.dspTime + audioLead; return Free ? t : NextBoundary(t, bar); }
+        double FadeIn { get { return Free ? song.freeFadeInSeconds : song.fadeInBars * bar; } }
+        double FadeOut { get { return Free ? song.freeFadeOutSeconds : song.fadeOutBars * bar; } }
 
         /// <summary>이름의 스템을 다음 마디 첫 박부터 페이드인. 이미 켜졌으면 그대로. 이름이 없으면 경고</summary>
         public void Enable(IEnumerable<string> names)
@@ -289,7 +302,7 @@ namespace Dacapo.V2
             {
                 int i = song.IndexOf(n);
                 if (i < 0) { Debug.LogWarning("LayerSongPlayer: 스템 '" + n + "'이 곡 '" + song.name + "'에 없습니다 (체크포인트의 Stems 칸 확인).", song); continue; }
-                SetOn(layers[i], true, at, song.fadeInBars * bar);
+                SetOn(layers[i], true, at, FadeIn);
             }
         }
 
@@ -298,7 +311,7 @@ namespace Dacapo.V2
         {
             if (failed) return;
             double at = NextBar();
-            foreach (var l in layers) SetOn(l, true, at, song.fadeInBars * bar);
+            foreach (var l in layers) SetOn(l, true, at, FadeIn);
         }
 
         /// <summary>처음 상태로: Audible At Start가 아닌 스템을 다음 마디 첫 박부터 줄임 (처음부터 다시 하기). 재생은 계속</summary>
@@ -306,7 +319,7 @@ namespace Dacapo.V2
         {
             if (failed) return;
             double at = NextBar();
-            foreach (var l in layers) SetOn(l, l.stem.audibleAtStart, at, (l.stem.audibleAtStart ? song.fadeInBars : song.fadeOutBars) * bar);
+            foreach (var l in layers) SetOn(l, l.stem.audibleAtStart, at, l.stem.audibleAtStart ? FadeIn : FadeOut);
         }
 
         void SetOn(Layer l, bool on, double at, double seconds)
@@ -343,7 +356,9 @@ namespace Dacapo.V2
             var parts = new List<string>();
             foreach (var l in layers) parts.Add(l.stem.name + (l.on ? " ●" : " ○"));
             string state = failed ? "  ※ 음원 문제로 소리 없음" : double.IsNaN(origin) ? "  (불러오는 중)" : "";
-            string region = "  ·  반복 " + (song.loopStartBar <= 1 ? "처음" : song.loopStartBar + "마디") + "~" + (song.loopEndBar > 0 ? song.loopEndBar + "마디" : "끝");
+            string region = Free
+                ? "  ·  템포 고정 아님, 반복 " + loopStartPos.ToString("0.###") + "~" + loopEndPos.ToString("0.###") + "초"
+                : "  ·  반복 " + (song.loopStartBar <= 1 ? "처음" : song.loopStartBar + "마디") + "~" + (song.loopEndBar > 0 ? song.loopEndBar + "마디" : "끝");
             return "악기 층: " + song.name + "  ·  " + string.Join("  ", parts) + region + state;
         }
 
