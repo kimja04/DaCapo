@@ -48,8 +48,17 @@ namespace Dacapo
         bool started;
         Vector2 par;
 
+        /// <summary>true 면 책상 시작 화면을 건너뛰고, 게임을 켜자마자 피아노 조각 인트로(컷신 씬)로 들어간다.</summary>
+        const bool SkipToPianoIntro = true;
+
         void Start()
         {
+            if (SkipToPianoIntro && !string.IsNullOrEmpty(cutsceneScene) && Application.CanStreamedLevelBeLoaded(cutsceneScene))
+            {
+                started = true;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(cutsceneScene);
+                return;
+            }
             if (Camera.main == null)
             {
                 var cam = new GameObject("Main Camera", typeof(Camera)).GetComponent<Camera>();
