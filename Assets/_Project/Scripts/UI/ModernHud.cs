@@ -12,8 +12,8 @@ namespace Dacapo
     /// 평소에는 맵과 "남은 박 테두리"만 보입니다.
     ///  - 남은 박: 맵을 감싸는 테두리 선이 한 박마다 줄어듭니다.
     ///  - 별 개수: 별을 먹는 순간, 왼쪽 빈 공간에 별들이 모여 "★ 7/12" 글자를 만들었다가 흩어집니다.
-    ///  - 버튼(되돌리기·처음부터·재생): Tab으로 켜고 끄는 동안(한 번 누르면 켜짐, 다시 누르면 꺼짐) 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
-    ///    그 상태에서 아이콘 자리를 클릭해도 되고, 평소처럼 Z / R / Space 키로도 같은 기능을 씁니다.
+    ///  - 버튼(처음부터·체크포인트로·재생): Tab으로 켜고 끄는 동안(한 번 누르면 켜짐, 다시 누르면 꺼짐) 오른쪽 빈 공간에 별들이 모여 아이콘이 됩니다.
+    ///    그 상태에서 아이콘 자리를 클릭해도 되고, 평소처럼 Shift+R / R / Space 키로도 같은 기능을 씁니다.
     ///  - 남은 이동(박): 별 개수 아래에 같은 방식으로 숫자가 나타납니다 (Tab으로 켜고 끄는 동안, 시작할 때, 남은 이동이 5 이하일 때).
     ///  - 처음 한 번만 오른쪽에 TAB 안내가 잠깐 나타납니다.
     /// </summary>
@@ -38,10 +38,10 @@ namespace Dacapo
             void Apply() { var c = text.color; c.a = baseAlpha * current; text.color = c; }
         }
 
-        static readonly IconKind[] IconKinds = { IconKind.Undo, IconKind.Restart, IconKind.Play };
-        static readonly string[] KeyNames = { "Z", "R", "Space" };
+        static readonly IconKind[] IconKinds = { IconKind.Restart, IconKind.Undo, IconKind.Play };   // 처음부터, 체크포인트로(되돌아가는 화살표), 완주
+        static readonly string[] KeyNames = { "Shift+R", "R", "Space" };
 
-        System.Action onUndo, onReset, onPlay;   // 아이콘 클릭 / Space 키가 부르는 동작 (StarHud가 연결)
+        System.Action onUndo, onReset, onPlay;   // 0번 = 처음부터, 1번 = 체크포인트로. 아이콘 클릭 / Space 키가 부르는 동작 (StarHud가 연결)
         RectTransform holderRect;
         RectTransform frame;        // v2: 맵(직사각형)을 따라가는 박 테두리와 좌우 자리. 비우면 기존 정방형 배치
         Image ringTrack;

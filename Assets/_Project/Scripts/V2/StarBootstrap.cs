@@ -143,6 +143,9 @@ namespace Dacapo.V2
 
             var puzzle = new StarPuzzle(map);
             audioOut.AttachPuzzle(puzzle);   // 조각 재생 모드: 쓴 예산에 조각 번호를 맞춤
+            // 체크포인트 (R로 돌아올 자리, 악기 층 모드의 스템 켜기). 모든 음악 모드에서 씀
+            var checkpoints = new CheckpointTracker(puzzle, stage);
+            audioOut.AttachCheckpoints(checkpoints);
             if (onLessonCompleted != null)
             {
                 void SaveWhenFinished()
@@ -155,7 +158,7 @@ namespace Dacapo.V2
             }
             if (onStageFinished != null || (fromStageSelect && !stage.isItemLesson))
             {
-                // 되돌리기로 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
+                // 체크포인트로 돌아가 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
                 bool wasFinished = false;
                 void ReportWhenFinished()
                 {
@@ -172,13 +175,15 @@ namespace Dacapo.V2
             if (fromStageSelect && !stage.isItemLesson && theme.modernUi)
             {
                 var complete = StageCompleteView.Create(root, boardArea, board, puzzle, audioOut, theme);
-                complete.RetryClicked += result.RaiseRetry;
+                complete.RestartClicked += result.RaiseRestart;
+                complete.CheckpointClicked += result.RaiseCheckpoint;
                 result.Modern = complete;
             }
 
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
             controller.SetItemInfo(itemInfo, itemGuide);
+            controller.SetCheckpoints(checkpoints);
         }
     }
 }

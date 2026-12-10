@@ -11,7 +11,7 @@ namespace Dacapo.V2
     ///  1) 내가 만든 곡: 맵 위 별자리(지나온 길)를 빛 하나가 처음부터 따라가며, 칸마다 그 코드를 박에 맞춰 다시 울린다. Space 나 클릭으로 건너뛴다.
     ///  2) 결과: 맵이 어두워지고, 배경 별이 모여 별점(★)과 모은 별 수를 만든다.
     ///  3) 이야기: 이 스테이지의 편지 조각이 별가루로 나타나 밝아진다. 팀원의 단서 문서 화면이 있으면(ShowDocuments) 그 뒤에 띄운다.
-    ///  4) 버튼: 다시 듣기(Space) · 다시 하기(R) · 목차로(Esc). 아이콘도 별 점으로 그린다.
+    ///  4) 버튼: 다시 듣기(Space, 악기 층 모드는 없음) · 체크포인트로(R) · 처음부터(Shift+R) · 목차로(Esc). 아이콘도 별 점으로 그린다.
     ///  목차로를 누르면 들어올 때의 워프를 거꾸로: 맵이 작아지며 별줄이 가운데로 빨려 들고, 선택 화면에서 그 조각 밖으로 빠져나온다.
     /// </summary>
     public sealed class StageCompleteView : MonoBehaviour
@@ -22,7 +22,13 @@ namespace Dacapo.V2
         /// </summary>
         public static Action<int, Action> ShowDocuments;
 
-        public event Action RetryClicked;
+        /// <summary>체크포인트로 (R)</summary>
+        public event Action CheckpointClicked;
+        /// <summary>처음부터 다시 하기 (Shift+R)</summary>
+        public event Action RestartClicked;
+
+        // 다시 듣기를 쓸 수 있는지 (악기 층 모드는 음악이 계속 흐르므로 없음. 지나온 길 그리기는 소리 없이 함)
+        bool CanReplay { get { return audioOut == null || audioOut.SupportsReplay; } }
 
         enum Phase { Off, Replay, Result, Documents, Leaving }
         Phase phase = Phase.Off;
@@ -149,7 +155,7 @@ namespace Dacapo.V2
             silentReplayEnd = double.PositiveInfinity;
             foreach (var f in flares) if (f != null) Destroy(f.gameObject);
             flares.Clear(); flareAge.Clear();
-            if (audioOut != null && audioOut.Ready)
+            if (audioOut != null && audioOut.Ready && audioOut.SupportsReplay)
                 audioOut.BeginReplay(puzzle, null, FinishReplay, SetReplayTimeline);
             else
                 StartSilentReplay();
@@ -291,13 +297,16 @@ namespace Dacapo.V2
             foreach (var p in edges) { pieceDots.Add(Dot(pieceEdges.transform, p, 3.6f, A(dust, 0.95f), false)); pieceDelay.Add((float)rnd.NextDouble() * 0.9f); }
             foreach (var p in writing) { pieceDots.Add(Dot(pieceWriting.transform, p, 2.9f, A(dust, 0.9f), false)); pieceDelay.Add(0.4f + (float)rnd.NextDouble() * 1.0f); }
 
-            // 버튼: 다시 듣기 · 다시 하기 · 목차로
+            // 버튼: 다시 듣기(악기 층 모드는 없음) · 체크포인트로 · 처음부터 · 목차로
             buttonsRoot = UiFactory.Rect("Buttons", layer);
             buttonsRoot.anchoredPosition = new Vector2(0f, -395f);
             buttonsGroup = buttonsRoot.gameObject.AddComponent<CanvasGroup>();
-            AddButton(-230f, ModernGlyphs.Icon(IconKind.Play, 46f), "다시 듣기  Space", () => StartReplay());
-            AddButton(0f, ModernGlyphs.Icon(IconKind.Restart, 46f), "다시 하기  R", () => RetryClicked?.Invoke());
-            AddButton(230f, Envelope(50f), "목차로  Esc", Leave);
+            bool replay = CanReplay;
+            float gap = 230f, x = -gap * (replay ? 1.5f : 1f);
+            if (replay) { AddButton(x, ModernGlyphs.Icon(IconKind.Play, 46f), "다시 듣기  Space", () => StartReplay()); x += gap; }
+            AddButton(x, ModernGlyphs.Icon(IconKind.Undo, 46f), "체크포인트로  R", () => CheckpointClicked?.Invoke()); x += gap;
+            AddButton(x, ModernGlyphs.Icon(IconKind.Restart, 46f), "처음부터  Shift+R", () => RestartClicked?.Invoke()); x += gap;
+            AddButton(x, Envelope(50f), "목차로  Esc", Leave);
             SetResultVisible(false);
         }
 
@@ -388,9 +397,9 @@ namespace Dacapo.V2
                 if (over && mouse.leftButton.wasPressedThisFrame) { MenuAudio.Click(); b.act(); return; }
             }
             if (!active || kb == null) return;
-            if (kb.spaceKey.wasPressedThisFrame) StartReplay();
+            if (kb.spaceKey.wasPressedThisFrame && CanReplay) StartReplay();
             else if (kb.escapeKey.wasPressedThisFrame) Leave();
-            // R(다시 하기)과 Z(되돌리기)는 StarController 가 이미 받는다
+            // R(체크포인트로)과 Shift+R(처음부터)은 StarController 가 이미 받는다
         }
 
         static List<Vector2> Envelope(float size)

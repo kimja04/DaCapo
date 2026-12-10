@@ -6,13 +6,15 @@ namespace Dacapo.V2
 {
     /// <summary>
     /// 프로토타입 v2 상단 HUD (기존 HudView와 별개).
-    /// [스테이지 이름 + 제목] ...... [완주하기] [되돌리기] [처음부터]  [별 n / 전체]  [남은 이동]
+    /// [스테이지 이름 + 제목] ...... [완주하기] [체크포인트로(R)] [처음부터(Shift+R)]  [별 n / 전체]  [남은 이동]
     /// 그 아래 줄: 왼쪽 테스트 정보, 가운데 상황 안내 (실패, 막힘, 나들이, 조준 안내)
     /// </summary>
     public sealed class StarHud
     {
-        public event Action UndoClicked;
-        public event Action ResetClicked;
+        /// <summary>체크포인트로 돌아가기 (R)</summary>
+        public event Action CheckpointClicked;
+        /// <summary>처음부터 다시 하기 (Shift+R)</summary>
+        public event Action RestartClicked;
         public event Action FinishClicked;
 
         const float BarHeight = 112f, SideMargin = 64f, TopMargin = 40f;
@@ -32,7 +34,7 @@ namespace Dacapo.V2
             if (theme.modernUi) hud.CreateModern(root, boardGrid);
             else hud.Create(root, stage);
             if (!StageProgress.RouteSoundHintSeen && !stage.isItemLesson &&
-                stage.musicMode == StageMusicMode.Fragments && !string.IsNullOrWhiteSpace(stage.answerRoute) &&
+                stage.musicMode == StageMusicMode.Fragments && stage.HasAnswerRoute &&
                 stage.fragmentSong != null && stage.fragmentSong.IsPlayable && stage.fragmentSong.offRoute?.enabled == true)
             {
                 hud.routeSoundHint = UiFactory.Label("RouteSoundHint", hud.message.transform,
@@ -120,10 +122,10 @@ namespace Dacapo.V2
         }
 
         // 모던 UI: 제목·별·남은 이동·버튼 줄을 만들지 않는다. 남은 박은 맵 테두리와 우측 상단 숫자, 별 개수는 별이 만드는 글씨,
-        // 되돌리기·처음부터·완주는 Tab을 누르면 모이는 아이콘(Z / R / Space)이 맡는다. 안내 줄만 남긴다.
+        // 처음부터·체크포인트로·완주는 Tab을 누르면 모이는 아이콘(Shift+R / R / Space)이 맡는다. 안내 줄만 남긴다.
         void CreateModern(RectTransform root, RectTransform boardGrid)
         {
-            modern = ModernHud.Create(root, theme, () => UndoClicked?.Invoke(), () => ResetClicked?.Invoke(), () => FinishClicked?.Invoke(), boardGrid);
+            modern = ModernHud.Create(root, theme, () => RestartClicked?.Invoke(), () => CheckpointClicked?.Invoke(), () => FinishClicked?.Invoke(), boardGrid);
 
             moves = UiFactory.Label("RemainingBeats", boardGrid != null ? boardGrid : root, "", 36,
                 theme.textPrimary, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -163,9 +165,9 @@ namespace Dacapo.V2
             Place(stars.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(220f, BarHeight), new Vector2(-320f, 0f));
 
             float x = -(320f + 220f + 24f);
-            IconButton(bar, "ResetButton", x, IconKind.Restart, () => ResetClicked?.Invoke());
+            IconButton(bar, "RestartButton", x, IconKind.Restart, () => RestartClicked?.Invoke());
             x -= BarHeight + 20f;
-            IconButton(bar, "UndoButton", x, IconKind.Undo, () => UndoClicked?.Invoke());
+            IconButton(bar, "CheckpointButton", x, IconKind.Undo, () => CheckpointClicked?.Invoke());
             x -= BarHeight + 24f;
             finishButton = TextButton(bar, "FinishButton", x, 300f, "완주하기 (Enter)", out finishFill, out finishLabel, () => FinishClicked?.Invoke());
 
@@ -248,7 +250,7 @@ namespace Dacapo.V2
 
             string text; Color color = theme.textPrimary;
             if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
-            else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
+            else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  R 체크포인트로 · Shift+R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
             else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
             else text = Guidance(p);
@@ -264,7 +266,7 @@ namespace Dacapo.V2
             var status = p.Status;
             string text; Color color = theme.textPrimary;
             if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
-            else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  Z 되돌리기 · R 처음부터"; color = theme.failColor; }
+            else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  R 체크포인트로 · Shift+R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
             else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
             else if (p.CanFinish) { text = "완주하기 (Enter)"; color = theme.textMuted; }

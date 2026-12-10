@@ -10,7 +10,8 @@ namespace Dacapo.V2
     ///   이동 "←", 붙임줄 "붙임↓", 글리산도 "글리←", 당김음 "당김←↓↓", 다카포 "다카포", 도돌이표 놓기 "도돌이", 조기 복귀 "복귀"
     /// 비교: 자동 복귀를 뺀 행동을 순서대로 걸음 하나로 봅니다 (행동 종류 + 방향).
     ///   기록이 정답의 앞부분과 같으면 경로 위(0), 다르면 처음 달라진 걸음부터 센 걸음 수.
-    ///   되돌리기로 정답의 앞부분에 돌아오면 다시 0입니다.
+    ///   정답 경로는 여러 개 적을 수 있고(StarStage.extraAnswerRoutes), 그중 하나의 앞부분과 같으면 경로 위입니다.
+    ///   체크포인트(R)로 정답의 앞부분에 돌아오면 다시 0입니다.
     /// </summary>
     public sealed class AnswerRoute
     {
@@ -30,26 +31,46 @@ namespace Dacapo.V2
             }
         }
 
-        readonly List<Step> steps = new List<Step>();
+        // 정답 경로 여러 개 (StarStage.answerRoute + extraAnswerRoutes). 비어 있는 경로는 넣지 않는다
+        readonly List<List<Step>> routes = new List<List<Step>>();
         readonly List<Step> buffer = new List<Step>();
 
-        public int Count { get { return steps.Count; } }
-        public bool IsEmpty { get { return steps.Count == 0; } }
+        /// <summary>정답 경로 수</summary>
+        public int RouteCount { get { return routes.Count; } }
+        /// <summary>가장 긴 정답 경로의 걸음 수</summary>
+        public int Count { get { int n = 0; foreach (var r in routes) n = System.Math.Max(n, r.Count); return n; } }
+        /// <summary>가장 짧은 정답 경로의 걸음 수 (경로가 없으면 0)</summary>
+        public int ShortestCount { get { int n = int.MaxValue; foreach (var r in routes) n = System.Math.Min(n, r.Count); return routes.Count == 0 ? 0 : n; } }
+        public bool IsEmpty { get { return routes.Count == 0; } }
         /// <summary>읽지 못한 글자가 있으면 그 설명 (없으면 null)</summary>
         public string Problem { get; private set; }
 
-        public static AnswerRoute Parse(string text)
+        public static AnswerRoute Parse(string text) { return Parse(new[] { text }); }
+
+        /// <summary>정답 경로 여러 개. 하나의 앞부분과 같으면 경로 위로 칩니다.</summary>
+        public static AnswerRoute Parse(IEnumerable<string> texts)
         {
             var route = new AnswerRoute();
-            if (string.IsNullOrWhiteSpace(text)) return route;
-            foreach (var raw in text.Split(new[] { ' ', '\t', '\n', '\r', ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+            if (texts == null) return route;
+            int index = 0;
+            foreach (var text in texts)
             {
-                Step step;
-                if (TryParseToken(raw, out step)) route.steps.Add(step);
-                else route.Problem = (route.Problem == null ? "읽지 못한 걸음: " : route.Problem + ", ") + raw;
+                index++;
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                var steps = new List<Step>();
+                foreach (var raw in text.Split(new[] { ' ', '\t', '\n', '\r', ',' }, System.StringSplitOptions.RemoveEmptyEntries))
+                {
+                    Step step;
+                    if (TryParseToken(raw, out step)) steps.Add(step);
+                    else route.Problem = (route.Problem == null ? "읽지 못한 걸음: " : route.Problem + ", ") + (index > 1 ? "(경로 " + index + ") " : "") + raw;
+                }
+                if (steps.Count > 0) route.routes.Add(steps);
             }
             return route;
         }
+
+        /// <summary>스테이지의 정답 경로 전부 (Answer Route + Extra Answer Routes)</summary>
+        public static AnswerRoute ForStage(StarStage stage) { return Parse(stage != null ? stage.AnswerRouteTexts : null); }
 
         static bool TryParseToken(string token, out Step step)
         {
@@ -114,8 +135,8 @@ namespace Dacapo.V2
         }
 
         /// <summary>
-        /// 벗어난 걸음 수. 기록(자동 복귀 제외) + pending(진행 중인 연출, 없으면 null)이 정답의 앞부분과 같으면 0,
-        /// 다르면 처음 달라진 걸음부터 마지막 걸음까지의 수. 경로가 비어 있으면 늘 0.
+        /// 벗어난 걸음 수. 기록(자동 복귀 제외) + pending(진행 중인 연출, 없으면 null)이 정답 경로 중 하나의 앞부분과 같으면 0,
+        /// 다르면 처음 달라진 걸음부터 마지막 걸음까지의 수 (경로가 여러 개면 가장 적은 값). 경로가 비어 있으면 늘 0.
         /// </summary>
         public int OffSteps(IReadOnlyList<ActionRecord> records, StarMap map, Step? pending)
         {
@@ -125,9 +146,22 @@ namespace Dacapo.V2
                 foreach (var r in records)
                     if (!r.Auto) buffer.Add(StepOf(r.Kind, map.CellOf(r.From), map.CellOf(r.Cell)));
             if (pending.HasValue) buffer.Add(pending.Value);
-            int same = 0;
-            while (same < buffer.Count && same < steps.Count && steps[same].Matches(buffer[same])) same++;
-            return buffer.Count - same;
+            int best = int.MaxValue;
+            foreach (var steps in routes)
+            {
+                int same = 0;
+                while (same < buffer.Count && same < steps.Count && steps[same].Matches(buffer[same])) same++;
+                best = System.Math.Min(best, buffer.Count - same);
+            }
+            return best;
+        }
+
+        /// <summary>기록(자동 복귀 제외)의 걸음 수 = 정답 경로와 비교하는 걸음 수</summary>
+        public static int StepCount(IReadOnlyList<ActionRecord> records)
+        {
+            int n = 0;
+            if (records != null) foreach (var r in records) if (!r.Auto) n++;
+            return n;
         }
     }
 }

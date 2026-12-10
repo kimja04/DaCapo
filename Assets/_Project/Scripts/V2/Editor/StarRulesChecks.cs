@@ -23,7 +23,7 @@ namespace Dacapo.V2.EditorTools
             Check("맵 해석: 기호, 줍기 번호, 크기 제한, 중앙 출발 경고", Parse);
             Check("이동: 벽·맵 밖·지나온 칸·출발 칸 재방문 금지, 예산 상한", MoveAndBudget);
             Check("별: 완주하기 조건, 별점 기준, 완주 되돌리기(R7)", StarsAndFinish);
-            Check("StarStage01: 네 번째 별로 즉시 완주하고 마지막 획득을 한 번에 되돌림", StageAutoFinish);
+            Check("자동 완주 시험 맵(예전 StarStage01): 네 번째 별로 즉시 완주하고 마지막 획득을 한 번에 되돌림", StageAutoFinish);
             Check("아이템 획득과 되돌리기", ItemPickup);
             Check("다카포: 출발 복귀, 길 해제, 별·아이템 유지, 다시 생기지 않음, 쓸모없을 때·예산 0 금지(R3)", DaCapo);
             Check("붙임줄: 벽·지나온 칸만 건너뜀, 맵 밖 금지(R5)", Tie);
@@ -38,6 +38,8 @@ namespace Dacapo.V2.EditorTools
             Check("^: 한 번만 적용, 기록의 높은 버전 위치, 되돌리기", PitchUp);
             Check("기록: 행동마다 1개, 자동 복귀 따로 1개, 되돌리기로 지움", Records);
             Check("거부 이유, 처음부터, 상태 복사(솔버용)", RejectResetCopy);
+            Check("정답 경로 여러 개: 하나의 앞부분과 같으면 경로 위", MultipleRoutes);
+            Check("체크포인트: 정답대로 도달하면 저장, R로 복원, 한 번만 발동, 처음부터 지움", Checkpoints);
 
             int passed = results.FindAll(s => s.StartsWith("PASS")).Count;
             var report = new Report { utc = DateTime.UtcNow.ToString("o"), passed = passed, total = results.Count, results = results.ToArray() };
@@ -151,11 +153,25 @@ namespace Dacapo.V2.EditorTools
             Require(r.P.Undo() && r.P.Stars == 3 && r.P.Current == V(3, 0), "한 칸 되돌리기");
         }
 
+        // 예전 StarStage01.asset (4e04af1에서 지움)의 맵과 설정. 검사가 지워진 에셋이나 다른 스테이지 설정에 기대지 않도록 여기에 둔다
+        const string AutoFinishLayout =
+            "*#.~>###...#*|" +
+            ".#.#.###@#.#.|" +
+            "...#.###.#...|" +
+            "#D##..S..###D|" +
+            "..^#.###.#...|" +
+            ".#.#.###.#.##|" +
+            "*#N..###.~.#*";
+
         static void StageAutoFinish()
         {
-            var stage = AssetDatabase.LoadAssetAtPath<StarStage>(StarSolverMenu.DefaultStagePath);
-            Require(stage != null && stage.Map.Settings.autoFinishAtStars == 4, "자동 완주 설정");
-            var r = new Run1(stage.Map);
+            var map = StarMap.Parse(AutoFinishLayout.Replace('|', '\n'), new StarSettings
+            {
+                budget = 36, minStarsToFinish = 2, autoFinishAtStars = 4,
+                repeatMaxMoves = 8, repeatClearsExcursion = true, starRatingThresholds = new[] { 2, 3, 4 },
+            });
+            Require(map.IsUsable && map.Settings.autoFinishAtStars == 4, "자동 완주 설정");
+            var r = new Run1(map);
             r.Go(L, L, U, U, U, L, L);
             Require(r.P.TryUse(ItemKind.Tie, V(0, 0)), "첫 별 착지");
             r.Go(D, D, R, D, D, L, D, D);
@@ -453,6 +469,55 @@ namespace Dacapo.V2.EditorTools
             var list = new List<StarAction>();
             StarRules.LegalActions(m, copy, list, new int[StarRules.MaxTargets]);
             Require(list.Count == 1 && list[0].Kind == ActionKind.Move && list[0].Target == m.Index(2, 0), "가능한 행동 목록");
+        }
+
+        static void MultipleRoutes()
+        {
+            var route = AnswerRoute.Parse(new[] { "→ → →", "", "↓ → →" });
+            Require(route.RouteCount == 2 && route.Count == 3 && route.Problem == null, "빈 경로는 빼고 2개");
+            var r = new Run1(Map("S...|....", budget: 10));
+            r.Go(D);
+            Require(route.OffSteps(r.P.Records, r.P.Map, null) == 0, "두 번째 경로의 앞부분 = 경로 위");
+            r.Go(R, U);
+            Require(route.OffSteps(r.P.Records, r.P.Map, null) == 1, "두 번째 경로에서 1걸음 벗어남");
+            var single = AnswerRoute.Parse("→ → →");
+            Require(single.OffSteps(r.P.Records, r.P.Map, null) == 3, "경로 하나: 첫 걸음부터 벗어남");
+        }
+
+        static void Checkpoints()
+        {
+            var stage = ScriptableObject.CreateInstance<StarStage>();
+            try
+            {
+                stage.answerRoute = "→ → →";
+                stage.extraAnswerRoutes = new[] { "↓ → →" };
+                stage.checkpoints = new List<StageCheckpoint> { new StageCheckpoint { step = 2 } };
+                var r = new Run1(Map("S...|....", budget: 10));
+                var cp = new CheckpointTracker(r.P, stage);
+                int fired = 0;
+                cp.Reached += (i, c) => fired++;
+                r.Go(R);
+                Require(!cp.HasSaved && fired == 0, "1걸음: 아직 아님");
+                r.Go(R);
+                Require(cp.HasSaved && fired == 1 && cp.ReachedIndex == 0, "2걸음 정답: 저장");
+                var saved = r.P.State;
+                r.Go(D, L);
+                Require(cp.RestoreLast() && r.P.State.Equals(saved) && r.P.Records.Count == 2 && r.P.Current == V(2, 0), "체크포인트로 복원 (위치·지나온 칸·예산)");
+                Require(fired == 1, "복원으로 다시 발동하지 않음");
+                r.Go(R);
+                Require(r.P.Current == V(3, 0) && r.P.BudgetUsed == 3, "복원 뒤 이어서 진행");
+
+                r.P.Reset(); cp.Clear();
+                Require(!cp.HasSaved && cp.ReachedIndex == -1, "처음부터: 기록 지움");
+                r.Go(R, D);
+                Require(!cp.HasSaved, "벗어난 길에서는 발동하지 않음");
+
+                r.P.Reset(); cp.Clear();
+                r.Go(D, R);
+                Require(cp.HasSaved && fired == 2, "다른 정답 경로로도 발동");
+                cp.Detach();
+            }
+            finally { ScriptableObject.DestroyImmediate(stage); }
         }
     }
 }

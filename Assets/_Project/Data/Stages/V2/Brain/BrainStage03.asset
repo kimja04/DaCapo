@@ -31,6 +31,7 @@ MonoBehaviour:
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
   musicMode: 1
   fragmentSong: {fileID: 11400000, guid: cdb56740fca07df4791e155fad442ba6, type: 2}
+  layerSong: {fileID: 11400000, guid: 8e3123b8ab2b42bebe093b61c0ddd09d, type: 2}
   answerRoute: "↑ ← ↓ ↓ ↓ 도돌이 ← ← ← ← ↓ 복귀 ↓ → → ↑ → → 붙임→ 글리↑↑↑↑↑ ← ← ← ← 붙임← ← ← ← ←"
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86810

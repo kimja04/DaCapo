@@ -51,6 +51,7 @@ MonoBehaviour:
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
   musicMode: 1
   fragmentSong: {fileID: 11400000, guid: cdb56740fca07df4791e155fad442ba6, type: 2}
+  layerSong: {fileID: 11400000, guid: 74359c2131884d9aba229e1bb578e25e, type: 2}
   answerRoute: "← ← ← ← ← ← ↑ ↑ 도돌이 → → → 복귀 ← 붙임← ← 다카포 글리←←←←←← ↓ ↓ 도돌이 → → → → → 당김←←↓"
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86807

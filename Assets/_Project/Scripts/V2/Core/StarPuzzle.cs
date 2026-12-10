@@ -34,7 +34,7 @@ namespace Dacapo.V2
     /// </summary>
     public sealed class StarPuzzle
     {
-        struct Entry { public StarState State; public int Records; }
+        internal struct Entry { public StarState State; public int Records; }
 
         readonly StarMap map;
         StarState state;
@@ -309,6 +309,39 @@ namespace Dacapo.V2
             step.Clear();
             Changed?.Invoke();
             return true;
+        }
+
+        /// <summary>
+        /// 체크포인트용 저장본: 상태 전체(위치, 지나온 칸, 얻은 별·아이템, 인벤토리, 쓴 예산, 도돌이표 나들이, 완주 여부) + 경로 기록 + 내부 되돌리기 기록.
+        /// 내부 되돌리기 기록은 "도돌이표를 놓은 직후 다시 누르면 취소"에 쓰입니다.
+        /// </summary>
+        public sealed class Snapshot
+        {
+            internal StarState State;
+            internal ActionRecord[] Records;
+            internal Entry[] History;   // 맨 위(최근)부터
+            /// <summary>저장할 때의 쓴 예산</summary>
+            public int BudgetUsed { get { return State.Used; } }
+            public Vector2Int Cell(StarMap map) { return map.CellOf(State.Pos); }
+        }
+
+        /// <summary>지금 상태를 저장합니다 (체크포인트)</summary>
+        public Snapshot Save()
+        {
+            return new Snapshot { State = state, Records = records.ToArray(), History = history.ToArray() };
+        }
+
+        /// <summary>저장한 상태로 돌아갑니다 (체크포인트로 돌아가기, R)</summary>
+        public void Restore(Snapshot snapshot)
+        {
+            if (snapshot == null) return;
+            state = snapshot.State;
+            records.Clear();
+            records.AddRange(snapshot.Records);
+            history.Clear();
+            for (int i = snapshot.History.Length - 1; i >= 0; i--) history.Push(snapshot.History[i]);
+            step.Clear();
+            Changed?.Invoke();
         }
 
         /// <summary>처음부터</summary>
