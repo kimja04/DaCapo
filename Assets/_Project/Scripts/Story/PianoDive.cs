@@ -13,7 +13,7 @@ namespace Dacapo.Story
     ///  2) 카메라가 앞으로 나아가면 조각들이 깊이에 따라 흩어져 공간이 열리고, 조각 하나가 가운데로 와서 커지며 스토리 사진 한 장이 된다.
     ///  3) 누르면 카메라가 다음 사진으로 조각들 사이를 지나 날아간다. 마지막 사진을 지나면 곧바로 스테이지 맵으로 이어진다 (DiveHandoff).
     /// 엔딩(PlayEnding)은 같은 흐름을 두 사람이 앉은 피아노 모자이크로 보여 주되, 마지막 사진 뒤에 처음 자리로 물러나
-    /// "처음부터 다시" 를 띄우고, 누르면 끊김 없이 인트로로 이어진다.
+    /// "Begin Again" 를 띄우고, 누르면 끊김 없이 인트로로 이어진다.
     ///
     /// 그림 넣는 곳 (Resources 폴더, 파일 이름이 곧 연결 이름):
     ///   Resources/Piano/piano.png        피아노 그림 (검은 바탕에 흰 피아노). 밝은 곳에만 조각이 놓인다
@@ -73,7 +73,7 @@ namespace Dacapo.Story
         List<PianoMosaic.Tile> screenDots;
         /// <summary>
         /// 마지막 화면: 하얀 빛이 가라앉으며 두 사람이 앉은 피아노가 모이고(글자 없음), 누르면 탑승권과 답장을 지나
-        /// 처음 자리로 돌아와 "처음부터 다시". 거기서 누르면 진행을 지우고 인트로가 이어진다. afterIntro 는 그 인트로가 끝난 뒤에 부른다.
+        /// 처음 자리로 돌아와 "Begin Again". 거기서 누르면 진행을 지우고 인트로가 이어진다. afterIntro 는 그 인트로가 끝난 뒤에 부른다.
         /// </summary>
         public static PianoDive PlayEnding(Action afterIntro)
         {
@@ -200,13 +200,9 @@ namespace Dacapo.Story
             title.color = new Color(1f, 1f, 1f, 0f);
             if (ending)
             {
-                // 인트로의 이름과 같은 자리·색·기울임. 한글은 가장 굵은 명조에 테두리를 덧대어 DaCapo 만큼 두껍게
-                title.text = "처음부터 다시";
-                title.font = StoryFonts.MyeongjoBold;
-                title.fontSize = 210;
-                var thick = tr.gameObject.AddComponent<Outline>();
-                thick.effectColor = Color.white;
-                thick.effectDistance = new Vector2(2.2f, 2.2f);
+                // 마지막 화면은 DaCapo 의 뜻을 풀어 쓴다. 글꼴·기울임·색은 인트로의 이름 그대로, 길이에 맞춰 크기만 조금 작게
+                title.text = "Begin Again";
+                title.fontSize = 300;
             }
             tr.gameObject.AddComponent<PianoTitleGradient>();
 
@@ -445,7 +441,7 @@ namespace Dacapo.Story
             if (onDone != null) onDone();
         }
 
-        /// <summary>엔딩의 마지막: 처음 자리로 물러나 전체 모자이크 → "처음부터 다시" → 누르면 조각 속으로 들어가 인트로</summary>
+        /// <summary>엔딩의 마지막: 처음 자리로 물러나 전체 모자이크 → "Begin Again" → 누르면 조각 속으로 들어가 인트로</summary>
         IEnumerator EndingTail()
         {
             // 뒤로 물러나 처음 보았던 전체 모습으로
@@ -464,7 +460,7 @@ namespace Dacapo.Story
             }
             cam = Vector3.zero;
 
-            // 인트로의 이름이 있던 자리에 "처음부터 다시"
+            // 인트로의 이름이 있던 자리에 "Begin Again"
             t = 0f;
             while (t < 1.6f)
             {

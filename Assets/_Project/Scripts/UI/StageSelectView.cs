@@ -637,17 +637,18 @@ namespace Dacapo
             dim.color = WithAlpha(theme.background, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.8f, 1.3f, wt)) * 0.3f);
         }
 
-        // ------------------------------------------------------------------ 엔딩으로: 모인 편지가 점점 밝아져 화면이 하얘진다
-        //  조각이 모이는 동안 별이 밝아지고 → 0.0~2.4 별이 하얗게 커지며 빛이 번진다 → 1.4~3.0 화면 전체가 하얘진다 → 엔딩 컷신
+        // ------------------------------------------------------------------ 엔딩으로: 화면의 별 하나하나가 밝아지며 화면을 가득 채운다
+        //  (조각이 모이는 동안 별이 밝아지고) 0.0~1.5 별이 저마다 다른 순간에 하얗게 켜진다
+        //  1.1~3.3 별들이 화면 전체로 퍼지며 커져 서로 맞닿는다 → 화면이 별빛(흰색)으로 가득 차면 엔딩 컷신
+        //  뒤에 빛 번짐이나 흰 막은 깔지 않는다: 흰 화면은 별들만으로 만들어진다
 
+        sealed class EndStar { public RectTransform rt; public Image img; public Color color; public Vector2 from, to, size; public float light, start; }
         bool endingPending;
         float endingT = -1f;
-        readonly List<Image> endDots = new List<Image>();
-        readonly List<Color> endDotColors = new List<Color>();
-        readonly List<Vector2> endDotSizes = new List<Vector2>();
-        Image endGlow, endCore, endWhite;
+        readonly List<EndStar> endStars = new List<EndStar>();
+        Vector2 endFull;             // 다 커졌을 때 별 하나의 크기
         bool endLoaded;
-        const float BrightTime = 2.4f, WhiteFrom = 1.4f, WhiteTo = 3.0f, EndLeave = 3.4f;
+        const float GrowStart = 1.1f, GrowSpread = 0.7f, GrowTime = 1.5f, EndLeave = 3.6f;
 
         void BeginEnding()
         {
@@ -659,22 +660,76 @@ namespace Dacapo
             StageProgress.EndingSeen = true;
 #endif
             hovered = -1;
-            endDots.Clear(); endDotColors.Clear(); endDotSizes.Clear();
+            var root = UiFactory.Rect("EndStars", canvasRoot);
+            var rnd = new System.Random(17);
+            endStars.Clear();
+            // 편지를 이루는 별
             foreach (var pc in pieces)
             {
                 if (pc.root == null) continue;
-                foreach (var img in pc.root.GetComponentsInChildren<Image>())
+                foreach (var group in new[] { pc.border, pc.tear, pc.writing })
+                    foreach (var img in group.GetComponentsInChildren<Image>())
+                        if (img.name == "D") TakeStar(img, img.color.a * group.alpha, root, rnd);
+                pc.root.gameObject.SetActive(false);
+            }
+            // 주변 하늘의 별 (배경이 스스로 깜빡이지 않게 멈추고 가져온다)
+            var sky = canvasRoot.Find("Background");
+            if (sky != null)
+            {
+                var view = sky.GetComponent<BackgroundView>();
+                if (view != null) view.enabled = false;
+                foreach (var img in sky.GetComponentsInChildren<Image>())
                 {
-                    if (img.name != "D") continue;
-                    endDots.Add(img); endDotColors.Add(img.color); endDotSizes.Add(img.rectTransform.sizeDelta);
+                    if (img.name == "Dust") TakeStar(img, img.color.a, root, rnd);
+                    else if (img.name.StartsWith("ShootingStar")) img.enabled = false;
                 }
             }
-            var at = (Vector2)canvasRoot.InverseTransformPoint(letter.TransformPoint(Vector3.zero));
-            endGlow = UiFactory.Img("EndGlow", canvasRoot, SpriteFactory.SoftCircle(), WithAlpha(Color.white, 0f));
-            endCore = UiFactory.Img("EndCore", canvasRoot, SpriteFactory.SoftCircle(), WithAlpha(Color.white, 0f));
-            endGlow.rectTransform.anchoredPosition = endCore.rectTransform.anchoredPosition = at;
-            endWhite = UiFactory.Img("EndWhite", canvasRoot, null, WithAlpha(Color.white, 0f));
-            UiFactory.Stretch(endWhite.rectTransform);
+            SpreadTargets(rnd);
+        }
+
+        // 별 하나를 원래 묶음에서 떼어 낸다 (각자 밝아지고 움직이게)
+        void TakeStar(Image img, float alpha, RectTransform root, System.Random rnd)
+        {
+            var rt = img.rectTransform;
+            Vector2 at = canvasRoot.InverseTransformPoint(rt.position);
+            rt.SetParent(root, false);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = at;
+            rt.localRotation = Quaternion.identity;
+            rt.localScale = Vector3.one;
+            var c = img.color; c.a = alpha; img.color = c;
+            endStars.Add(new EndStar
+            {
+                rt = rt, img = img, color = c, from = at, size = rt.sizeDelta,
+                light = (float)rnd.NextDouble() * 1.2f,
+                start = GrowStart + (float)rnd.NextDouble() * GrowSpread,
+            });
+        }
+
+        // 별마다 화면을 고르게 나눈 자리를 하나씩 준다. 왼쪽 별은 왼쪽으로, 위쪽 별은 위로 가서 바깥으로 퍼지는 것처럼 보인다
+        void SpreadTargets(System.Random rnd)
+        {
+            int n = endStars.Count;
+            if (n == 0) return;
+            float w = canvasRoot.rect.width * 1.06f, h = canvasRoot.rect.height * 1.06f;
+            int cols = Mathf.Max(1, Mathf.FloorToInt(Mathf.Sqrt(n * w / h)));
+            int rows = Mathf.Max(1, n / cols);
+            float cw = w / cols, ch = h / rows;
+            endFull = new Vector2(cw, ch) * 2.3f;          // 자리보다 넉넉히 커야 틈이 남지 않는다
+            var byX = new List<EndStar>(endStars);
+            byX.Sort((a, b) => a.from.x.CompareTo(b.from.x));
+            for (int col = 0; col < cols; col++)
+            {
+                int first = col * n / cols, last = (col + 1) * n / cols;
+                var slice = byX.GetRange(first, last - first);
+                slice.Sort((a, b) => a.from.y.CompareTo(b.from.y));
+                for (int j = 0; j < slice.Count; j++)
+                {
+                    int row = j * rows / slice.Count;
+                    var jitter = new Vector2((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f);
+                    slice[j].to = new Vector2(-w * 0.5f + (col + 0.5f + jitter.x * 0.4f) * cw, -h * 0.5f + (row + 0.5f + jitter.y * 0.4f) * ch);
+                }
+            }
         }
 
         void UpdateEnding(float dt)
@@ -684,20 +739,16 @@ namespace Dacapo
             info.color = WithAlpha(info.color, 0f);
             hint.color = WithAlpha(hint.color, 0f);
 
-            // 편지의 별이 하얗게, 크게 빛난다
-            float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / BrightTime));
-            for (int i = 0; i < endDots.Count; i++)
+            for (int i = 0; i < endStars.Count; i++)
             {
-                var c = Color.Lerp(endDotColors[i], Color.white, k);
-                endDots[i].color = c;
-                endDots[i].rectTransform.sizeDelta = endDotSizes[i] * (1f + 1.1f * k);
+                var s = endStars[i];
+                float on = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - s.light) / 0.35f));      // 저마다 켜진다
+                float g = Mathf.Clamp01((t - s.start) / GrowTime);
+                float move = Mathf.SmoothStep(0f, 1f, g), grow = g * g * g;                     // 먼저 퍼지고, 끝에 크게 자란다
+                s.img.color = Color.Lerp(s.color, Color.white, on);
+                s.rt.anchoredPosition = Vector2.Lerp(s.from, s.to, move);
+                s.rt.sizeDelta = Vector2.Lerp(s.size * (1f + 1.4f * on), endFull, grow);
             }
-            // 빛이 편지에서 화면 밖까지 번진다
-            endGlow.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(300f, 4600f, k * k);
-            endGlow.color = WithAlpha(Color.white, 0.85f * k);
-            endCore.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(120f, 1900f, k);
-            endCore.color = WithAlpha(Color.white, 0.8f * k);
-            endWhite.color = WithAlpha(Color.white, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(WhiteFrom, WhiteTo, t)));
 
             if (t < EndLeave || endLoaded) return;
             endLoaded = true;
