@@ -18,7 +18,7 @@ namespace Dacapo.V2
     {
         /// <summary>
         /// 팀원의 단서 문서 화면을 여는 자리. (스테이지 번호 0~4, 다 읽으면 부를 것). 비어 있으면 건너뛴다.
-        /// 예: StageCompleteView.ShowDocuments = (stage, done) => DocumentScreen.Open(stage, done);
+        /// 지금은 StoryHooks 가 스토리 사진 컷신(PianoDive)을 여기에 연결한다.
         /// </summary>
         public static Action<int, Action> ShowDocuments;
 
