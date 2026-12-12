@@ -21,12 +21,13 @@ namespace Dacapo.Story
     public sealed class PianoDive : MonoBehaviour
     {
         const float D = PianoMosaic.D;
+        const float TitleLift = 120f;      // 제목을 화면 아래에서 띄우는 높이 (p 의 꼬리가 잘리지 않게)
 
         // 카메라: x, y 는 월드, z 는 앞으로 나아간 거리 (0,0,0 에서 보면 피아노)
         Vector3 cam;
-        float focusZ = -1f;     // 지금 가까이 가는 사진의 깊이 (그 사진 앞/뒤 조각을 나눠 그리려고)
         RectTransform root;
-        PianoTileCloud cloudFar, cloudNear;
+        // 조각 층: [0] 은 첫 사진보다 앞, [i] 는 i-1 번과 i 번 사진 사이, 마지막은 모든 사진 뒤. 사진과 번갈아 쌓여서 앞뒤가 절대 뒤바뀌지 않는다
+        readonly List<PianoTileCloud> clouds = new List<PianoTileCloud>();
         Image cover;
         Text title;
         Text caption;
@@ -130,15 +131,13 @@ namespace Dacapo.Story
             if (piano == null) Debug.LogWarning("PianoDive: Resources/Piano/piano.png 가 없어 임시 모양으로 보여 줍니다. 피아노 그림을 그 자리에 넣어 주세요.");
             mosaic = screenDots != null ? PianoMosaic.FromScreen(screenDots, pageIds.Count) : PianoMosaic.Build(piano, pageIds.Count);
 
-            cloudFar = NewCloud("TilesFar");
-            cloudFar.tiles = mosaic.tiles;
-            cloudFar.assemble = screenDots == null;
-
             var cardsRt = UiFactory.Rect("Cards", root);
             cardsRt.anchorMin = cardsRt.anchorMax = cardsRt.pivot = new Vector2(0.5f, 0.5f);
             cardsRt.sizeDelta = Vector2.zero;
-            // 먼 사진이 아래, 가까운 사진이 위에 그려지도록 먼 것(뒤 번호)부터 만든다 (안 그러면 뒤 사진이 앞 사진 위로 비쳐 보인다)
-            for (int i = Mathf.Min(pageIds.Count, mosaic.slots.Count) - 1; i >= 0; i--)
+            // 먼 것부터 쌓는다: (모든 사진 뒤 조각) → 가장 먼 사진 → 그 앞 조각 → … → 첫 사진 → 첫 사진 앞 조각
+            int pages = Mathf.Min(pageIds.Count, mosaic.slots.Count);
+            clouds.Add(NewCloud("Tiles" + pages, cardsRt));
+            for (int i = pages - 1; i >= 0; i--)
             {
                 var slot = mosaic.slots[i];
                 var tex = Resources.Load<Texture2D>("StoryPhotos/" + pageIds[i]);
@@ -153,13 +152,12 @@ namespace Dacapo.Story
                 c.raw = rt.gameObject.AddComponent<RawImage>();
                 c.raw.texture = tex; c.raw.color = new Color(1f, 1f, 1f, 0f); c.raw.raycastTarget = false;
                 cards.Add(c);
+                clouds.Add(NewCloud("Tiles" + i, cardsRt));
             }
             cards.Reverse();                  // 사진 번호 순서로 되돌린다
-
-            cloudNear = NewCloud("TilesNear");
-            cloudNear.tiles = mosaic.tiles;
-            cloudNear.assemble = screenDots == null;
-            if (screenDots != null) cloudFar.reveal = cloudNear.reveal = 0f;      // 뒤에 가려진 별은 슬라이드가 시작될 때까지 보이지 않는다
+            clouds.Reverse();
+            foreach (var cl in clouds) { cl.tiles = mosaic.tiles; cl.assemble = screenDots == null; }
+            if (screenDots != null) SetReveal(0f);      // 뒤에 가려진 별은 슬라이드가 시작될 때까지 보이지 않는다
 
             // 게임 이름: 화면 아래에 가로로 꽉 차는 큰 이탤릭 세리프 (레퍼런스의 큰 이름)
             var tr = UiFactory.Rect("Title", root);
@@ -169,7 +167,7 @@ namespace Dacapo.Story
             title = tr.gameObject.AddComponent<Text>();
             title.font = TitleFont();
             title.fontStyle = FontStyle.Italic;
-            title.fontSize = 400;
+            title.fontSize = 350;
             title.alignment = TextAnchor.LowerCenter;
             title.horizontalOverflow = HorizontalWrapMode.Overflow;
             title.verticalOverflow = VerticalWrapMode.Overflow;
@@ -214,9 +212,11 @@ namespace Dacapo.Story
             StartCoroutine(Run());
         }
 
-        PianoTileCloud NewCloud(string name)
+        void SetReveal(float v) { foreach (var cl in clouds) cl.reveal = v; }
+
+        PianoTileCloud NewCloud(string name, RectTransform parent)
         {
-            var rt = UiFactory.Rect(name, root);
+            var rt = UiFactory.Rect(name, parent);
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = Vector2.zero;
             var c = rt.gameObject.AddComponent<PianoTileCloud>();
@@ -323,7 +323,7 @@ namespace Dacapo.Story
             // 화면의 점으로 시작한 경우: 평면으로 보이던 화면 뒤에 별이 깊이 흩어져 있었음을 카메라가 옆으로 미끄러지며 보여 준다
             if (screenDots != null)
             {
-                cloudFar.reveal = cloudNear.reveal = 0f;
+                SetReveal(0f);
                 float st = 0f; const float Slide = 2.2f;
                 while (st < Slide)
                 {
@@ -331,11 +331,11 @@ namespace Dacapo.Story
                     float u = Mathf.Clamp01(st / Slide);
                     float e = u * u * (3f - 2f * u);
                     cam = new Vector3(260f * e, 0f, 40f * e);
-                    cloudFar.reveal = cloudNear.reveal = Smooth(0.02f, 0.7f, u);
+                    SetReveal(Smooth(0.02f, 0.7f, u));
                     for (int i = 0; i < cards.Count; i++) cards[i].alpha = Smooth(0.3f, 0.9f, u);
                     yield return null;
                 }
-                cloudFar.reveal = cloudNear.reveal = 1f;
+                SetReveal(1f);
                 for (int i = 0; i < cards.Count; i++) cards[i].alpha = 1f;
             }
             // 화면을 누를 때까지 가만히 숨 쉬듯 기다린다
@@ -346,7 +346,6 @@ namespace Dacapo.Story
             int count = Mathf.Min(cards.Count, pageIds.Count);
             for (int i = 0; i < count && !skip; i++)
             {
-                focusZ = cards[i].z;
                 bool first = i == 0;
                 yield return Fly(CardCam(i), first ? 3.1f : 2.5f, u =>
                 {
@@ -368,7 +367,6 @@ namespace Dacapo.Story
 
             // 3) 마지막 사진을 지나 계속 앞으로 날아가 곧바로 스테이지 맵으로 이어진다 (되돌아오지 않는다)
             titleBase = 0f;
-            focusZ = -1f;
             if (cam.z < 1f) cam = Vector3.zero;                         // 사진을 하나도 안 보고 건너뛴 경우
             Vector3 from = cam;
             float endZ = Mathf.Max(from.z, PianoMosaic.ZMax(pageIds.Count)) + 200f;        // 조각들이 모두 지나가고 빈 어둠만 남을 때까지
@@ -392,15 +390,16 @@ namespace Dacapo.Story
         void Update()
         {
             time += Time.deltaTime;
-            if (cloudFar == null) return;
+            if (clouds.Count == 0) return;
             float ct = time - 0.7f + (intro ? 0f : 6f);
-            cloudFar.time = ct; cloudNear.time = ct;
-            cloudFar.cam = cam; cloudNear.cam = cam;
-            cloudFar.alphaMul = tileFade; cloudNear.alphaMul = tileFade;
-            float focusD = focusZ < 0f ? -1f : focusZ - cam.z;
-            cloudFar.depthMin = focusD;       // 사진보다 뒤에 있는 조각
-            cloudNear.depthMax = focusD;      // 사진보다 앞에 있는 조각 (카드를 가리며 지나간다)
-            cloudFar.SetVerticesDirty(); cloudNear.SetVerticesDirty();
+            for (int i = 0; i < clouds.Count; i++)
+            {
+                var cl = clouds[i];
+                cl.time = ct; cl.cam = cam; cl.alphaMul = tileFade;
+                cl.depthMin = i == 0 ? -1e9f : cards[i - 1].z - cam.z;              // 앞 사진보다 뒤부터
+                cl.depthMax = i < cards.Count ? cards[i].z - cam.z : 1e9f;          // 이 사진보다 앞까지
+                cl.SetVerticesDirty();
+            }
 
             if (caption != null)
             {
@@ -411,7 +410,7 @@ namespace Dacapo.Story
             {
                 title.color = new Color(1f, 1f, 1f, titleBase);
                 var tr = (RectTransform)title.transform;
-                tr.anchoredPosition = new Vector2(0f, 40f - (1f - titleBase) * 60f);
+                tr.anchoredPosition = new Vector2(0f, TitleLift - (1f - titleBase) * 60f);
             }
 
             // 카드(스토리 사진): 깊이에 맞춰 위치와 크기를 정한다

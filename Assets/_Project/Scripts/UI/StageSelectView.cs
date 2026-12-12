@@ -52,7 +52,7 @@ namespace Dacapo
         {
             public RectTransform root;
             public CanvasGroup group, border, tear, writing, number;
-            public Image glow, nodeArt, clearedArt;
+            public Image nodeArt, clearedArt;
             public Vector2 centroid, offset;
             public float rot, radius;
             public bool open, cleared;
@@ -237,7 +237,6 @@ namespace Dacapo
                 pc.root.anchoredPosition = pc.centroid + pc.offset;
                 pc.root.localRotation = Quaternion.Euler(0f, 0f, pc.rot);
                 pc.group = pc.root.gameObject.AddComponent<CanvasGroup>();
-                pc.glow = UiFactory.Img("Glow", pc.root, SpriteFactory.SoftCircle(), WithAlpha(theme.ringColor, 0f));
                 pc.border = Layer(pc.root, "Border"); pc.tear = Layer(pc.root, "Tear"); pc.writing = Layer(pc.root, "Writing"); pc.number = Layer(pc.root, "Number");
                 var slot = GetSlot(i);
                 pc.nodeArt = BuildNodeArt(pc.root, "NodeImage", slot?.nodeImage);
@@ -266,7 +265,6 @@ namespace Dacapo
                 foreach (var p in Thin(edgeBorder[i], 8f)) { Dot(pc.border.transform, p - pc.centroid, 3.4f, true, i); r = Mathf.Max(r, (p - pc.centroid).magnitude); }
                 foreach (var p in Thin(edgeTear[i], 7.5f)) Dot(pc.tear.transform, p - pc.centroid + Jag(p), 3.0f, true, i);
                 pc.radius = r;
-                pc.glow.rectTransform.sizeDelta = Vector2.one * r * 2.1f;
                 foreach (var p in ModernGlyphs.Write((i + 1).ToString(), 58f, 4.2f)) Dot(pc.number.transform, p, 4.2f, true, i + 50);
             }
 
@@ -485,25 +483,23 @@ namespace Dacapo
                 float c = Mathf.SmoothStep(0f, 1f, pc.clearK);
                 float breathe = 0.5f + 0.5f * Mathf.Sin(time * 1.7f + i * 1.3f);
 
-                float border, writing, number, glow;
-                if (!pc.open) { border = 0.16f; writing = 0.035f; number = 0.18f; glow = 0f; }
+                float border, writing, number;
+                if (!pc.open) { border = 0.16f; writing = 0.035f; number = 0.18f; }
                 else
                 {
                     float openBorder = 0.42f + 0.14f * breathe, openWriting = 0.09f, openNumber = 0.7f + 0.15f * breathe;
                     border = Mathf.Lerp(openBorder, 0.9f, c);
                     writing = Mathf.Lerp(openWriting, 0.66f + 0.06f * breathe, c);
                     number = Mathf.Lerp(openNumber, 0f, c);
-                    glow = Mathf.Lerp(0.012f * breathe, 0.025f, c);
-                    border = Mathf.Min(1f, border + 0.35f * pc.hover);
-                    writing = Mathf.Min(1f, writing + 0.14f * pc.hover);
-                    number = Mathf.Max(number, 0.9f * pc.hover);
-                    glow += 0.05f * pc.hover;
+                    // 호버: 뒤에 번짐 없이, 그 조각을 이루는 별들만 살짝 밝아진다
+                    border = Mathf.Min(1f, border + 0.45f * pc.hover);
+                    writing = Mathf.Min(1f, writing + 0.24f * pc.hover);
+                    number = Mathf.Max(number, 0.95f * pc.hover);
                 }
                 pc.border.alpha = border;
                 pc.tear.alpha = border * (1f - 0.85f * asm);
                 pc.writing.alpha = writing;
                 pc.number.alpha = number * (1f - asm * (1f - pc.hover));
-                pc.glow.color = WithAlpha(theme.ringColor, glow * (1f - 0.5f * asm));
                 if (pc.nodeArt != null) pc.nodeArt.color = WithAlpha(Color.white, (pc.open ? 1f : 0.18f) * (1f - c));
                 if (pc.clearedArt != null) pc.clearedArt.color = WithAlpha(Color.white, c);
 
