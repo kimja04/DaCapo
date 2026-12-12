@@ -38,11 +38,8 @@ namespace Dacapo.Story
             }
             else
             {
-                DocumentScreen.OpenEnding(() =>
-                {
-                    StageProgress.EndingSeen = true;
-                    SceneFader.Go(StageSelection.SelectScene, 0.01f, 0.8f);
-                });
+                // 두 사람의 피아노 → 탑승권·답장 → "처음부터 다시" → 인트로. 인트로가 끝나면 (진행이 지워진) 스테이지 맵으로
+                PianoDive.PlayEnding(() => UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene));
             }
         }
     }

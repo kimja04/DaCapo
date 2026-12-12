@@ -104,7 +104,7 @@ namespace Dacapo.V2
         static readonly Dictionary<string, int> bestStars = new Dictionary<string, int>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetLessonProgress()
+        internal static void ResetLessonProgress()
         {
             completedLessons.Clear();
             bestStars.Clear();

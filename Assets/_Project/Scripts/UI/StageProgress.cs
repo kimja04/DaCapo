@@ -65,7 +65,7 @@ namespace Dacapo
         public static bool HandoffRise;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetSession()
+        internal static void ResetSession()
         {
             ClearVisit();
             JustCleared = ReturningFrom = -1;
@@ -92,6 +92,15 @@ namespace Dacapo
         public static bool IsCleared(int i) => Rating(i) > 0;
         public static int Rating(int i) => IsValidIndex(i) ? ratings[i] : 0;
         public static int BestStars(int i) => IsValidIndex(i) ? bestStars[i] : 0;
+
+        /// <summary>처음부터 다시: 게임을 켠 동안 기억하던 것(깬 스테이지, 연습, 본 이야기, 방문 상태)을 모두 지운다</summary>
+        public static void NewGame()
+        {
+            ResetAll();
+            StageSelection.ResetSession();
+            Dacapo.Story.StoryProgress.Reset();
+            BrainHub.ResetLessonProgress();
+        }
 
         /// <summary>앞 스테이지를 깼으면 열린다 (첫 스테이지는 처음부터 열림)</summary>
         public static bool IsOpen(int i) => IsValidIndex(i) && (i == 0 || IsCleared(i - 1) || IsCleared(i));

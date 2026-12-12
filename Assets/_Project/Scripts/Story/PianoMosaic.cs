@@ -35,12 +35,16 @@ namespace Dacapo.Story
         public Vector2 worldSize;
         public Vector2 center;      // 모자이크의 밝은 부분 무게중심 (마지막으로 빨려 들어갈 곳)
 
-        const int Cols = 120;
         const float CellAspect = 1.55f;          // 조각 하나의 가로:세로 (사진 조각처럼 가로로 긴 직사각형)
         static readonly Vector2 Fit = new Vector2(1700f, 1000f);
 
+        static readonly Color Gold = new Color(1.12f, 0.90f, 0.56f, 1f);      // 금빛 조각 (밝기에 곱한다)
+        static bool Warm(Color c) { return c.r - c.b > 0.2f; }
+
         /// <summary>src 가 비어 있으면 임시 모양(타원)으로 만든다. photoCount 만큼 사진 자리를 뽑는다.</summary>
-        public static PianoMosaic Build(Texture2D src, int photoCount, int seed = 7)
+        /// <param name="Cols">가로 조각 수. 클수록 촘촘해서 사람처럼 작은 형태가 살아난다</param>
+        /// <param name="warm">true 면 그림에서 금빛(붉은 기가 도는 노랑)으로 칠한 곳은 금빛 조각이 되고, 그 자리에는 사진을 놓지 않는다 (엔딩의 두 사람)</param>
+        public static PianoMosaic Build(Texture2D src, int photoCount, int seed = 7, int Cols = 120, bool warm = false)
         {
             var m = new PianoMosaic();
             Rect crop = new Rect(0f, 0f, 1f, 1f);
@@ -74,7 +78,7 @@ namespace Dacapo.Story
                     if (l < 0.10f) continue;
                     var p = new Vector2((i + 0.5f - Cols * 0.5f) * cw, (j + 0.5f - rows * 0.5f) * ch);
                     sum += p * l; wsum += l;
-                    if (l > 0.55f && i > 2 && j > 2 && i < Cols - 3 && j < rows - 3 && Bright(lum, i - 2, j, rows) && Bright(lum, i + 2, j, rows) && Bright(lum, i, j - 2, rows) && Bright(lum, i, j + 2, rows))
+                    if (l > 0.55f && !(warm && Warm(px[j * Cols + i])) && i > 2 && j > 2 && i < Cols - 3 && j < rows - 3 && Bright(lum, i - 2, j, Cols) && Bright(lum, i + 2, j, Cols) && Bright(lum, i, j - 2, Cols) && Bright(lum, i, j + 2, Cols))
                         candidates.Add(new Vector2Int(i, j));
                 }
             m.center = wsum > 0f ? sum / wsum : Vector2.zero;
@@ -84,14 +88,14 @@ namespace Dacapo.Story
             var chosen = new List<Vector2>();
             if (candidates.Count > 0 && photoCount > 0)
             {
-                Vector2 first = CellPos(candidates[rnd.Next(candidates.Count)], cw, ch, rows);
+                Vector2 first = CellPos(candidates[rnd.Next(candidates.Count)], cw, ch, Cols, rows);
                 chosen.Add(first);
                 while (chosen.Count < photoCount)
                 {
                     float best = -1f; Vector2 bestP = first;
                     for (int k = 0; k < candidates.Count; k += 3)
                     {
-                        var p = CellPos(candidates[k], cw, ch, rows);
+                        var p = CellPos(candidates[k], cw, ch, Cols, rows);
                         float d = float.MaxValue;
                         foreach (var c in chosen) d = Mathf.Min(d, (p - c).sqrMagnitude);
                         if (d > best) { best = d; bestP = p; }
@@ -152,6 +156,11 @@ namespace Dacapo.Story
                         accent = Color.Lerp(accent, Color.white, (float)rnd.NextDouble() * 0.35f);
                         accent.a = 0.85f;
                         col = new Color(0.78f, 0.80f, 0.88f, 0.95f);
+                    }
+                    if (warm && l >= 0.10f && Warm(px[j * Cols + i]))
+                    {
+                        col = new Color(Mathf.Min(1f, v * Gold.r), v * Gold.g, v * Gold.b, 1f);
+                        accent = new Color(0f, 0f, 0f, 0f);
                     }
                     m.tiles.Add(new Tile
                     {
@@ -268,8 +277,8 @@ namespace Dacapo.Story
             return dst;
         }
 
-        static bool Bright(float[] lum, int i, int j, int rows) { return lum[j * Cols + i] > 0.45f; }
-        static Vector2 CellPos(Vector2Int c, float cw, float ch, int rows) { return new Vector2((c.x + 0.5f - Cols * 0.5f) * cw, (c.y + 0.5f - rows * 0.5f) * ch); }
+        static bool Bright(float[] lum, int i, int j, int cols) { return lum[j * cols + i] > 0.45f; }
+        static Vector2 CellPos(Vector2Int c, float cw, float ch, int cols, int rows) { return new Vector2((c.x + 0.5f - cols * 0.5f) * cw, (c.y + 0.5f - rows * 0.5f) * ch); }
 
         // 읽을 수 없는(Read/Write 꺼진) 그림도 작은 렌더 텍스처로 줄여 읽는다
         // 밝은 부분(피아노)이 차지하는 네모를 찾는다 (uv 0~1). 둘레에 여백을 조금 두고, 그림이 너무 작게 보이지 않게 자동으로 확대하는 데 쓴다

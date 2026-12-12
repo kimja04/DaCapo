@@ -12,9 +12,12 @@ namespace Dacapo.Story
     ///  1) 어두운 공간 깊은 곳에서 직사각형 조각들이 날아와 정면에서 보면 피아노 모양이 되고, 큰 이름이 올라온다. 화면을 누를 때까지 그대로 기다린다.
     ///  2) 카메라가 앞으로 나아가면 조각들이 깊이에 따라 흩어져 공간이 열리고, 조각 하나가 가운데로 와서 커지며 스토리 사진 한 장이 된다.
     ///  3) 누르면 카메라가 다음 사진으로 조각들 사이를 지나 날아간다. 마지막 사진을 지나면 곧바로 스테이지 맵으로 이어진다 (DiveHandoff).
+    /// 엔딩(PlayEnding)은 같은 흐름을 두 사람이 앉은 피아노 모자이크로 보여 주되, 마지막 사진 뒤에 처음 자리로 물러나
+    /// "처음부터 다시" 를 띄우고, 누르면 끊김 없이 인트로로 이어진다.
     ///
     /// 그림 넣는 곳 (Resources 폴더, 파일 이름이 곧 연결 이름):
     ///   Resources/Piano/piano.png        피아노 그림 (검은 바탕에 흰 피아노). 밝은 곳에만 조각이 놓인다
+    ///   Resources/Piano/ending_duet.png  엔딩 그림 (검은 바탕, 피아노는 회색, 두 사람은 금빛)
     ///   Resources/StoryPhotos/{문서id}.png   스토리 사진 한 장씩 (id 는 StoryDocs 의 문서 id)
     /// 그림이 없으면 임시 모양과 임시 종이로 보여 준다.
     /// </summary>
@@ -58,11 +61,28 @@ namespace Dacapo.Story
             var go = new GameObject("PianoDive");
             var d = go.AddComponent<PianoDive>();
             d.pageIds = pageIds; d.onDone = onDone; d.intro = intro;
+            if (!intro) d.tileStart = -5.3f;
             return d;
         }
         bool intro = true;
+        bool ending;                    // 마지막 화면 (PlayEnding)
+        bool seamless;                  // 엔딩에서 바로 이어 온 인트로: 막 없이 지금 하늘 위로 조각이 날아온다
+        float tileStart = 0.7f;         // 조각이 날아오기 시작하는 때 (초)
+        const int EndingCols = 176;     // 엔딩 모자이크는 두 사람이 보이도록 더 촘촘하게
         Image bgImg;
         List<PianoMosaic.Tile> screenDots;
+        /// <summary>
+        /// 마지막 화면: 하얀 빛이 가라앉으며 두 사람이 앉은 피아노가 모이고(글자 없음), 누르면 탑승권과 답장을 지나
+        /// 처음 자리로 돌아와 "처음부터 다시". 거기서 누르면 진행을 지우고 인트로가 이어진다. afterIntro 는 그 인트로가 끝난 뒤에 부른다.
+        /// </summary>
+        public static PianoDive PlayEnding(Action afterIntro)
+        {
+            var d = Play(new[] { StoryDocs.Ticket().id, StoryDocs.Reply().id }, afterIntro);
+            d.ending = true;
+            d.tileStart = 1.9f;
+            return d;
+        }
+
         static readonly List<Image> sourceDots = new List<Image>();      // 조각으로 옮겨 간 원래 화면의 점들 (겹쳐 보이지 않게 숨긴다; 스테이지 완료 화면)
 
         /// <summary>
@@ -75,6 +95,7 @@ namespace Dacapo.Story
             var go = new GameObject("PianoDive");
             var d = go.AddComponent<PianoDive>();
             d.pageIds = pageIds; d.onDone = onDone; d.intro = false; d.screenDots = dots;
+            d.tileStart = -5.3f;                 // 이미 모여 있는 채로 시작
             return d;
         }
 
@@ -127,9 +148,12 @@ namespace Dacapo.Story
             UiFactory.Stretch(bg.rectTransform); bg.raycastTarget = false;
             bgImg = bg;
 
-            var piano = Resources.Load<Texture2D>("Piano/piano");
-            if (piano == null) Debug.LogWarning("PianoDive: Resources/Piano/piano.png 가 없어 임시 모양으로 보여 줍니다. 피아노 그림을 그 자리에 넣어 주세요.");
-            mosaic = screenDots != null ? PianoMosaic.FromScreen(screenDots, pageIds.Count) : PianoMosaic.Build(piano, pageIds.Count);
+            string art = ending ? "Piano/ending_duet" : "Piano/piano";
+            var piano = Resources.Load<Texture2D>(art);
+            if (piano == null) Debug.LogWarning("PianoDive: Resources/" + art + ".png 가 없어 임시 모양으로 보여 줍니다. 그림을 그 자리에 넣어 주세요.");
+            mosaic = screenDots != null ? PianoMosaic.FromScreen(screenDots, pageIds.Count)
+                : ending ? PianoMosaic.Build(piano, pageIds.Count, 7, EndingCols, true)
+                : PianoMosaic.Build(piano, pageIds.Count);
 
             var cardsRt = UiFactory.Rect("Cards", root);
             cardsRt.anchorMin = cardsRt.anchorMax = cardsRt.pivot = new Vector2(0.5f, 0.5f);
@@ -174,6 +198,16 @@ namespace Dacapo.Story
             title.text = "DaCapo";
             title.raycastTarget = false;
             title.color = new Color(1f, 1f, 1f, 0f);
+            if (ending)
+            {
+                // 인트로의 이름과 같은 자리·색·기울임. 한글은 가장 굵은 명조에 테두리를 덧대어 DaCapo 만큼 두껍게
+                title.text = "처음부터 다시";
+                title.font = StoryFonts.MyeongjoBold;
+                title.fontSize = 210;
+                var thick = tr.gameObject.AddComponent<Outline>();
+                thick.effectColor = Color.white;
+                thick.effectDistance = new Vector2(2.2f, 2.2f);
+            }
             tr.gameObject.AddComponent<PianoTitleGradient>();
 
             // 사진 아래 한 줄 자막 (사진에 가까이 도착하면 떠오르고, 다음 사진으로 넘어갈 때 사라진다)
@@ -209,6 +243,12 @@ namespace Dacapo.Story
                 foreach (var im in sourceDots) if (im != null) im.enabled = false;
                 sourceDots.Clear();
             }
+            if (ending)
+            {
+                cover.color = Color.white;                            // 스테이지 맵의 하얀 빛에서 이어진다
+                if (DiveHandoff.Pending) { DiveHandoff.Pending = false; DiveHandoff.Release(0.05f, 0.05f); }
+            }
+            else if (seamless) cover.color = new Color(Navy.r, Navy.g, Navy.b, 0f);
             StartCoroutine(Run());
         }
 
@@ -300,7 +340,7 @@ namespace Dacapo.Story
         {
             // 1) 어둠 속에서 조각들이 깊은 곳에서 날아와 피아노가 되고, 이름이 올라온다.
             float t = 0f;
-            const float Build = 5.0f;
+            float build = ending ? tileStart + 4.4f : 5.0f;
             while (!intro && t < (screenDots != null ? 0.7f : 1.0f))
             {
                 // 스테이지 뒤 이야기: 지금 화면 위로 조각이 서서히 나타난다 (이미 모여 있는 채로)
@@ -311,12 +351,24 @@ namespace Dacapo.Story
                 for (int i = 0; i < cards.Count; i++) cards[i].alpha = screenDots != null ? 0f : f;   // 화면의 점으로 시작할 땐 사진이 아직 보이지 않는다
                 yield return null;
             }
-            while (intro && t < Build)
+            while (intro && t < build)
             {
                 t += Time.deltaTime;
-                cover.color = new Color(Navy.r, Navy.g, Navy.b, 1f - Smooth(0f, 0.9f, t));
-                titleBase = Smooth(2.4f, 4.0f, t);
-                float pa = Smooth(3.4f, 4.6f, t);
+                float pa;
+                if (ending)
+                {
+                    // 하얀 빛이 밤하늘 색으로 가라앉은 뒤 막이 걷히며 조각이 모인다 (글자는 아직 없다)
+                    var w = Color.Lerp(Color.white, Navy, Smooth(0.3f, tileStart, t));
+                    w.a = 1f - Smooth(tileStart, tileStart + 1f, t);
+                    cover.color = w;
+                    pa = Smooth(tileStart + 2.7f, tileStart + 3.9f, t);
+                }
+                else
+                {
+                    if (!seamless) cover.color = new Color(Navy.r, Navy.g, Navy.b, 1f - Smooth(0f, 0.9f, t));
+                    titleBase = Smooth(2.4f, 4.0f, t);
+                    pa = Smooth(3.4f, 4.6f, t);
+                }
                 for (int i = 0; i < cards.Count; i++) cards[i].alpha = pa;
                 yield return null;
             }
@@ -349,7 +401,7 @@ namespace Dacapo.Story
                 bool first = i == 0;
                 yield return Fly(CardCam(i), first ? 3.1f : 2.5f, u =>
                 {
-                    if (first && intro) titleBase = 1f - Smooth(0f, 0.4f, u);
+                    if (first && intro && !ending) titleBase = 1f - Smooth(0f, 0.4f, u);
                 });
                 caption.text = StoryCaptions.Get(pageIds[i]);
                 captionTarget = 1f;
@@ -363,6 +415,12 @@ namespace Dacapo.Story
                     yield return null;
                 }
                 captionTarget = 0f;
+            }
+
+            if (ending)
+            {
+                yield return EndingTail();
+                yield break;
             }
 
             // 3) 마지막 사진을 지나 계속 앞으로 날아가 곧바로 스테이지 맵으로 이어진다 (되돌아오지 않는다)
@@ -387,11 +445,64 @@ namespace Dacapo.Story
             if (onDone != null) onDone();
         }
 
+        /// <summary>엔딩의 마지막: 처음 자리로 물러나 전체 모자이크 → "처음부터 다시" → 누르면 조각 속으로 들어가 인트로</summary>
+        IEnumerator EndingTail()
+        {
+            // 뒤로 물러나 처음 보았던 전체 모습으로
+            titleBase = 0f;
+            Vector3 from = cam;
+            float t = 0f, dur = skip ? 2f : 4.2f;
+            int last = cards.Count - 1;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / dur);
+                cam = Vector3.Lerp(from, Vector3.zero, EaseInOut(k));
+                // 마지막 사진은 멀어지며 모자이크 속 자리로, 앞의 사진들은 다 물러난 뒤에 다시 나타난다
+                for (int i = 0; i < cards.Count; i++) cards[i].alpha = i == last ? 1f : Smooth(0.75f, 0.95f, k);
+                yield return null;
+            }
+            cam = Vector3.zero;
+
+            // 인트로의 이름이 있던 자리에 "처음부터 다시"
+            t = 0f;
+            while (t < 1.6f)
+            {
+                t += Time.deltaTime;
+                titleBase = Smooth(0f, 1.6f, t);
+                yield return null;
+            }
+            titleBase = 1f;
+            while (!Pressed()) yield return null;
+
+            // 다시 처음으로: 조각 속으로 들어가면, 그 안쪽에서 조각들이 날아와 인트로의 피아노가 된다
+            t = 0f;
+            const float Dive = 2.4f;
+            float endZ = PianoMosaic.ZMax(pageIds.Count) + 200f;
+            while (t < Dive)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / Dive);
+                titleBase = 1f - Smooth(0f, 0.3f, k);
+                cam = new Vector3(0f, 0f, endZ * EaseInOut(k));
+                tileFade = 1f - Smooth(0.5f, 1f, k);
+                for (int i = 0; i < cards.Count; i++) cards[i].alpha = 1f - Smooth(0f, 0.3f, k);
+                yield return null;
+            }
+            StageProgress.NewGame();
+            var ids = new List<string>();
+            foreach (var d in StoryDocs.Prologue) ids.Add(d.id);
+            var next = Play(ids, onDone);
+            next.seamless = true;
+            next.tileStart = 0.1f;
+            Destroy(gameObject);
+        }
+
         void Update()
         {
             time += Time.deltaTime;
             if (clouds.Count == 0) return;
-            float ct = time - 0.7f + (intro ? 0f : 6f);
+            float ct = time - tileStart;
             for (int i = 0; i < clouds.Count; i++)
             {
                 var cl = clouds[i];

@@ -12,6 +12,6 @@ namespace Dacapo.Story
         public static void Mark(string key) { seen.Add(key); }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { seen.Clear(); }
+        internal static void Reset() { seen.Clear(); }
     }
 }
