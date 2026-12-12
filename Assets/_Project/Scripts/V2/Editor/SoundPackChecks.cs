@@ -8,7 +8,7 @@ namespace Dacapo.V2.EditorTools
 {
     /// <summary>
     /// Dacapo > Validate V2 Sound Packs: 4단계(사운드 팩)를 확인합니다.
-    /// 파일 이름 해석, 문제 찾기, HomeJazz 팩 내용, 옮긴 음원의 GUID 유지, 기존 에셋 연결, 가져오기 설정, 스테이지 연결.
+    /// 파일 이름 해석, 문제 찾기, HomeJazz 팩 내용, 옮긴 음원의 GUID 유지, 가져오기 설정, 스테이지 연결.
     /// 사운드 팩 확장: main/fill·드럼 루프 이름, 새 문제 찾기, HomeJazz 기존 동작, 기존 친화도 표 그대로, Dominant7 표·팩, 집 코드 고정.
     /// 결과는 Console과 Library/DaCapoV2SoundPackChecks.json에 남습니다.
     /// </summary>
@@ -38,8 +38,7 @@ namespace Dacapo.V2.EditorTools
             Check("파일 이름 해석 (악기_코드_패턴[_hi])", Names);
             Check("문제 찾기: 이름·대응표·길이·샘플레이트·빠진 코드·백킹", Problems);
             Check("HomeJazz: 도수 1~6, piano, 패턴 a, 백킹·드럼, 문제 없음", HomeJazz);
-            Check("옮긴 음원: 새 위치, GUID 유지, 옛 위치 비어 있음", Moved);
-            Check("기존 에셋 연결 유지: ChordSet_Eb, Stage01Song, ChordCellTest", OldAssets);
+            Check("옮긴 음원: 새 위치, GUID 유지", Moved);
             Check("가져오기 설정: Preload, 코드는 Decompress On Load, Normalize 끔", Import);
             Check("연결: StarStage01 Sound Pack, StarSoundSettings Packs", Links);
             Check("파일 이름 해석: 코드 main/fill, 드럼 루프·필인", PartNames);
@@ -111,7 +110,7 @@ namespace Dacapo.V2.EditorTools
         static SoundPack Pack()
         {
             var pack = AssetDatabase.LoadAssetAtPath<SoundPack>(HomeJazzMigration.PackPath);
-            Require(pack != null, "HomeJazz 팩 없음 → Dacapo > Audio > Migrate HomeJazz Pack 실행");
+            Require(pack != null, "HomeJazz 팩 없음: " + HomeJazzMigration.PackPath);
             return pack;
         }
 
@@ -150,27 +149,6 @@ namespace Dacapo.V2.EditorTools
                 string guid = AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets);
                 Require(guid == pair.Value, pair.Key + ": GUID " + (string.IsNullOrEmpty(guid) ? "없음" : guid) + ", 기대 " + pair.Value);
             }
-            Require(HomeJazzMigration.PlannedMoves().Count == 0, "옛 위치에 아직 파일이 남아 있음");
-            Require(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Project/Audio/Stage01/home_melody.wav") != null, "멜로디는 Stage01에 그대로");
-        }
-
-        static void OldAssets()
-        {
-            var set = AssetDatabase.LoadAssetAtPath<ChordSet>("Assets/_Project/Audio/Chords/ChordSet_Eb.asset");
-            Require(set != null && set.Count == 6, "ChordSet_Eb");
-            for (int i = 0; i < set.Count; i++)
-            {
-                var clip = set.ClipOf(i, "a");
-                Require(clip != null, set.NameOf(i) + " 음원 연결 끊김");
-                Require(AssetDatabase.GetAssetPath(clip).StartsWith(HomeJazzMigration.PackFolder + "/piano_"), set.NameOf(i) + " 음원이 팩 폴더를 가리킴: " + AssetDatabase.GetAssetPath(clip));
-            }
-            var song = AssetDatabase.LoadAssetAtPath<StemSong>("Assets/_Project/Audio/Stage01/Stage01Song.asset");
-            Require(song != null && song.backing != null && song.drums != null && song.melody != null, "Stage01Song 음원 연결");
-            string error;
-            Require(song.Validate(out error), "Stage01Song 검사: " + error);
-            Require(song.DrumsUsable(out error), "Stage01Song 드럼: " + error);
-            var test = AssetDatabase.LoadAssetAtPath<ChordCellTest>("Assets/_Project/Audio/Chords/ChordCellTest.asset");
-            Require(test != null && test.chords == set, "ChordCellTest → ChordSet_Eb");
         }
 
         static void Import()

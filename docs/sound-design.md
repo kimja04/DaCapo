@@ -40,6 +40,8 @@
 - Resources/PlaceholderSong은 새 구조 완성 전까지 삭제 금지
 
 ## Stage01 음원 값
+> 2026-12-12 정리: 지금 게임에서 쓰지 않는 `Audio/Stage01/`(멜로디, Stage01Song)과 StemSong 스크립트를 삭제했습니다. 아래는 기록으로 남깁니다.
+
 - 파일: 반주 Assets/_Project/Audio/Packs/HomeJazz/backing_full.wav, 멜로디 Assets/_Project/Audio/Stage01/home_melody.wav
   (통으로 추출, 약 261.8초 = 정확히 120마디, 두 파일 길이 동일)
   - 반주는 2026-11-17 사운드 팩으로 옮김 (옛 경로 Stage01/home_backing.wav, GUID 유지라 Stage01Song 연결은 그대로). docs/prototype-v2.md 6-1
@@ -53,6 +55,8 @@
 - clearTailBars: 4 / clearFadeSeconds: 2
 
 ## StageFinale 음원
+> 2026-12-12 정리: 지금 게임에서 쓰지 않는 `Finale_Dream_96bpm.wav`를 삭제했습니다. 아래는 기록으로 남깁니다.
+
 - 곡: Assets/_Project/Audio/Finale_Dream_96bpm.wav (StageData의 Song 칸. Leeyejun의 꿈속 연습실 작업에서 연결, smoothMusicPause 켬)
 - Stem Song·Chord Test 칸은 비움 (2026-11-25). Stem Song이 연결돼 있으면 AudioConductor가 스템 방식을 먼저 써서 Dream 곡이 나오지 않는다.
 - 그래서 StageFinale은 이 문서의 스템 방식(방식 A)이 아니라 AudioConductor의 기존 단일 곡 재생으로 동작한다.
@@ -71,6 +75,8 @@
 - 기존 스템 방식(멜로디 열림, 아이템 소리)은 이 테스트 모드가 꺼져 있으면 그대로 동작해야 함
 
 ### 구현
+> 2026-12-12 정리: 지금 게임에서 쓰지 않는 `Audio/Chords/`의 ChordCellTest, ChordSet_Eb 에셋을 삭제했습니다. 아래는 기록으로 남깁니다.
+
 - 설정: Assets/_Project/Audio/Chords/ChordCellTest.asset (StageData의 Chord Test 칸에 연결. 지금은 Stage01만. StageFinale은 2026-11-25에 연결을 비움, 아래 "StageFinale 음원")
   - Enabled를 끄거나 Chord Test 칸을 비우면 기존 스템 방식 그대로
   - 플레이 중 전환: F5 백킹 / F6 재생 타이밍 / F7 배치 방식 / F8 칸 위 코드 이름 (파일에는 저장되지 않음)

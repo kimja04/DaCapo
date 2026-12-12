@@ -208,23 +208,8 @@ namespace Dacapo.EditorTools
 
         static void Connect(AudioMixer mixer, List<string> log)
         {
-            var backing = FindGroup(mixer, "Backing");
-            var melody = FindGroup(mixer, "Melody");
             var chords = FindGroup(mixer, "Chords");
-            var sfx = FindGroup(mixer, "SFX");
 
-            foreach (var guid in AssetDatabase.FindAssets("t:StemSong"))
-            {
-                var song = AssetDatabase.LoadAssetAtPath<StemSong>(AssetDatabase.GUIDToAssetPath(guid));
-                if (song == null) continue;
-                bool changed = false;
-                if (song.backingGroup == null && backing != null) { song.backingGroup = backing; changed = true; }
-                if (song.melodyGroup == null && melody != null) { song.melodyGroup = melody; changed = true; }
-                if (song.sfxGroup == null && sfx != null) { song.sfxGroup = sfx; changed = true; }
-                if (!changed) continue;
-                EditorUtility.SetDirty(song);
-                log.Add("연결했습니다: " + song.name + " → Backing / Melody / SFX");
-            }
             foreach (var guid in AssetDatabase.FindAssets("t:ChordCellTest"))
             {
                 var test = AssetDatabase.LoadAssetAtPath<ChordCellTest>(AssetDatabase.GUIDToAssetPath(guid));
