@@ -80,6 +80,7 @@ namespace Dacapo.V2
         {
             title.text = heading;
             root.transform.SetAsLastSibling();
+            if (!root.activeSelf) MenuAudio.PageSound(0.5f);   // 아이템 설명 팝업 열기: 종이 넘김 50%
             root.SetActive(true);
             var exampleEffect = preview.Show(item);
             body.text = string.IsNullOrWhiteSpace(effect) ? exampleEffect : effect;

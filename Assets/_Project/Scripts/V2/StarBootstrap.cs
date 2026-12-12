@@ -123,7 +123,7 @@ namespace Dacapo.V2
             string returnScene = fromStageSelect ? StageSelection.SelectScene : hubScene;
             if (!string.IsNullOrEmpty(returnScene))
             {
-                returnToMap = () => UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene);
+                returnToMap = () => { MenuAudio.SceneChanging(returnScene); UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene); };
                 BrainHub.AddReturnButton(root, theme, returnToMap);
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
@@ -145,11 +145,22 @@ namespace Dacapo.V2
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
 
-            System.Func<float> pulse = () => audioOut.BackingPlayer != null ? audioOut.BackingPlayer.Pulse : 0f;
+            System.Func<float> pulse = () => audioOut.Pulse;
             ModernHud.ExternalPulse = pulse;
             board.PulseSource = pulse;
+            // 박자 가이드 (조각 재생 모드): 캐릭터가 매 박 + 격자 박에 맞춰 움직임. 인트로 카운트다운부터 같은 박으로 이어짐
+            board.AccentSource = () => audioOut.AccentPulse;
+            board.Guide = audioOut.Guide;
+            // 조각 재생 모드: 인트로 끝 4, 3, 2, 1 (맵은 보이고 이동만 잠금)
+            if (audioOut.FragmentMode) IntroCountdown.Create(boardArea, audioOut.Fragments, theme);
+            // 악기 층 모드: 시작 구간(Lead In Bars)이 있으면 그 끝에 같은 카운트다운
+            if (audioOut.LayerMode && audioOut.Layers.Song.HasLeadIn) IntroCountdown.Create(boardArea, audioOut.Layers, theme);
 
             var puzzle = new StarPuzzle(map);
+            audioOut.AttachPuzzle(puzzle);   // 조각 재생 모드: 쓴 예산에 조각 번호를 맞춤
+            // 체크포인트 (R로 돌아올 자리, 악기 층 모드의 스템 켜기). 모든 음악 모드에서 씀
+            var checkpoints = new CheckpointTracker(puzzle, stage);
+            audioOut.AttachCheckpoints(checkpoints);
             if (onLessonCompleted != null)
             {
                 void SaveWhenFinished()
@@ -162,7 +173,7 @@ namespace Dacapo.V2
             }
             if (onStageFinished != null || (fromStageSelect && !stage.isItemLesson))
             {
-                // 되돌리기로 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
+                // 체크포인트로 돌아가 완주를 취소하고 다시 완주할 수 있으므로, "완주가 아니던 상태 → 완주"가 될 때마다 알린다
                 bool wasFinished = false;
                 void ReportWhenFinished()
                 {
@@ -179,13 +190,15 @@ namespace Dacapo.V2
             if (fromStageSelect && !stage.isItemLesson && theme.modernUi)
             {
                 var complete = StageCompleteView.Create(root, boardArea, board, puzzle, audioOut, theme);
-                complete.RetryClicked += result.RaiseRetry;
+                complete.RestartClicked += result.RaiseRestart;
+                complete.CheckpointClicked += result.RaiseCheckpoint;
                 result.Modern = complete;
             }
 
             var controller = gameObject.AddComponent<StarController>();
             controller.Init(puzzle, board, hud, inventory, result, audioOut);
             controller.SetItemInfo(itemInfo, itemGuide);
+            controller.SetCheckpoints(checkpoints);
 
             // 튜토리얼(깔끔한 우주): 완주 화면 없이 계단 길을 올라가는 카메라 이동으로 본 스테이지의 시작 칸에 이어 준다
             if (fromStageSelect && stage.isItemLesson && theme.cleanSpace && startAfterLesson != null && board != null && StageSelection.MainStage != null)

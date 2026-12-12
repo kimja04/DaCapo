@@ -12,9 +12,11 @@ namespace Dacapo.V2
     ///   아이템    : 숫자키 1~5 또는 슬롯 클릭 → 조준 모드 → 방향키 한 번으로 붙임줄·글리산도, 세 번으로 당김음 사용.
     ///               Esc로 취소. 후보 칸을 클릭해도 바로 사용(마우스 보조). 붙임줄·글리산도는 강조된 칸을 Enter나 같은 숫자키로도 확정
     ///               다카포·도돌이표는 바로 선택한다. 나들이 중 도돌이표(3)는 이동 전 취소, 이동 후 조기 복귀
-    ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중 Z·Esc는 취소, R은 처음부터
+    ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중에도 R·Shift+R은 받음
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
-    ///   되돌리기  : Z / Backspace,  처음부터: R  (결과 화면에서도)
+    ///   체크포인트로 : R  (마지막으로 도달한 체크포인트, 없으면 처음으로. 결과 화면에서도)
+    ///   처음부터     : Shift+R, Tab 아이콘, 결과 화면 버튼 (체크포인트 기록도 지움)
+    ///   되돌리기(Z)는 없음 (2026-12-10). 체크포인트는 StarStage.checkpoints, docs/sound-design.md "악기 층 모드"
     /// </summary>
     public sealed class StarController : MonoBehaviour
     {
@@ -45,7 +47,7 @@ namespace Dacapo.V2
         /// <summary>켜면 완주해도 결과 화면을 띄우지 않는다 (튜토리얼이 본 스테이지로 바로 이어질 때)</summary>
         public bool SuppressResult;
         /// <summary>켜면 키보드·마우스 입력을 받지 않는다 (튜토리얼 → 본 스테이지로 넘어가는 동안)</summary>
-        public bool InputLocked;
+        public bool HandoffLocked;
         StarAudio audioOut;
         ItemInfoPopup itemInfo;
         int itemInfoClosedFrame = -1;
@@ -63,6 +65,8 @@ namespace Dacapo.V2
 
         public StarPuzzle Puzzle { get { return puzzle; } }
         public AimState Aim { get { return aim; } }
+        /// <summary>조각 재생 모드의 인트로 동안 true: 이동·아이템·체크포인트로·처음부터·완주를 받지 않는다 (돌아가기 버튼은 그대로)</summary>
+        public bool InputLocked { get { return HandoffLocked || (audioOut != null && audioOut.InputLocked); } }
 
         /// <summary>지금 화면의 컨트롤러 (자동 시연·테스트용)</summary>
         public static StarController Current { get; private set; }
@@ -73,15 +77,30 @@ namespace Dacapo.V2
             puzzle = p; board = b; hud = h; inventory = inv; result = r; audioOut = a;
             puzzle.Changed += Render;
             puzzle.Rejected += OnRejected;
-            hud.UndoClicked += Undo;
-            hud.ResetClicked += ResetPuzzle;
+            hud.CheckpointClicked += ReturnToCheckpoint;
+            hud.RestartClicked += RestartPuzzle;
             hud.FinishClicked += Finish;
             inventory.SlotClicked += SelectItem;
             inventory.InfoClicked += ShowItemInfo;
-            result.UndoClicked += Undo;
-            result.RetryClicked += ResetPuzzle;
+            result.CheckpointClicked += ReturnToCheckpoint;
+            result.RestartClicked += RestartPuzzle;
             if (audioOut != null) audioOut.Changed += Render;
             Render();
+        }
+
+        /// <summary>체크포인트를 연결한다 (R). 비어 있으면 R은 처음부터</summary>
+        public void SetCheckpoints(CheckpointTracker tracker)
+        {
+            if (checkpoints != null) checkpoints.Reached -= OnCheckpointReached;
+            checkpoints = tracker;
+            if (checkpoints != null) checkpoints.Reached += OnCheckpointReached;
+        }
+
+        CheckpointTracker checkpoints;
+
+        void OnCheckpointReached(int index, StageCheckpoint cp)
+        {
+            board.PlayPulse(puzzle.Current, StarVisuals.ReturnPoint);
         }
 
         /// <summary>아이템 시연 팝업과 선택적인 설명 에셋을 연결한다.</summary>
@@ -153,7 +172,7 @@ namespace Dacapo.V2
             else if (status == PlayStatus.Finished)
             {
                 result.Show(puzzle.Stars, puzzle.StarsTotal, puzzle.Rating, puzzle.Map.Settings.starRatingThresholds != null ? puzzle.Map.Settings.starRatingThresholds.Length : 3);
-                if (result.Modern == null && audioOut != null && audioOut.Ready)
+                if (result.Modern == null && audioOut != null && audioOut.Ready && audioOut.SupportsReplay)
                 {
                     result.SetProgress("경로 연주 준비 중  ·  Esc 건너뛰기");
                     audioOut.BeginReplay(puzzle, (played, total, cell) =>
@@ -200,7 +219,7 @@ namespace Dacapo.V2
 
         void SelectItem(ItemKind item)
         {
-            if (travel != null || result.IsVisible || puzzle.IsFinished) return;
+            if (InputLocked || travel != null || result.IsVisible || puzzle.IsFinished) return;
             if (puzzle.Count(item) == 0 && !(item == ItemKind.Repeat && puzzle.InExcursion)) return;
             heldDir = null;
             if (aim.Active && aim.Item == item)
@@ -281,7 +300,7 @@ namespace Dacapo.V2
             travel = plan;
             travelLabel = label;
             board.BeginTravel(plan);
-            if (audioOut != null) audioOut.OnItemUsed();
+            if (audioOut != null) { audioOut.OnItemUsed(); audioOut.OnTravelBegin(item, puzzle.Current, target); }
             AdvanceTravel(TravelNow());
             return true;
         }
@@ -318,12 +337,13 @@ namespace Dacapo.V2
             return puzzle.TryUse(plan.Item, plan.Target);
         }
 
-        /// <summary>연출을 멈춥니다. silence = 아직 울리지 않은 예약 코드도 끊습니다 (되돌리기·처음부터)</summary>
+        /// <summary>연출을 멈춥니다. silence = 아직 울리지 않은 예약 코드도 끊습니다 (체크포인트로·처음부터)</summary>
         void StopTravel(bool silence)
         {
             if (travel == null) return;
             travel = null;
             if (board != null) board.EndTravel();
+            if (audioOut != null) audioOut.OnTravelStopped(silence);   // 조각 재생: 되돌리기로 취소하면 미리 요청한 조각도 취소
             if (silence && audioOut != null) audioOut.OnUndoOrReset();
         }
 
@@ -331,31 +351,49 @@ namespace Dacapo.V2
 
         void Finish()
         {
-            if (travel != null || result.IsVisible) return;
+            if (InputLocked || travel != null || result.IsVisible) return;
             if (ItemInfoOpen || itemInfoClosedFrame == Time.frameCount) return;
             aim.Cancel();
             puzzle.Finish();
         }
 
-        void Undo()
+        /// <summary>
+        /// R: 마지막으로 도달한 체크포인트로 돌아간다 (없으면 처음부터와 같음).
+        /// 조각 재생 모드: 드럼은 계속, 체크포인트 뒤 조각은 취소·짧게 줄이고 다음 걸음은 체크포인트 다음 조각부터 (SyncTo).
+        /// 악기 층 모드: 켜진 스템과 재생은 그대로.
+        /// </summary>
+        void ReturnToCheckpoint()
         {
+            if (InputLocked) return;
+            if (checkpoints == null || !checkpoints.HasSaved) { RestartPuzzle(); return; }
             heldDir = null; aim.Cancel();
-            if (travel != null)
-            {
-                StopTravel(true);
-                Render();
-                return;
-            }
-            if (puzzle.Undo()) { if (audioOut != null) audioOut.OnUndoOrReset(); }
-            else Render();
+            StopTravel(true);
+            if (audioOut != null) audioOut.OnUndoOrReset();
+            checkpoints.RestoreLast();
+            if (logActions) Debug.Log("[V2] 체크포인트 " + (checkpoints.ReachedIndex + 1) + "로 돌아감 → " + puzzle.Current + "  남은 이동 " + puzzle.BudgetLeft + ", 별 " + puzzle.Stars);
         }
 
-        void ResetPuzzle()
+        /// <summary>처음부터 다시 하기 (Shift+R, Tab 아이콘, 결과 화면). 체크포인트 기록도 지운다</summary>
+        void RestartPuzzle()
         {
+            if (InputLocked) return;
             heldDir = null; aim.Cancel();
             StopTravel(false);
-            if (audioOut != null) audioOut.OnUndoOrReset();
+            if (checkpoints != null) checkpoints.Clear();
+            if (audioOut != null) { audioOut.OnUndoOrReset(); audioOut.OnRestart(); }
             puzzle.Reset();
+            if (logActions) Debug.Log("[V2] 처음부터");
+        }
+
+        static bool ShiftHeld(Keyboard kb) { return kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed; }
+
+        // R / Shift+R 를 받았으면 true
+        bool HandleRestartKeys(Keyboard kb)
+        {
+            if (kb == null || !kb.rKey.wasPressedThisFrame) return false;
+            if (ShiftHeld(kb)) RestartPuzzle();
+            else ReturnToCheckpoint();
+            return true;
         }
 
         // ---------------- 입력 ----------------
@@ -364,15 +402,13 @@ namespace Dacapo.V2
         {
             if (puzzle == null) return;
             hud.Tick();
-            if (InputLocked) return;   // 튜토리얼 → 본 스테이지로 넘어가는 동안은 입력을 받지 않는다
+            if (HandoffLocked) return;   // 튜토리얼 → 본 스테이지로 넘어가는 동안은 입력을 받지 않는다
             UpdateTravelClock(Time.unscaledDeltaTime);
+            if (InputLocked) { heldDir = null; return; }   // 인트로: 맵은 보이고 입력만 잠금
             var kb = Keyboard.current;
             if (travel != null)
             {
-                if (kb != null && kb.rKey.wasPressedThisFrame) ResetPuzzle();
-                else if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
-                    Undo();
-                else AdvanceTravel(TravelNow());
+                if (!HandleRestartKeys(kb)) AdvanceTravel(TravelNow());
                 return;
             }
             if (ItemInfoOpen)
@@ -392,8 +428,7 @@ namespace Dacapo.V2
 
         void UpdateKeyboard(Keyboard kb)
         {
-            if (kb.zKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame) { Undo(); return; }
-            if (kb.rKey.wasPressedThisFrame) { ResetPuzzle(); return; }
+            if (HandleRestartKeys(kb)) return;
             if (result.IsVisible)
             {
                 heldDir = null;

@@ -41,6 +41,7 @@ namespace Dacapo.Story
             {
                 StageSelection.ReturningFrom = -1;
                 StageSelection.CurrentIndex = -1;
+                MenuAudio.SceneChanging(StageSelection.SelectScene);   // 스테이지 음악을 줄이며 나감
                 UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
             });
         }

@@ -199,7 +199,7 @@ namespace Dacapo.V2
             if (!wantStart || !Loaded) return;
             wantStart = false;
             current = 0;
-            segDsp = AudioSettings.dspTime + StartDelay;
+            segDsp = System.Math.Max(AudioSettings.dspTime + StartDelay, MenuAudio.QuietAtDsp);   // 메인 음악 페이드가 끝난 뒤 시작
             if (loopMode)
             {
                 // 가상의 곡 위치: startBar 마디 시작. 루프는 startBar, startBar + loopBars, ... 마디에서 시작한다

@@ -40,7 +40,7 @@ MonoBehaviour:
 
     ###*#########'
   budget: 23
-  minStarsToFinish: 2
+  minStarsToFinish: 4
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
@@ -49,6 +49,22 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: 992e9b80ca394ac5862a211f5820d466, type: 2}
   sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  musicMode: 2
+  fragmentSong: {fileID: 11400000, guid: cdb56740fca07df4791e155fad442ba6, type: 2}
+  layerSong: {fileID: 11400000, guid: 74359c2131884d9aba229e1bb578e25e, type: 2}
+  answerRoute: "← ← ← ← ← ← ↑ ↑ 도돌이 → → → 복귀 ← 붙임← ← 다카포 글리←←←←←← ↓ ↓ 도돌이 → → → → → 당김←←↓"
+  extraAnswerRoutes: []
+  checkpoints:
+  - step: 13
+    stems:
+    - Drums
+    sfx: {fileID: 0}
+    sfxVolume: 0.8
+  - step: 17
+    stems:
+    - Brass
+    sfx: {fileID: 0}
+    sfxVolume: 0.8
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86807
   chordLayout: 

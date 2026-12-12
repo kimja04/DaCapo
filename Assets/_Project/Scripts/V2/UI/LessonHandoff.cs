@@ -62,7 +62,7 @@ namespace Dacapo.V2
 
         IEnumerator Run()
         {
-            controller.InputLocked = true;
+            controller.HandoffLocked = true;
             yield return new WaitForSeconds(Pre);
 
             var map = mainStage != null ? mainStage.Map : null;

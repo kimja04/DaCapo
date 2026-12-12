@@ -40,7 +40,7 @@ MonoBehaviour:
 
     #############'
   budget: 20
-  minStarsToFinish: 2
+  minStarsToFinish: 4
   autoFinishAtStars: 4
   starRatingThresholds: 020000000300000004000000
   repeatMaxMoves: 8
@@ -49,6 +49,9 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: 5a7c2e91b3d44f08a6e1c0d2f9b87a34, type: 2}
   sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
+  musicMode: 1
+  fragmentSong: {fileID: 11400000, guid: ae751686cfa34a6e985648253c69c029, type: 2}
+  answerRoute: "← ← ← ← ← ↑ ↑ → → → → → ↓ 붙임↓ ↓ → → → → →"
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86808
   chordLayout: 

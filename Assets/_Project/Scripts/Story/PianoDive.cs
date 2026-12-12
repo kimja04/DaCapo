@@ -388,6 +388,7 @@ namespace Dacapo.Story
             }
             // 화면을 누를 때까지 가만히 숨 쉬듯 기다린다
             while (intro && !Pressed()) yield return null;
+            if (intro) MenuAudio.Click();
             tileFade = 1f;
 
             // 2) 사진 한 장씩: 조각들 사이를 지나 가까이 가고, 누르면 다음 사진으로 날아간다
@@ -410,6 +411,7 @@ namespace Dacapo.Story
                     if (kb != null && kb.escapeKey.wasPressedThisFrame) { skip = true; advanced = true; }
                     yield return null;
                 }
+                if (skip) MenuAudio.Click(); else MenuAudio.PageSound();   // 건너뛰기는 클릭, 다음 사진은 종이 넘김
                 captionTarget = 0f;
             }
 
@@ -470,6 +472,7 @@ namespace Dacapo.Story
             }
             titleBase = 1f;
             while (!Pressed()) yield return null;
+            MenuAudio.Click();
 
             // 다시 처음으로: 조각 속으로 들어가면, 그 안쪽에서 조각들이 날아와 인트로의 피아노가 된다
             t = 0f;

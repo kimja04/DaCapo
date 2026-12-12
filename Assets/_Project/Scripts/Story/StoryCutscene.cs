@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Dacapo.Story
 {
-    /// <summary>프롤로그·엔딩 씬에 놓는 컴포넌트. 시작하면 책상 화면으로 컷신을 틀고, 끝나면 선택 화면으로 넘어간다.</summary>
+    /// <summary>프롤로그·엔딩 씬에 놓는 컴포넌트. 시작하면 피아노 조각 컷신을 틀고, 끝나면 선택 화면으로 넘어간다.</summary>
     public sealed class StoryCutscene : MonoBehaviour
     {
         public enum Sequence { Prologue, Ending }
@@ -25,13 +25,18 @@ namespace Dacapo.Story
                 PianoDive.Play(ids, () =>
                 {
                     // DiveHandoff 막이 남아 있어, 스테이지 맵이 만들어지면 서서히 걷히며 앞으로 다가오듯 나타난다
+                    MenuAudio.SceneChanging(StageSelection.SelectScene);
                     UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
                 });
             }
             else
             {
                 // 두 사람의 피아노 → 탑승권·답장 → "Begin Again" → 인트로. 인트로가 끝나면 (진행이 지워진) 스테이지 맵으로
-                PianoDive.PlayEnding(() => UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene));
+                PianoDive.PlayEnding(() =>
+                {
+                    MenuAudio.SceneChanging(StageSelection.SelectScene);
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
+                });
             }
         }
     }

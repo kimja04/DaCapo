@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1602f4fc8227428fa6a6064aa096c353, type: 3}
+  m_Name: SatinDoll_Stage1
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.FragmentSong
+  bpm: 117
+  beatsPerBar: 4
+  intro: {fileID: 8300000, guid: 5b114bbf8881f784ba7ddfa69229c77d, type: 3}
+  introPlayBeats: 16
+  countdownBeats: 4
+  earlyUnlockSeconds: 0.1
+  introJoinBeats: 1
+  introStopFadeSeconds: 0.02
+  introJoinCrossfadeSeconds: 0.015
+  drumsLoop: {fileID: 8300000, guid: efbd32b9f400a7b4bb778114ded65043, type: 3}
+  fragments:
+  - {fileID: 8300000, guid: d0993ad4cad32b045858d867a9d7e94e, type: 3}
+  - {fileID: 8300000, guid: 8372a0959c892674a8955ffdf9e3012c, type: 3}
+  - {fileID: 8300000, guid: 216b882133478944eaa715bac75685d0, type: 3}
+  - {fileID: 8300000, guid: e4fcae3035a15b445926100e6574170d, type: 3}
+  - {fileID: 8300000, guid: fcc58f244cf2510489751abc5a880586, type: 3}
+  - {fileID: 8300000, guid: 0d84fcaec3773de44a75e5dcd8cf1c80, type: 3}
+  - {fileID: 8300000, guid: 7d4179f608843f5419d0b4194421ed41, type: 3}
+  - {fileID: 8300000, guid: 39085e7ced1c53f4bb9ec5ed603eb741, type: 3}
+  - {fileID: 8300000, guid: 55ed2432313ac39428d18c1279b4a06c, type: 3}
+  - {fileID: 8300000, guid: 2821264e439641f4bbb4ab400453c857, type: 3}
+  - {fileID: 8300000, guid: 44679de6e8d09c14a992826e9936d7bf, type: 3}
+  - {fileID: 8300000, guid: fe4e47177b3ca0d4e87784c509d17b19, type: 3}
+  - {fileID: 8300000, guid: 34ec692deaa9e414e8d2652bf47d49d4, type: 3}
+  - {fileID: 8300000, guid: 8ca7e4cf4bd493146b7e1ca1051a909f, type: 3}
+  - {fileID: 8300000, guid: 228cce6ee5009b348b67bf77056696fe, type: 3}
+  - {fileID: 8300000, guid: de298ac5555534e4a95160e76f2cc337, type: 3}
+  - {fileID: 8300000, guid: 91859d270beb712488855318b03bdb96, type: 3}
+  - {fileID: 8300000, guid: 79bc48c6bbb1c2046a081566a98997db, type: 3}
+  - {fileID: 8300000, guid: bfcdf42fbfbc1f7498b6ec12ef745094, type: 3}
+  - {fileID: 8300000, guid: d6538ec9828c0d94186273c34ece9962, type: 3}
+  fragmentPlayBeats: 2
+  fragmentTailBeats: 1
+  gridBeats: 2
+  lateInputBeats: 0.195
+  pickupBeats: []
+  fadeInSeconds: 0.003
+  handoverFadeSeconds: 0.06
+  cancelFadeSeconds: 0.08
+  replayDelaySeconds: 1
+  replayDrumFadeSeconds: 1.5
+  drumsGroup: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  fragmentsGroup: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  itemFx:
+    enabled: 1
+    tieReverbRoomMb: 0
+    reverbOffRoomMb: -10000
+    tieAttackSeconds: 0.03
+    tieReleaseBeats: 0
+    tieTailSeconds: 1.2
+    glissEchoWet: 0.45
+    glissAttackSeconds: 0.02
+    glissHoldBeats: 0
+    glissReleaseBeats: 0
+    sharedSet: {fileID: 11400000, guid: 9fc2081282e2456184834e3e5f03f887, type: 2}
+    tieSfx:
+      clip: {fileID: 0}
+      volume: 1
+    glissandoUpSfx:
+      clip: {fileID: 0}
+      volume: 1
+    glissandoDownSfx:
+      clip: {fileID: 0}
+      volume: 1
+    syncopationSfx:
+      clip: {fileID: 0}
+      volume: 1
+    repeatSfx:
+      clip: {fileID: 0}
+      volume: 1
+    daCapoSfx:
+      clip: {fileID: 0}
+      volume: 1
+    reverbParameter: MelodyReverbRoom
+    echoParameter: MelodyEchoWet
+  beatGuide:
+    enabled: 1
+    beatScale: 0.05
+    accentScale: 0.05
+    beatRing: 0.15
+    accentRing: 0.5
+    beatRingSpread: 0.35
+    accentRingSpread: 0.8
+    glow: 0.08

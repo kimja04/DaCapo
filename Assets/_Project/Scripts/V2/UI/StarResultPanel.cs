@@ -5,12 +5,14 @@ using UnityEngine.UI;
 namespace Dacapo.V2
 {
     /// <summary>
-    /// 완주 결과 화면 (docs/prototype-v2.md 7장): 얻은 별 개수, 별점(★ 1~3), 재생 진행 표시(6단계), 되돌리기·다시 하기.
+    /// 완주 결과 화면 (docs/prototype-v2.md 7장): 얻은 별 개수, 별점(★ 1~3), 재생 진행 표시(6단계), 체크포인트로(R)·처음부터(Shift+R).
     /// </summary>
     public sealed class StarResultPanel
     {
-        public event Action UndoClicked;
-        public event Action RetryClicked;
+        /// <summary>체크포인트로 돌아가기 (R)</summary>
+        public event Action CheckpointClicked;
+        /// <summary>처음부터 다시 하기 (Shift+R)</summary>
+        public event Action RestartClicked;
 
         StageTheme theme;
         StarArt art;            // 그림 묶음이 있으면(Brain 스테이지) 별점 대신 편지 그림으로 보여 준다
@@ -25,8 +27,10 @@ namespace Dacapo.V2
 
         public bool IsVisible { get { return Modern != null ? Modern.IsVisible : root != null && root.activeSelf; } }
 
-        /// <summary>다른 화면(모던 완료 화면)의 버튼이 "다시 하기"를 부를 때</summary>
-        public void RaiseRetry() { RetryClicked?.Invoke(); }
+        /// <summary>다른 화면(모던 완료 화면)의 버튼이 "처음부터"를 부를 때</summary>
+        public void RaiseRestart() { RestartClicked?.Invoke(); }
+        /// <summary>다른 화면(모던 완료 화면)의 버튼이 "체크포인트로"를 부를 때</summary>
+        public void RaiseCheckpoint() { CheckpointClicked?.Invoke(); }
 
         public static StarResultPanel Build(RectTransform canvasRoot, StageTheme theme, Action returnToMap = null, Action startStage = null, StarArt art = null)
         {
@@ -57,8 +61,8 @@ namespace Dacapo.V2
             float width = returnToMap == null ? 300f : 220f;
             float undoX = returnToMap == null ? -170f : -236f;
             float retryX = returnToMap == null ? 170f : 0f;
-            Button(card.rectTransform, "UndoButton", "되돌리기 (Z)", new Vector2(undoX, -180f), width, theme.buttonFill, theme.textPrimary, () => UndoClicked?.Invoke());
-            Button(card.rectTransform, "RetryButton", "다시 하기 (R)", new Vector2(retryX, -180f), width, theme.playFill, theme.playIcon, () => RetryClicked?.Invoke());
+            Button(card.rectTransform, "CheckpointButton", "체크포인트로 (R)", new Vector2(undoX, -180f), width, theme.buttonFill, theme.textPrimary, () => CheckpointClicked?.Invoke());
+            Button(card.rectTransform, "RestartButton", "처음부터 (Shift+R)", new Vector2(retryX, -180f), width, theme.playFill, theme.playIcon, () => RestartClicked?.Invoke());
             if (returnToMap != null)
                 Button(card.rectTransform, "MapSelectButton", "맵 선택", new Vector2(236f, -180f), width, theme.buttonFill, theme.textPrimary, returnToMap);
             this.startStage = startStage;
@@ -92,6 +96,9 @@ namespace Dacapo.V2
             bg.rectTransform.anchoredPosition = pos;
             var label = UiFactory.Label("Label", bg.rectTransform, text, 30, textColor, TextAnchor.MiddleCenter, FontStyle.Bold);
             UiFactory.Stretch(label.rectTransform);
+            // "처음부터 (Shift+R)"처럼 긴 글은 버튼 폭에 맞춰 줄인다
+            label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = 30;
+            label.rectTransform.offsetMin = new Vector2(10f, 0f); label.rectTransform.offsetMax = new Vector2(-10f, 0f);
             var button = bg.gameObject.AddComponent<Button>();
             button.targetGraphic = bg;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -114,12 +121,21 @@ namespace Dacapo.V2
                 rating.text = "";
                 const float size = 84f, gap = 16f;
                 float left = -(total - 1) * (size + gap) * 0.5f;
+                var earned = new System.Collections.Generic.List<Image>();
                 for (int i = 0; i < total; i++)
                 {
                     var img = UiFactory.Img("Letter" + (i + 1), letterRow, art.star, i < stars ? Color.white : new Color(0.22f, 0.22f, 0.22f, 0.95f));
                     img.preserveAspect = true;
                     img.rectTransform.sizeDelta = new Vector2(size, size);
                     img.rectTransform.anchoredPosition = new Vector2(left + i * (size + gap), 0f);
+                    if (i < stars) earned.Add(img);
+                }
+                // 얻은 편지가 하나씩 나타나고, 나타날 때마다 종이 넘김 소리 (60%)
+                if (Application.isPlaying)
+                {
+                    var reveal = root.GetComponent<LetterReveal>();
+                    if (reveal == null) reveal = root.AddComponent<LetterReveal>();
+                    reveal.Begin(earned);
                 }
             }
             else
@@ -138,5 +154,37 @@ namespace Dacapo.V2
         public void SetProgress(string text) { if (progress != null) progress.text = text ?? ""; }
 
         public void Hide() { if (Modern != null) Modern.Hide(); if (root != null) root.SetActive(false); }
+
+        /// <summary>얻은 편지를 하나씩 나타나게 하고, 나타날 때마다 종이 넘김 소리 (볼륨 60%)</summary>
+        sealed class LetterReveal : MonoBehaviour
+        {
+            const float First = 0.3f, Gap = 0.35f, Pop = 0.2f;
+            readonly System.Collections.Generic.List<Image> items = new System.Collections.Generic.List<Image>();
+            float t;
+            int sounded;
+
+            public void Begin(System.Collections.Generic.List<Image> earned)
+            {
+                items.Clear();
+                items.AddRange(earned);
+                t = 0f;
+                sounded = 0;
+                foreach (var img in items) { img.canvasRenderer.SetAlpha(0f); img.rectTransform.localScale = Vector3.one * 0.6f; }
+            }
+
+            void Update()
+            {
+                if (items.Count == 0 || t > First + items.Count * Gap + Pop) return;
+                t += Time.unscaledDeltaTime;
+                while (sounded < items.Count && t >= First + sounded * Gap) { MenuAudio.PageSound(0.6f); sounded++; }
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i] == null) continue;
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - (First + i * Gap)) / Pop));
+                    items[i].canvasRenderer.SetAlpha(k);
+                    items[i].rectTransform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1f, k);
+                }
+            }
+        }
     }
 }

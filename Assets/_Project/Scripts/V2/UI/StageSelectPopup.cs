@@ -142,13 +142,19 @@ namespace Dacapo.V2
             var stage = MakeBox("Stage", stagePos, "Stage", e, stageUnlocked, e.openStage);
             AddStars(stage, stageUnlocked ? e.bestStars : 0, Mathf.Clamp(e.totalStars, 1, 4), stageUnlocked);
 
+            if (!dim.gameObject.activeSelf) MenuAudio.SelectOpen();   // 선택 창 열기 소리
             dim.gameObject.SetActive(true);
             dim.transform.SetAsLastSibling();
             showTime = 0f;
             Animate(0f);
         }
 
-        public void Hide() { if (dim != null) dim.gameObject.SetActive(false); }
+        public void Hide()
+        {
+            if (dim == null) return;
+            if (dim.gameObject.activeSelf) MenuAudio.SelectClose();   // 선택 창 닫기 소리 (열려 있을 때만)
+            dim.gameObject.SetActive(false);
+        }
 
         void Update()
         {

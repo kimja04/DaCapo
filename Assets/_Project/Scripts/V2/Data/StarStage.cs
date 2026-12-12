@@ -1,7 +1,30 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Dacapo.V2
 {
+    /// <summary>
+    /// 스테이지 음악 재생 방식 (docs/sound-design.md). SoundPack = 칸마다 코드, Fragments = 예산마다 곡의 다음 조각,
+    /// Layers = 스템을 모두 동시에 반복 재생하고 체크포인트마다 악기를 하나씩 켬
+    /// </summary>
+    public enum StageMusicMode { SoundPack, Fragments, Layers }
+
+    /// <summary>
+    /// 체크포인트 하나 (docs/sound-design.md "악기 층 모드"). 정답 경로대로 step번째 걸음에 도달하면 발동합니다.
+    /// 발동하면 퍼즐 상태를 저장하고(R로 돌아올 자리), 악기 층 모드면 stems의 스템을 켭니다.
+    /// </summary>
+    [System.Serializable]
+    public class StageCheckpoint
+    {
+        [Tooltip("정답 경로의 몇 번째 걸음에서 발동할지 (1부터). 이동·아이템 사용·도돌이표 놓기·복귀가 각각 한 걸음, 자동 복귀는 세지 않음")]
+        [Min(1)] public int step = 1;
+        [Tooltip("이때 켤 스템 이름 (Layer Song의 스템 Name과 똑같이). 악기 층 모드에서만 씀. 비워도 됨")]
+        public List<string> stems = new List<string>();
+        [Tooltip("이 체크포인트에서 울릴 짧은 효과음. 비우면 Layer Song의 기본 체크포인트 효과음 (악기 층 모드), 그것도 비면 소리 없음")]
+        public AudioClip sfx;
+        [Range(0f, 1f)] public float sfxVolume = 0.8f;
+    }
+
     /// <summary>
     /// 프로토타입 v2 스테이지 (docs/prototype-v2.md). 기존 StageData와 별개의 에셋입니다.
     /// 맵 기호: # 벽  _ 공백(벽처럼 막히고 그리지 않음)  . 바닥  S 출발  * 별  D 다카포  ~ 붙임줄  N 당김음  > 글리산도  @ 도돌이표  ^ 음높이
@@ -68,8 +91,39 @@ namespace Dacapo.V2
         public StageTheme theme;
         [Tooltip("재생 설정")]
         public StarSoundSettings sound;
-        [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/)")]
+        [Tooltip("이 스테이지의 사운드 팩 (Assets/_Project/Audio/Packs/팩이름/). 조각 재생 모드에서도 효과음은 이 팩에서 가져옵니다")]
         public SoundPack soundPack;
+        [Tooltip("음악 재생 방식. 사운드 팩: 칸마다 코드 (기존). 조각: 예산을 1 쓸 때마다 곡의 다음 조각 (Fragment Song). " +
+                 "악기 층: 스템을 모두 동시에 반복하고 체크포인트마다 악기를 켬 (Layer Song)")]
+        public StageMusicMode musicMode = StageMusicMode.SoundPack;
+        [Tooltip("조각 재생 모드의 곡 (Assets/_Project/Audio/Songs/곡이름/)")]
+        public FragmentSong fragmentSong;
+        [Tooltip("악기 층 모드의 곡 (Assets/_Project/Audio/Songs/곡이름/). 비어 있거나 스템 음원이 비면 사운드 팩으로 대신 재생")]
+        public LayerSong layerSong;
+        [Tooltip("정답 경로. 플레이어의 행동과 비교해 벗어난 걸음 수를 셉니다 (F1 정보 줄, 조각 재생 모드의 경로 이탈 효과, 체크포인트). " +
+                 "예: ← ↑ 붙임↓ 글리←← 당김←↓↓ 다카포 도돌이 복귀. 화살표를 여러 개 쓰면 도착 칸까지 비교합니다. 비우면 세지 않음")]
+        public string answerRoute = "";
+        [Tooltip("다른 정답 경로들 (같은 걸음 수로 갈 수 있는 길이 여러 개일 때). Answer Route와 같은 형식. " +
+                 "경로 중 하나의 앞부분과 같으면 경로 위로 칩니다")]
+        [TextArea(1, 4)] public string[] extraAnswerRoutes = new string[0];
+
+        [Header("체크포인트 (R로 돌아올 자리)")]
+        [Tooltip("정답 경로의 걸음 번호 순서대로 적습니다. 정답대로 그 걸음에 도달하면 위치·지나온 칸·인벤토리·예산·별·도돌이표 상태를 저장하고, " +
+                 "R을 누르면 마지막으로 도달한 체크포인트로 돌아갑니다 (없으면 처음으로). 악기 층 모드에서는 그때 스템을 켭니다")]
+        public List<StageCheckpoint> checkpoints = new List<StageCheckpoint>();
+
+        /// <summary>정답 경로 글 전부 (Answer Route + Extra Answer Routes)</summary>
+        public IEnumerable<string> AnswerRouteTexts
+        {
+            get
+            {
+                yield return answerRoute;
+                if (extraAnswerRoutes != null) foreach (var r in extraAnswerRoutes) yield return r;
+            }
+        }
+
+        /// <summary>정답 경로가 하나라도 적혀 있는지</summary>
+        public bool HasAnswerRoute { get { foreach (var r in AnswerRouteTexts) if (!string.IsNullOrWhiteSpace(r)) return true; return false; } }
 
         [Header("코드 배치 (docs/prototype-v2.md 5장)")]
         [Tooltip("규칙 기반 배치의 값 (친화도 표 등). 비우면 문서의 기본값")]
@@ -113,6 +167,31 @@ namespace Dacapo.V2
             }
         }
 
+        /// <summary>체크포인트 목록의 문제 (걸음 순서, 정답 경로 길이, 스템 이름). 점검 메뉴와 OnValidate가 씀</summary>
+        public List<string> CheckpointProblems(AnswerRoute answer)
+        {
+            var problems = new List<string>();
+            if (checkpoints == null || checkpoints.Count == 0) return problems;
+            if (answer == null || answer.IsEmpty) { problems.Add("정답 경로(Answer Route)가 비어 있어 체크포인트가 발동하지 않습니다."); return problems; }
+            int last = 0;
+            for (int i = 0; i < checkpoints.Count; i++)
+            {
+                var cp = checkpoints[i];
+                if (cp == null) continue;
+                if (cp.step <= last) problems.Add($"{i + 1}번 체크포인트의 걸음 {cp.step}이 앞 체크포인트({last})보다 크지 않습니다. 걸음 순서대로 적어 주세요.");
+                if (cp.step > answer.Count) problems.Add($"{i + 1}번 체크포인트의 걸음 {cp.step}이 정답 경로 길이({answer.Count}걸음)보다 깁니다.");
+                last = System.Math.Max(last, cp.step);
+                if (cp.stems == null) continue;
+                foreach (var stem in cp.stems)
+                {
+                    if (string.IsNullOrWhiteSpace(stem)) problems.Add($"{i + 1}번 체크포인트에 비어 있는 스템 이름이 있습니다.");
+                    else if (musicMode == StageMusicMode.Layers && layerSong != null && layerSong.IndexOf(stem) < 0)
+                        problems.Add($"{i + 1}번 체크포인트의 스템 '{stem}'이 Layer Song '{layerSong.name}'에 없습니다.");
+                }
+            }
+            return problems;
+        }
+
 #if UNITY_EDITOR
         void OnValidate()
         {
@@ -121,6 +200,23 @@ namespace Dacapo.V2
             foreach (var problem in m.Problems) Debug.LogWarning($"[{name}] {problem}", this);
             if (m.StarsTotal < minStarsToFinish)
                 Debug.LogWarning($"[{name}] 별({m.StarsTotal}개)이 minStarsToFinish({minStarsToFinish})보다 적습니다.", this);
+            if (musicMode == StageMusicMode.Fragments)
+            {
+                if (fragmentSong == null) Debug.Log($"[{name}] 조각 재생 모드인데 Fragment Song이 비어 있어 사운드 팩으로 대신 재생합니다.", this);
+                else if (!fragmentSong.IsPlayable)
+                    Debug.Log($"[{name}] Fragment Song '{fragmentSong.name}'에 비어 있는 음원 칸이 있어 사운드 팩으로 대신 재생합니다.", this);
+                if (fragmentSong != null && fragmentSong.Count > budget)
+                    Debug.LogWarning($"[{name}] 조각 수({fragmentSong.Count})가 예산({budget})보다 많아 곡의 끝까지 재생되지 않습니다.", this);
+            }
+            if (musicMode == StageMusicMode.Layers)
+            {
+                if (layerSong == null) Debug.Log($"[{name}] 악기 층 모드인데 Layer Song이 비어 있어 사운드 팩으로 대신 재생합니다.", this);
+                else if (!layerSong.IsPlayable)
+                    Debug.Log($"[{name}] Layer Song '{layerSong.name}'에 스템이 없거나 비어 있는 음원·이름 칸이 있어 사운드 팩으로 대신 재생합니다.", this);
+            }
+            var answer = AnswerRoute.ForStage(this);
+            if (answer.Problem != null) Debug.LogWarning($"[{name}] Answer Route: {answer.Problem}", this);
+            foreach (var problem in CheckpointProblems(answer)) Debug.LogWarning($"[{name}] 체크포인트: {problem}", this);
             if (!string.IsNullOrWhiteSpace(chordLayout))
             {
                 int[,] d; string problem, note;
