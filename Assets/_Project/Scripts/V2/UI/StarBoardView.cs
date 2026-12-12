@@ -79,7 +79,7 @@ namespace Dacapo.V2
         /// <summary>캐릭터(빛 구슬)와 둘레 빛의 크기 배율. 칸 크기가 다른 맵으로 이어질 때 부드럽게 맞추는 데 쓴다</summary>
         public float OrbScale = 1f;
 
-        sealed class RiseItem { public RectTransform rt; public CanvasGroup group; public Vector2 basePos; public float start; }
+        sealed class RiseItem { public RectTransform rt; public CanvasGroup group; public System.Func<Vector2> home; public float start; }
 
         /// <summary>
         /// 시작 칸(keep)과 캐릭터만 그대로 두고, 나머지 칸과 칸 사이 선이 아래에서 위로 떠오르며 나타난다.
@@ -89,17 +89,20 @@ namespace Dacapo.V2
         {
             if (cellSize <= 0f) return;
             var items = new List<RiseItem>();
-            void Add(RectTransform rt, float dist)
+            // 자리는 값으로 기억하지 않고 매번 다시 계산한다: 보드를 만든 첫 프레임에는 화면 배율이 아직 적용되기 전이라,
+            // 게임 창이 1080 보다 작거나 크면(윈도우에서 흔함) 다음 프레임에 칸 크기가 바뀐다
+            void Add(RectTransform rt, System.Func<Vector2> home, float dist)
             {
                 var g = rt.GetComponent<CanvasGroup>();
                 if (g == null) g = rt.gameObject.AddComponent<CanvasGroup>();
-                items.Add(new RiseItem { rt = rt, group = g, basePos = rt.anchoredPosition, start = delay + dist * 0.05f });
+                items.Add(new RiseItem { rt = rt, group = g, home = home, start = delay + dist * 0.05f });
             }
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                 {
                     if ((x == keep.x && y == keep.y) || !tiles[x, y].gameObject.activeSelf) continue;
-                    Add(tiles[x, y].Rect, Mathf.Abs(x - keep.x) + Mathf.Abs(y - keep.y));
+                    var at = new Vector2Int(x, y);
+                    Add(tiles[x, y].Rect, () => CellCenter(at), Mathf.Abs(x - keep.x) + Mathf.Abs(y - keep.y));
                 }
             foreach (var l in squareLines)
             {
@@ -108,7 +111,8 @@ namespace Dacapo.V2
                                          : (l.x == keep.x && (l.y == keep.y || l.y == keep.y + 1));
                 if (around) continue;
                 float d = (LineCenter(l) - CellPos(keep)).magnitude / cellSize;
-                Add(l.core.rectTransform, d); Add(l.glow.rectTransform, d);
+                var line = l;
+                Add(l.core.rectTransform, () => LineCenter(line), d); Add(l.glow.rectTransform, () => LineCenter(line), d);
             }
             StartCoroutine(RiseRoutine(items, duration, rise));
         }
@@ -118,25 +122,27 @@ namespace Dacapo.V2
         {
             if (cellSize <= 0f) return;
             var items = new List<RiseItem>();
-            void Add(RectTransform rt, float delay)
+            void Add(RectTransform rt, System.Func<Vector2> home, float delay)
             {
                 var g = rt.GetComponent<CanvasGroup>();
                 if (g == null) g = rt.gameObject.AddComponent<CanvasGroup>();
-                items.Add(new RiseItem { rt = rt, group = g, basePos = rt.anchoredPosition, start = delay });
+                items.Add(new RiseItem { rt = rt, group = g, home = home, start = delay });
             }
             Vector2 from = playerPos;
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                 {
                     if (!tiles[x, y].gameObject.activeSelf) continue;
-                    Add(tiles[x, y].Rect, (CellPos(new Vector2Int(x, y)) - from).magnitude / cellSize * 0.04f);
+                    var at = new Vector2Int(x, y);
+                    Add(tiles[x, y].Rect, () => CellCenter(at), (CellPos(at) - from).magnitude / cellSize * 0.04f);
                 }
             foreach (var l in squareLines)
             {
                 float d = (LineCenter(l) - from).magnitude / cellSize * 0.04f;
-                Add(l.core.rectTransform, d); Add(l.glow.rectTransform, d);
+                var line = l;
+                Add(l.core.rectTransform, () => LineCenter(line), d); Add(l.glow.rectTransform, () => LineCenter(line), d);
             }
-            if (constLayer != null) Add(constLayer, 0f);
+            if (constLayer != null) Add(constLayer, () => Vector2.zero, 0f);
             StartCoroutine(SinkRoutine(items, duration, drop));
         }
 
@@ -152,7 +158,7 @@ namespace Dacapo.V2
                     float k = Mathf.Clamp01((t - it.start) / duration);
                     float e = k * k;
                     it.group.alpha = 1f - k;
-                    it.rt.anchoredPosition = it.basePos + new Vector2(0f, -drop * e);
+                    it.rt.anchoredPosition = it.home() + new Vector2(0f, -drop * e);
                 }
                 yield return null;
             }
@@ -161,7 +167,7 @@ namespace Dacapo.V2
 
         System.Collections.IEnumerator RiseRoutine(List<RiseItem> items, float duration, float rise)
         {
-            foreach (var it in items) { it.group.alpha = 0f; it.rt.anchoredPosition = it.basePos + new Vector2(0f, -rise); }
+            foreach (var it in items) { it.group.alpha = 0f; it.rt.anchoredPosition = it.home() + new Vector2(0f, -rise); }
             float t = 0f, last = 0f;
             foreach (var it in items) last = Mathf.Max(last, it.start);
             while (t < last + duration)
@@ -172,11 +178,11 @@ namespace Dacapo.V2
                     float k = Mathf.Clamp01((t - it.start) / duration);
                     float e = 1f - Mathf.Pow(1f - k, 3f);
                     it.group.alpha = e;
-                    it.rt.anchoredPosition = it.basePos + new Vector2(0f, -rise * (1f - e));
+                    it.rt.anchoredPosition = it.home() + new Vector2(0f, -rise * (1f - e));
                 }
                 yield return null;
             }
-            foreach (var it in items) { it.group.alpha = 1f; it.rt.anchoredPosition = it.basePos; }
+            foreach (var it in items) { it.group.alpha = 1f; it.rt.anchoredPosition = it.home(); }
         }
 
         /// <summary>격자 좌표의 이 자리에 이미 유리 칸이 있는지 (다리 칸이 맵 칸과 겹치지 않게 할 때 씀)</summary>
