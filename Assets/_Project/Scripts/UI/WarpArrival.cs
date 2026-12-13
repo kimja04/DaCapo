@@ -24,8 +24,7 @@ namespace Dacapo
             layer.SetAsLastSibling();
             var w = layer.gameObject.AddComponent<WarpArrival>();
             w.board = board;
-            w.boardGroup = board.GetComponent<CanvasGroup>();
-            if (w.boardGroup == null) w.boardGroup = board.gameObject.AddComponent<CanvasGroup>();   // 유니티 객체는 ?? 를 쓰면 안 된다
+            w.boardGroup = UiFactory.GetGroup(board);
             w.boardGroup.alpha = 0f;
             board.localScale = Vector3.one * 0.55f;
             var rnd = new System.Random(3);
@@ -59,7 +58,6 @@ namespace Dacapo
                 var dir = new Vector2(Mathf.Cos(s.angle), Mathf.Sin(s.angle));
                 var rt = s.img.rectTransform;
                 rt.anchoredPosition = dir * r;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.sizeDelta = new Vector2(len, s.width);
                 rt.localRotation = Quaternion.Euler(0f, 0f, s.angle * Mathf.Rad2Deg);
                 var c = s.img.color; c.a = 0.85f * (1f - Mathf.SmoothStep(0.45f, 1f, k)); s.img.color = c;

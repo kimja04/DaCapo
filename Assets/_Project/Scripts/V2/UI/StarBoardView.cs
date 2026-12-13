@@ -65,8 +65,6 @@ namespace Dacapo.V2
         /// <summary>박자 가이드 설정. 있으면(켜져 있으면) 캐릭터가 매 박 살짝, 격자 박에 조금 더 커지고 고리가 퍼짐. 없으면 기존 박 표시</summary>
         public BeatGuide Guide;
 
-        public bool Traveling { get { return travelPlan != null; } }
-
         /// <summary>
         /// 값이 있으면 캐릭터가 칸 위가 아니라 이 자리(격자 좌표, 왼쪽 위가 원점)로 간다.
         /// 튜토리얼에서 본 스테이지로 이어질 때, 맵 밖 다리 위를 지나가는 데 쓴다.
@@ -91,12 +89,7 @@ namespace Dacapo.V2
             var items = new List<RiseItem>();
             // 자리는 값으로 기억하지 않고 매번 다시 계산한다: 보드를 만든 첫 프레임에는 화면 배율이 아직 적용되기 전이라,
             // 게임 창이 1080 보다 작거나 크면(윈도우에서 흔함) 다음 프레임에 칸 크기가 바뀐다
-            void Add(RectTransform rt, System.Func<Vector2> home, float dist)
-            {
-                var g = rt.GetComponent<CanvasGroup>();
-                if (g == null) g = rt.gameObject.AddComponent<CanvasGroup>();
-                items.Add(new RiseItem { rt = rt, group = g, home = home, start = delay + dist * 0.05f });
-            }
+            void Add(RectTransform rt, System.Func<Vector2> home, float dist) => items.Add(Item(rt, home, delay + dist * 0.05f));
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
                 {
@@ -114,7 +107,7 @@ namespace Dacapo.V2
                 var line = l;
                 Add(l.core.rectTransform, () => LineCenter(line), d); Add(l.glow.rectTransform, () => LineCenter(line), d);
             }
-            StartCoroutine(RiseRoutine(items, duration, rise));
+            StartCoroutine(Slide(items, duration, rise, false));
         }
 
         /// <summary>캐릭터(빛 구슬)만 남기고 모든 칸·선·지나온 길이 아래로 가라앉으며 사라진다 (튜토리얼에서 본 스테이지로 이어질 때)</summary>
@@ -122,12 +115,7 @@ namespace Dacapo.V2
         {
             if (cellSize <= 0f) return;
             var items = new List<RiseItem>();
-            void Add(RectTransform rt, System.Func<Vector2> home, float delay)
-            {
-                var g = rt.GetComponent<CanvasGroup>();
-                if (g == null) g = rt.gameObject.AddComponent<CanvasGroup>();
-                items.Add(new RiseItem { rt = rt, group = g, home = home, start = delay });
-            }
+            void Add(RectTransform rt, System.Func<Vector2> home, float delay) => items.Add(Item(rt, home, delay));
             Vector2 from = playerPos;
             for (int y = 0; y < map.Height; y++)
                 for (int x = 0; x < map.Width; x++)
@@ -143,11 +131,18 @@ namespace Dacapo.V2
                 Add(l.core.rectTransform, () => LineCenter(line), d); Add(l.glow.rectTransform, () => LineCenter(line), d);
             }
             if (constLayer != null) Add(constLayer, () => Vector2.zero, 0f);
-            StartCoroutine(SinkRoutine(items, duration, drop));
+            StartCoroutine(Slide(items, duration, drop, true));
         }
 
-        System.Collections.IEnumerator SinkRoutine(List<RiseItem> items, float duration, float drop)
+        static RiseItem Item(RectTransform rt, System.Func<Vector2> home, float start)
         {
+            return new RiseItem { rt = rt, group = UiFactory.GetGroup(rt), home = home, start = start };
+        }
+
+        // 아래에서 떠오르며 나타나거나(sink = false), 아래로 가라앉으며 사라진다(sink = true)
+        System.Collections.IEnumerator Slide(List<RiseItem> items, float duration, float distance, bool sink)
+        {
+            if (!sink) foreach (var it in items) { it.group.alpha = 0f; it.rt.anchoredPosition = it.home() + new Vector2(0f, -distance); }
             float t = 0f, last = 0f;
             foreach (var it in items) last = Mathf.Max(last, it.start);
             while (t < last + duration)
@@ -156,41 +151,14 @@ namespace Dacapo.V2
                 foreach (var it in items)
                 {
                     float k = Mathf.Clamp01((t - it.start) / duration);
-                    float e = k * k;
-                    it.group.alpha = 1f - k;
-                    it.rt.anchoredPosition = it.home() + new Vector2(0f, -drop * e);
+                    float alpha = sink ? 1f - k : 1f - Mathf.Pow(1f - k, 3f);
+                    float down = sink ? k * k : 1f - alpha;       // 제자리에서 아래로 내려가 있는 정도 (0~1)
+                    it.group.alpha = alpha;
+                    it.rt.anchoredPosition = it.home() + new Vector2(0f, -distance * down);
                 }
                 yield return null;
             }
-            foreach (var it in items) it.group.alpha = 0f;
-        }
-
-        System.Collections.IEnumerator RiseRoutine(List<RiseItem> items, float duration, float rise)
-        {
-            foreach (var it in items) { it.group.alpha = 0f; it.rt.anchoredPosition = it.home() + new Vector2(0f, -rise); }
-            float t = 0f, last = 0f;
-            foreach (var it in items) last = Mathf.Max(last, it.start);
-            while (t < last + duration)
-            {
-                t += Time.deltaTime;
-                foreach (var it in items)
-                {
-                    float k = Mathf.Clamp01((t - it.start) / duration);
-                    float e = 1f - Mathf.Pow(1f - k, 3f);
-                    it.group.alpha = e;
-                    it.rt.anchoredPosition = it.home() + new Vector2(0f, -rise * (1f - e));
-                }
-                yield return null;
-            }
-            foreach (var it in items) { it.group.alpha = 1f; it.rt.anchoredPosition = it.home(); }
-        }
-
-        /// <summary>격자 좌표의 이 자리에 이미 유리 칸이 있는지 (다리 칸이 맵 칸과 겹치지 않게 할 때 씀)</summary>
-        public bool HasGlassAtLocal(Vector2 p)
-        {
-            if (cellSize <= 0f) return false;
-            int x = Mathf.FloorToInt(p.x / cellSize), y = Mathf.FloorToInt(-p.y / cellSize);
-            return IsGlass(x, y);
+            foreach (var it in items) { it.group.alpha = sink ? 0f : 1f; if (!sink) it.rt.anchoredPosition = it.home(); }
         }
 
         /// <summary>칸이 그려지는 사각형 (모던 HUD가 테두리와 좌우 자리를 맞출 때 씀)</summary>
@@ -248,12 +216,7 @@ namespace Dacapo.V2
             UiFactory.Stretch(constLayer);
             playerGlow = UiFactory.Img("PlayerGlow", grid, SpriteFactory.SoftCircle(), Alpha(theme.ringColor, 0.3f));
             playerRing = UiFactory.Img("BeatRing", grid, SpriteFactory.Ring(0.045f), theme.ringColor);
-            foreach (var img in new[] { playerGlow, playerRing })
-            {
-                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
-                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                img.raycastTarget = false;
-            }
+            foreach (var img in new[] { playerGlow, playerRing }) img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
         }
 
         // 맵 전체를 덮는 한 장의 반사광: 왼쪽 위 바깥의 광원 하나에서 오는 빛, 유리 면을 가로지르는 대각선 반사 띠 두 줄,
@@ -342,12 +305,7 @@ namespace Dacapo.V2
             StyleLine(l, edge);
             l.glow = ModernGlow.Line(grid, "GridGlow", l.glowColor);
             l.core = UiFactory.Img("GridLine", grid, null, l.coreColor);
-            foreach (var img in new[] { l.glow, l.core })
-            {
-                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
-                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-                img.raycastTarget = false;
-            }
+            foreach (var img in new[] { l.glow, l.core }) img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
             squareLines.Add(l);
         }
 
@@ -392,9 +350,7 @@ namespace Dacapo.V2
             while (pool.Count <= i)
             {
                 var img = UiFactory.Img(name, constLayer, sprite, Color.clear, type);
-                img.raycastTarget = false;
                 img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
-                img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
                 pool.Add(img);
             }
             pool[i].gameObject.SetActive(true);
@@ -468,7 +424,6 @@ namespace Dacapo.V2
             {
                 var img = UiFactory.Img(n, orbLayer, sp, Color.clear);
                 img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0f, 1f);
-                img.raycastTarget = false;
                 return img;
             }
             for (int i = 0; i < 14; i++) { orbTrail.Add(Make("Trail", SpriteFactory.SoftCircle())); orbTrailLife.Add(0f); }

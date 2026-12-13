@@ -17,27 +17,11 @@ namespace Dacapo.Story
                 cam.backgroundColor = Color.black;
             }
 
-            if (sequence == Sequence.Prologue)
-            {
-                // 피아노 모자이크 속으로 들어가며 스토리 사진을 보고, 다시 안쪽으로 빨려 들어가 스테이지 맵으로 이어진다
-                var ids = new System.Collections.Generic.List<string>();
-                foreach (var d in StoryDocs.Prologue) ids.Add(d.id);
-                PianoDive.Play(ids, () =>
-                {
-                    // DiveHandoff 막이 남아 있어, 스테이지 맵이 만들어지면 서서히 걷히며 앞으로 다가오듯 나타난다
-                    MenuAudio.SceneChanging(StageSelection.SelectScene);
-                    UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
-                });
-            }
-            else
-            {
-                // 두 사람의 피아노 → 탑승권·답장 → "Begin Again" → 인트로. 인트로가 끝나면 (진행이 지워진) 스테이지 맵으로
-                PianoDive.PlayEnding(() =>
-                {
-                    MenuAudio.SceneChanging(StageSelection.SelectScene);
-                    UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
-                });
-            }
+            // 프롤로그: 피아노 모자이크 속으로 들어가며 스토리 사진을 보고, 다시 안쪽으로 빨려 들어가 스테이지 맵으로 이어진다
+            // (DiveHandoff 막이 남아 있어, 스테이지 맵이 만들어지면 서서히 걷히며 앞으로 다가오듯 나타난다)
+            if (sequence == Sequence.Prologue) PianoDive.Play(StoryDocs.Ids(StoryDocs.Prologue), StoryHooks.OpenSelect);
+            // 엔딩: 두 사람의 피아노 → 탑승권·답장 → "Begin Again" → 인트로. 인트로가 끝나면 (진행이 지워진) 스테이지 맵으로
+            else PianoDive.PlayEnding(StoryHooks.OpenSelect);
         }
     }
 }

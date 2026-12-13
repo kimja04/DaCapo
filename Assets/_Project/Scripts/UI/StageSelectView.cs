@@ -1,9 +1,7 @@
 using System.Collections.Generic;
 using Dacapo.V2;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace Dacapo
@@ -87,12 +85,7 @@ namespace Dacapo
             theme.dustColor = Dacapo.Story.PianoDive.TileColor;
             theme.ringColor = Dacapo.Story.PianoDive.TileColor;
             UiFactory.SetFont(theme);
-            if (Camera.main != null) { Camera.main.clearFlags = CameraClearFlags.SolidColor; Camera.main.backgroundColor = theme.background; }
-            if (FindAnyObjectByType<EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem", typeof(EventSystem));
-                es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
-            }
+            UiFactory.PrepareScreen(theme.background);
             var canvas = UiFactory.CreateCanvas();
             canvasRoot = (RectTransform)canvas.transform;
             BackgroundView.StarsBehindMap = false;    // 가운데(편지지 자리)는 배경 별을 비워 편지지 별이 또렷하게
@@ -216,16 +209,14 @@ namespace Dacapo
 
         void BuildPieces()
         {
-            int nx = Mathf.RoundToInt(W / Grid) + 1, ny = Mathf.RoundToInt(H / Grid) + 1;
-            var cell = new int[nx, ny];
+            var cell = CellGrid();
+            int nx = cell.GetLength(0), ny = cell.GetLength(1);
             var sum = new Vector2[Seeds.Length]; var cnt = new int[Seeds.Length];
             for (int ix = 0; ix < nx; ix++)
                 for (int iy = 0; iy < ny; iy++)
                 {
-                    var p = GridPoint(ix, iy);
-                    int c = PieceAt(new Vector2(Mathf.Clamp(p.x, -W * 0.5f, W * 0.5f), Mathf.Clamp(p.y, -H * 0.5f, H * 0.5f)));
-                    cell[ix, iy] = c;
-                    sum[c] += p; cnt[c]++;
+                    int c = cell[ix, iy];
+                    sum[c] += GridPoint(ix, iy); cnt[c]++;
                 }
             for (int i = 0; i < Seeds.Length; i++)
             {
@@ -237,7 +228,7 @@ namespace Dacapo
                 pc.root.anchoredPosition = pc.centroid + pc.offset;
                 pc.root.localRotation = Quaternion.Euler(0f, 0f, pc.rot);
                 pc.group = pc.root.gameObject.AddComponent<CanvasGroup>();
-                pc.border = Layer(pc.root, "Border"); pc.tear = Layer(pc.root, "Tear"); pc.writing = Layer(pc.root, "Writing"); pc.number = Layer(pc.root, "Number");
+                pc.border = UiFactory.Layer("Border", pc.root); pc.tear = UiFactory.Layer("Tear", pc.root); pc.writing = UiFactory.Layer("Writing", pc.root); pc.number = UiFactory.Layer("Number", pc.root);
                 var slot = GetSlot(i);
                 pc.nodeArt = BuildNodeArt(pc.root, "NodeImage", slot?.nodeImage);
                 pc.clearedArt = BuildNodeArt(pc.root, "ClearedNodeImage", slot?.clearedNodeImage != null ? slot.clearedNodeImage : defaultClearedNodeImage);
@@ -251,12 +242,8 @@ namespace Dacapo
                 for (int iy = 0; iy < ny; iy++)
                 {
                     int c = cell[ix, iy];
-                    bool outside = ix == 0 || iy == 0 || ix == nx - 1 || iy == ny - 1;
-                    bool tear = false;
-                    if (!outside)
-                        tear = cell[ix - 1, iy] != c || cell[ix + 1, iy] != c || cell[ix, iy - 1] != c || cell[ix, iy + 1] != c;
-                    if (outside) edgeBorder[c].Add(GridPoint(ix, iy));
-                    else if (tear) edgeTear[c].Add(GridPoint(ix, iy));
+                    if (OnPaperEdge(cell, ix, iy)) edgeBorder[c].Add(GridPoint(ix, iy));
+                    else if (OnTear(cell, ix, iy)) edgeTear[c].Add(GridPoint(ix, iy));
                 }
             for (int i = 0; i < Seeds.Length; i++)
             {
@@ -320,32 +307,47 @@ namespace Dacapo
         public static Vector2 PieceShape(int index, List<Vector2> edges, List<Vector2> writing)
         {
             index = Mathf.Clamp(index, 0, Seeds.Length - 1);
-            int nx = Mathf.RoundToInt(W / Grid) + 1, ny = Mathf.RoundToInt(H / Grid) + 1;
-            var cell = new int[nx, ny];
+            var cell = CellGrid();
+            int nx = cell.GetLength(0), ny = cell.GetLength(1);
             Vector2 sum = Vector2.zero; int cnt = 0;
             for (int ix = 0; ix < nx; ix++)
                 for (int iy = 0; iy < ny; iy++)
-                {
-                    var p = new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid);
-                    cell[ix, iy] = PieceAt(new Vector2(Mathf.Clamp(p.x, -W * 0.5f, W * 0.5f), Mathf.Clamp(p.y, -H * 0.5f, H * 0.5f)));
-                    if (cell[ix, iy] == index) { sum += p; cnt++; }
-                }
+                    if (cell[ix, iy] == index) { sum += GridPoint(ix, iy); cnt++; }
             var centroid = sum / Mathf.Max(1, cnt);
             var raw = new List<Vector2>();
             for (int ix = 0; ix < nx; ix++)
                 for (int iy = 0; iy < ny; iy++)
                 {
-                    if (cell[ix, iy] != index) continue;
-                    bool edge = ix == 0 || iy == 0 || ix == nx - 1 || iy == ny - 1
-                        || cell[ix - 1, iy] != index || cell[ix + 1, iy] != index || cell[ix, iy - 1] != index || cell[ix, iy + 1] != index;
-                    if (edge) raw.Add(new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid));
+                    if (cell[ix, iy] == index && (OnPaperEdge(cell, ix, iy) || OnTear(cell, ix, iy))) raw.Add(GridPoint(ix, iy));
                 }
             if (edges != null) foreach (var p in Thin(raw, 8f)) edges.Add(p - centroid);
             if (writing != null) foreach (var p in WritingPoints()) if (PieceAt(p) == index && !NearTear(p, index)) writing.Add(p - centroid);
             return centroid;
         }
 
-        Vector2 GridPoint(int ix, int iy) { return new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid); }
+        static Vector2 GridPoint(int ix, int iy) { return new Vector2(-W * 0.5f + ix * Grid, -H * 0.5f + iy * Grid); }
+
+        // 편지지를 촘촘한 격자로 나누고, 칸마다 어느 조각인지 적는다
+        static int[,] CellGrid()
+        {
+            var cell = new int[Mathf.RoundToInt(W / Grid) + 1, Mathf.RoundToInt(H / Grid) + 1];
+            for (int ix = 0; ix < cell.GetLength(0); ix++)
+                for (int iy = 0; iy < cell.GetLength(1); iy++)
+                {
+                    var p = GridPoint(ix, iy);
+                    cell[ix, iy] = PieceAt(new Vector2(Mathf.Clamp(p.x, -W * 0.5f, W * 0.5f), Mathf.Clamp(p.y, -H * 0.5f, H * 0.5f)));
+                }
+            return cell;
+        }
+
+        static bool OnPaperEdge(int[,] cell, int ix, int iy) { return ix == 0 || iy == 0 || ix == cell.GetLength(0) - 1 || iy == cell.GetLength(1) - 1; }
+
+        // 이웃 칸에 다른 조각이 있는지 (종이 가장자리가 아닌 칸에서만 부른다)
+        static bool OnTear(int[,] cell, int ix, int iy)
+        {
+            int c = cell[ix, iy];
+            return cell[ix - 1, iy] != c || cell[ix + 1, iy] != c || cell[ix, iy - 1] != c || cell[ix, iy + 1] != c;
+        }
 
         // 찢어진 선은 아주 조금 더 거칠게
         static Vector2 Jag(Vector2 p) { return new Vector2(Hash(p.x, p.y) - 0.5f, Hash(p.y, p.x) - 0.5f) * 2.4f; }
@@ -356,14 +358,6 @@ namespace Dacapo
             if (c < 0 || NearTear(p, c)) return;
             var pc = pieces[c];
             Dot(pc.writing.transform, p - pc.centroid, 2.7f, false, c + 100);
-        }
-
-        CanvasGroup Layer(Transform parent, string name)
-        {
-            var rt = UiFactory.Rect(name, parent);
-            var g = rt.gameObject.AddComponent<CanvasGroup>();
-            g.interactable = false; g.blocksRaycasts = false;
-            return g;
         }
 
         int dotSeed;
@@ -545,14 +539,18 @@ namespace Dacapo
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.digit1Key.wasPressedThisFrame) pick = 0;
-                else if (kb.digit2Key.wasPressedThisFrame) pick = 1;
-                else if (kb.digit3Key.wasPressedThisFrame) pick = 2;
-                else if (kb.digit4Key.wasPressedThisFrame) pick = 3;
-                else if (kb.digit5Key.wasPressedThisFrame) pick = 4;
+                int digit = DigitPressed(kb);
+                if (digit > 0) pick = digit - 1;
                 if (kb.shiftKey.isPressed) pick = -1;   // Shift+숫자는 편집기 미리 보기용
             }
             if (pick >= 0 && pick < pieces.Count && pieces[pick].open) { MenuAudio.Click(); Open(pick); }
+        }
+
+        // 이번 프레임에 누른 숫자 키 (1~5 또는 0). 없으면 -1
+        static int DigitPressed(Keyboard kb)
+        {
+            for (int n = 1; n <= 5; n++) if (kb[Key.Digit1 + (n - 1)].wasPressedThisFrame) return n;
+            return kb.digit0Key.wasPressedThisFrame ? 0 : -1;
         }
 
         Slot GetSlot(int i) => slots != null && i >= 0 && i < slots.Length ? slots[i] : null;
@@ -574,21 +572,6 @@ namespace Dacapo
         }
 
         // ------------------------------------------------------------------ 워프: 조각 속 별 사이로 빨려 들어간다
-
-        /// <summary>아직 안 깬 열린 조각 중 첫 번째로 워프한다 (자동 캡처용)</summary>
-        public void BeginWarpToNext()
-        {
-            for (int i = 0; i < pieces.Count; i++) if (pieces[i].open && !pieces[i].cleared) { BeginWarp(i); return; }
-            BeginWarp(0);
-        }
-
-        /// <summary>아직 안 깬 열린 조각의 안내 창(연습·본 스테이지 고르기)을 연다. practice면 바로 연습으로 워프 (자동 캡처용)</summary>
-        public void OpenNext(bool practice)
-        {
-            int i = 0;
-            for (int k = 0; k < pieces.Count; k++) if (pieces[k].open && !pieces[k].cleared) { i = k; break; }
-            if (practice) BeginWarp(i, true); else Open(i);
-        }
 
         /// <summary>지정한 조각으로 바로 워프를 시작한다 (테스트·자동 캡처용)</summary>
         public void BeginWarp(int i) => BeginWarp(i, false);
@@ -706,10 +689,7 @@ namespace Dacapo
             var c = img.color; c.a = alpha; img.color = c;
 
             var glow = UiFactory.Img("Glow", glows, SpriteFactory.SoftCircle(), Color.clear);
-            var g = glow.rectTransform;
-            g.anchorMin = g.anchorMax = g.pivot = new Vector2(0.5f, 0.5f);
-            g.anchoredPosition = at;
-            glow.raycastTarget = false;
+            glow.rectTransform.anchoredPosition = at;
 
             endStars.Add(new EndStar
             {
@@ -757,13 +737,7 @@ namespace Dacapo
         {
             var kb = Keyboard.current;
             if (kb == null || !kb.shiftKey.isPressed || warping) return;
-            int n = -1;
-            if (kb.digit0Key.wasPressedThisFrame) n = 0;
-            else if (kb.digit1Key.wasPressedThisFrame) n = 1;
-            else if (kb.digit2Key.wasPressedThisFrame) n = 2;
-            else if (kb.digit3Key.wasPressedThisFrame) n = 3;
-            else if (kb.digit4Key.wasPressedThisFrame) n = 4;
-            else if (kb.digit5Key.wasPressedThisFrame) n = 5;
+            int n = DigitPressed(kb);
             if (n >= 0) { UnityEditor.SessionState.SetBool("Dacapo.StageSelectPreviewActive", true); SetStates(n, n - 1); }
         }
 #endif

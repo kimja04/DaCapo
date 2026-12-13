@@ -55,8 +55,7 @@ namespace Dacapo.V2
 
         static CanvasGroup GroupOf(Component c)
         {
-            var g = c.GetComponent<CanvasGroup>();
-            if (g == null) g = c.gameObject.AddComponent<CanvasGroup>();
+            var g = UiFactory.GetGroup(c);
             return g;
         }
 
@@ -102,9 +101,9 @@ namespace Dacapo.V2
             keep.sizeDelta = Vector2.one * cs;
             keep.anchoredPosition = p0;
             var bg = UiFactory.Img("Fill", keep, SpriteFactory.RoundedRect(4), fillColor, Image.Type.Sliced);
-            UiFactory.Stretch(bg.rectTransform); bg.raycastTarget = false;
+            UiFactory.Stretch(bg.rectTransform);
             var line = UiFactory.Img("Edge", keep, SpriteFactory.RoundedOutline(4, 2), edgeColor, Image.Type.Sliced);
-            UiFactory.Stretch(line.rectTransform); line.raycastTarget = false;
+            UiFactory.Stretch(line.rectTransform);
             var keepGroup = keep.gameObject.AddComponent<CanvasGroup>();
             keepGroup.alpha = 0f;
             board.PlayerOverride = p0;                                       // 캐릭터는 그 자리에 머문다

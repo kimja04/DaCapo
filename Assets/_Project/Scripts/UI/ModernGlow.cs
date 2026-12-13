@@ -33,12 +33,7 @@ namespace Dacapo
                     a *= a;                                  // 안쪽은 진하고 바깥으로 갈수록 빠르게 옅어짐
                     px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
                 }
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
-            tex.SetPixels32(px);
-            tex.Apply(false, true);
-            softRect = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
+            softRect = Sprite.Create(NewTexture(size, px), new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(Border, Border, Border, Border));
             return softRect;
         }
@@ -54,12 +49,22 @@ namespace Dacapo
                     float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
                     px[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha(u, v)) * 255f));
                 }
+            return ToSprite(size, px);
+        }
+
+        static Texture2D NewTexture(int size, Color32[] px)
+        {
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
             tex.filterMode = FilterMode.Bilinear;
             tex.SetPixels32(px);
             tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return tex;
+        }
+
+        static Sprite ToSprite(int size, Color32[] px)
+        {
+            return Sprite.Create(NewTexture(size, px), new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
         }
 
         /// <summary>가운데는 투명하고 가장자리와 모서리로 갈수록 진해지는 그림 (화면 가장자리를 어둡게 눌러 시선을 모은다)</summary>
@@ -86,11 +91,7 @@ namespace Dacapo
             var poly = polys[variant];
             shards[variant] = Make(32, (u, v) =>
             {
-                bool inside = false;
-                for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
-                    if ((poly[i].y > v) != (poly[j].y > v) && u < (poly[j].x - poly[i].x) * (v - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
-                        inside = !inside;
-                return inside ? 0.75f + 0.25f * Mathf.Clamp01((u + v + 1f) * 0.5f) : 0f;   // 한쪽 면이 더 밝아 유리처럼
+                return InsidePolygon(poly, u, v) ? 0.75f + 0.25f * Mathf.Clamp01((u + v + 1f) * 0.5f) : 0f;   // 한쪽 면이 더 밝아 유리처럼
             });
             return shards[variant];
         }
@@ -156,12 +157,7 @@ namespace Dacapo
                     px[y * size + x] = new Color32(l, l, l, a);
                 }
 
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            tex.wrapMode = TextureWrapMode.Clamp;
-            tex.filterMode = FilterMode.Bilinear;
-            tex.SetPixels32(px);
-            tex.Apply(false, true);
-            gemStar = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            gemStar = ToSprite(size, px);
             return gemStar;
         }
 

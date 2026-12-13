@@ -20,15 +20,10 @@ namespace Dacapo.Story
         {
             Pending = true;
             if (active != null) Destroy(active.gameObject);
-            var go = new GameObject("DiveHandoff", typeof(Canvas), typeof(CanvasScaler));
-            DontDestroyOnLoad(go);
-            var canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 31000;
+            var go = UiFactory.CreatePersistentCanvas("DiveHandoff", 31000).gameObject;
             active = go.AddComponent<DiveHandoff>();
             active.cover = UiFactory.Img("Cover", go.transform, null, new Color(color.r, color.g, color.b, 1f));
             UiFactory.Stretch(active.cover.rectTransform);
-            active.cover.raycastTarget = false;
         }
 
         /// <summary>막을 delay 초 뒤부터 seconds 초에 걸쳐 걷는다. 막이 없으면 아무 일도 없다.</summary>

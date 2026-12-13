@@ -40,13 +40,6 @@ namespace Dacapo.V2
             return pts;
         }
 
-        static Vector2[] Join(params Vector2[][] parts)
-        {
-            var list = new List<Vector2>();
-            foreach (var p in parts) list.AddRange(p);
-            return list.ToArray();
-        }
-
         // 화살촉: 끝점 tip 에서 진행 방향 dir 반대쪽으로 짧은 두 선
         static void Head(Shape s, Vector2 tip, Vector2 dir, float len = 9f)
         {
@@ -74,7 +67,7 @@ namespace Dacapo.V2
                 case ItemKind.DaCapo:
                 {
                     s.main.Add(Circle(V(-20f, 10f), 7f));
-                    var arc = Join(Bezier(V(-10f, 10f), V(20f, 10f), V(26f, -24f), V(0f, -24f)), Bezier(V(0f, -24f), V(-14f, -24f), V(-20f, -14f), V(-20f, 0f)));
+                    var arc = ModernGlyphs.Join(Bezier(V(-10f, 10f), V(20f, 10f), V(26f, -24f), V(0f, -24f)), Bezier(V(0f, -24f), V(-14f, -24f), V(-20f, -14f), V(-20f, 0f)));
                     s.main.Add(arc);
                     Head(s, V(-20f, 0f), V(-20f, 0f) - V(-20f, -14f));
                     break;
@@ -105,28 +98,13 @@ namespace Dacapo.V2
                 case ItemKind.Repeat:
                 {
                     s.dots.Add(V(-22f, 12f));
-                    s.main.Add(Join(new[] { V(-22f, 12f), V(18f, 12f) }, Bezier(V(18f, 12f), V(34f, 12f), V(34f, -18f), V(18f, -18f)), new[] { V(18f, -18f), V(-14f, -18f) }));
+                    s.main.Add(ModernGlyphs.Join(new[] { V(-22f, 12f), V(18f, 12f) }, Bezier(V(18f, 12f), V(34f, 12f), V(34f, -18f), V(18f, -18f)), new[] { V(18f, -18f), V(-14f, -18f) }));
                     Head(s, V(-14f, -18f), Vector2.left);
                     break;
                 }
             }
             shapes[item] = s;
             return s;
-        }
-
-        // 선을 따라 일정한 간격으로 점 자리를 뽑는다 (60 상자 기준 간격)
-        static void Sample(Vector2[] line, float spacing, List<Vector2> into)
-        {
-            float carry = 0f;
-            into.Add(line[0]);
-            for (int i = 0; i + 1 < line.Length; i++)
-            {
-                Vector2 a = line[i], b = line[i + 1];
-                float len = Vector2.Distance(a, b);
-                float d = spacing - carry;
-                while (d <= len) { into.Add(Vector2.Lerp(a, b, d / len)); d += spacing; }
-                carry = len - (d - spacing);
-            }
         }
 
         /// <summary>
@@ -142,11 +120,9 @@ namespace Dacapo.V2
             {
                 var halo = Dacapo.UiFactory.Img("Halo", root, Dacapo.SpriteFactory.SoftCircle(), new Color(color.r, color.g, color.b, 0.22f));
                 halo.rectTransform.sizeDelta = Vector2.one * size * 0.9f;
-                halo.raycastTarget = false;
                 var img = Dacapo.UiFactory.Img("Art", root, art, Color.Lerp(color, Color.white, 0.2f));
                 img.rectTransform.sizeDelta = Vector2.one * size;
                 img.preserveAspect = true;
-                img.raycastTarget = false;
                 return root;
             }
             var s = Get(item);
@@ -156,8 +132,8 @@ namespace Dacapo.V2
             var bright = Color.Lerp(color, Color.white, 0.15f);
             var faint = new Color(color.r, color.g, color.b, color.a * 0.4f);
             var pts = new List<Vector2>();
-            foreach (var line in s.main) { pts.Clear(); Sample(line, spacing, pts); foreach (var p in pts) Dot(root, p * k, dot, bright); }
-            foreach (var line in s.dim) { pts.Clear(); Sample(line, spacing, pts); foreach (var p in pts) Dot(root, p * k, dot * 0.9f, faint); }
+            foreach (var line in s.main) { pts.Clear(); ModernGlyphs.Sample(pts, line, spacing); foreach (var p in pts) Dot(root, p * k, dot, bright); }
+            foreach (var line in s.dim) { pts.Clear(); ModernGlyphs.Sample(pts, line, spacing); foreach (var p in pts) Dot(root, p * k, dot * 0.9f, faint); }
             foreach (var p in s.dots) { Dot(root, p * k, dot * 3.4f, new Color(color.r, color.g, color.b, 0.25f), Dacapo.SpriteFactory.SoftCircle()); Dot(root, p * k, dot * 1.9f, bright); }
             return root;
         }

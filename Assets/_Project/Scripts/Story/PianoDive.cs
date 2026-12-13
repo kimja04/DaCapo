@@ -133,19 +133,14 @@ namespace Dacapo.Story
 
         void Start()
         {
-            if (Camera.main != null) { Camera.main.clearFlags = CameraClearFlags.SolidColor; Camera.main.backgroundColor = Navy; }
-            if (FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem));
-                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().AssignDefaultActions();
-            }
+            UiFactory.PrepareScreen(Navy);
             var canvas = UiFactory.CreateCanvas();
             canvas.sortingOrder = 5000;                      // 다른 화면(스테이지 완료 화면 등) 위에 올라오도록
             canvas.transform.SetParent(transform, false);
             root = (RectTransform)canvas.transform;
 
             var bg = UiFactory.Img("Bg", root, BackgroundView.DepthGradient(Navy), Color.white);   // 스테이지 맵 배경과 같은 깊은 남색 그라데이션
-            UiFactory.Stretch(bg.rectTransform); bg.raycastTarget = false;
+            UiFactory.Stretch(bg.rectTransform);
             bgImg = bg;
 
             string art = ending ? "Piano/ending_duet" : "Piano/piano";
@@ -156,7 +151,6 @@ namespace Dacapo.Story
                 : PianoMosaic.Build(piano, pageIds.Count);
 
             var cardsRt = UiFactory.Rect("Cards", root);
-            cardsRt.anchorMin = cardsRt.anchorMax = cardsRt.pivot = new Vector2(0.5f, 0.5f);
             cardsRt.sizeDelta = Vector2.zero;
             // 먼 것부터 쌓는다: (모든 사진 뒤 조각) → 가장 먼 사진 → 그 앞 조각 → … → 첫 사진 → 첫 사진 앞 조각
             int pages = Mathf.Min(pageIds.Count, mosaic.slots.Count);
@@ -170,9 +164,7 @@ namespace Dacapo.Story
                 var c = new Card { size = new Vector2(w, h), z = slot.z, wx = slot.pos.x * slot.z / D, wy = slot.pos.y * slot.z / D };
                 c.endScale = 900f / h;      // 화면 세로 900 만큼 커졌을 때의 배율
                 c.frame = UiFactory.Img("Frame" + i, cardsRt, null, new Color(1f, 1f, 1f, 0f));
-                Anchor(c.frame.rectTransform);
                 var rt = UiFactory.Rect("Photo" + i, cardsRt);
-                Anchor(rt);
                 c.raw = rt.gameObject.AddComponent<RawImage>();
                 c.raw.texture = tex; c.raw.color = new Color(1f, 1f, 1f, 0f); c.raw.raycastTarget = false;
                 cards.Add(c);
@@ -223,7 +215,7 @@ namespace Dacapo.Story
             cr.gameObject.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0.02f, 0.9f);
 
             cover = UiFactory.Img("Cover", root, null, Navy);
-            UiFactory.Stretch(cover.rectTransform); cover.raycastTarget = false;
+            UiFactory.Stretch(cover.rectTransform);
 
             cam = Vector3.zero;
             if (!intro)
@@ -253,16 +245,11 @@ namespace Dacapo.Story
         PianoTileCloud NewCloud(string name, RectTransform parent)
         {
             var rt = UiFactory.Rect(name, parent);
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
             rt.sizeDelta = Vector2.zero;
             var c = rt.gameObject.AddComponent<PianoTileCloud>();
             c.raycastTarget = false;
             return c;
         }
-
-        static void Anchor(RectTransform rt) { rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); }
-
-        static void Stretch(RectTransform rt) { rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero; }
 
         // Resources/Fonts/TitleSerif.ttf 가 있으면 그것을, 없으면 컴퓨터에 있는 고급스러운 세리프 글꼴을 쓴다
         static Font TitleFont()
@@ -489,9 +476,7 @@ namespace Dacapo.Story
                 yield return null;
             }
             StageProgress.NewGame();
-            var ids = new List<string>();
-            foreach (var d in StoryDocs.Prologue) ids.Add(d.id);
-            var next = Play(ids, onDone);
+            var next = Play(StoryDocs.Ids(StoryDocs.Prologue), onDone);
             next.seamless = true;
             next.tileStart = 0.1f;
             Destroy(gameObject);

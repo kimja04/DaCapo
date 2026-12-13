@@ -18,17 +18,11 @@ namespace Dacapo
         /// <summary>기본 전환 색: 밤하늘 배경과 같은 아주 어두운 남색</summary>
         public static readonly Color DefaultColor = new Color(0.03f, 0.03f, 0.06f, 1f);
 
-        public static bool Busy { get { return running != null; } }
-
         public static void Go(string sceneName, float fadeOut = 0.7f, float fadeIn = 0.8f)
         {
             if (running != null) return;
             MenuAudio.SceneChanging(sceneName);   // 종이 넘김 소리, 스테이지로 가면 메인 음악을 지금부터 줄임
-            var go = new GameObject("SceneFader", typeof(Canvas), typeof(CanvasScaler));
-            DontDestroyOnLoad(go);
-            var canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 32000;                 // 모든 화면 위
+            var go = UiFactory.CreatePersistentCanvas("SceneFader", 32000).gameObject;   // 모든 화면 위
             var fader = go.AddComponent<SceneFader>();
             fader.cover = UiFactory.Img("Cover", go.transform, null, new Color(DefaultColor.r, DefaultColor.g, DefaultColor.b, 0f));
             UiFactory.Stretch(fader.cover.rectTransform);

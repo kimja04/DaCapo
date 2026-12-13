@@ -66,7 +66,7 @@ namespace Dacapo.Story
                     var c = px[j * Cols + i];
                     float ux = crop.x + (i + 0.5f) / Cols * crop.width, uy = crop.y + (j + 0.5f) / rows * crop.height;
                     bool logo = src != null && ux > 0.88f && uy < 0.18f;     // 생성 도구의 작은 로고 자리 (오른쪽 아래)
-                    lum[j * Cols + i] = logo ? 0f : (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) * c.a;
+                    lum[j * Cols + i] = logo ? 0f : Luma(c);
                 }
 
             Vector2 sum = Vector2.zero; float wsum = 0f;
@@ -76,7 +76,7 @@ namespace Dacapo.Story
                 {
                     float l = lum[j * Cols + i];
                     if (l < 0.10f) continue;
-                    var p = new Vector2((i + 0.5f - Cols * 0.5f) * cw, (j + 0.5f - rows * 0.5f) * ch);
+                    var p = CellPos(new Vector2Int(i, j), cw, ch, Cols, rows);
                     sum += p * l; wsum += l;
                     if (l > 0.55f && !(warm && Warm(px[j * Cols + i])) && i > 2 && j > 2 && i < Cols - 3 && j < rows - 3 && Bright(lum, i - 2, j, Cols) && Bright(lum, i + 2, j, Cols) && Bright(lum, i, j - 2, Cols) && Bright(lum, i, j + 2, Cols))
                         candidates.Add(new Vector2Int(i, j));
@@ -118,7 +118,7 @@ namespace Dacapo.Story
                 for (int i = 0; i < Cols; i++)
                 {
                     float l = lum[j * Cols + i], bl = blur[j * Cols + i];
-                    var p = new Vector2((i + 0.5f - Cols * 0.5f) * cw, (j + 0.5f - rows * 0.5f) * ch);
+                    var p = CellPos(new Vector2Int(i, j), cw, ch, Cols, rows);
                     bool covered = false;
                     foreach (var sl in m.slots)
                         if (Mathf.Abs(p.x - sl.pos.x) < sl.size.x * 0.5f + cw && Mathf.Abs(p.y - sl.pos.y) < sl.size.y * 0.5f + ch) { covered = true; break; }
@@ -167,11 +167,11 @@ namespace Dacapo.Story
                         pos = p,
                         size = new Vector2(cw * sizeK * (0.85f + 0.3f * (float)rnd.NextDouble()), ch * sizeK * (0.85f + 0.3f * (float)rnd.NextDouble())),
                         color = col, accent = accent,
-                        scatter = new Vector2((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 700f,
-                        z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble()),
-                        zOff = 900f + 2200f * (float)rnd.NextDouble(),
+                        scatter = Scatter(rnd),
+                        z = Depth(rnd, photoCount),
+                        zOff = FlyIn(rnd),
                         delay = (float)rnd.NextDouble() * 1.6f + (1f - l) * 0.6f,
-                        phase = (float)rnd.NextDouble() * 6.283f,
+                        phase = Phase(rnd),
                     });
                 }
 
@@ -184,17 +184,16 @@ namespace Dacapo.Story
                 {
                     pos = p, size = new Vector2(cw * sz * 1.4f, ch * sz * 1.4f),
                     color = new Color(0.8f, 0.84f, 0.95f, Mathf.Lerp(0.10f, 0.36f, (float)rnd.NextDouble())),
-                    scatter = new Vector2((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 700f,
-                    z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble()),
-                    zOff = 900f + 2200f * (float)rnd.NextDouble(),
-                    delay = (float)rnd.NextDouble() * 2f, phase = (float)rnd.NextDouble() * 6.283f,
+                    scatter = Scatter(rnd),
+                    z = Depth(rnd, photoCount),
+                    zOff = FlyIn(rnd),
+                    delay = (float)rnd.NextDouble() * 2f, phase = Phase(rnd),
                 });
             }
             // 피아노 둘레에만 가볍게 흩뿌린 조각: 가운데에 가까울수록 많고, 멀어질수록 금세 성겨진다 (화면 전체를 채우지 않는다)
             for (int n = 0; n < 380; n++)
             {
-                float gx = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;   // 대략 -3..3 의 종 모양
-                float gy = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;
+                float gx = Bell(rnd), gy = Bell(rnd);
                 var p = new Vector2(gx * m.worldSize.x * 0.20f, gy * m.worldSize.y * 0.20f);
                 float sz = Mathf.Lerp(0.30f, 0.75f, (float)rnd.NextDouble());
                 float v = Mathf.Lerp(0.62f, 0.9f, (float)rnd.NextDouble());
@@ -203,10 +202,10 @@ namespace Dacapo.Story
                 {
                     pos = p, size = new Vector2(cw * sz * 1.5f, ch * sz * 1.5f),
                     color = new Color(v * 0.95f, v * 0.97f, v, Mathf.Lerp(0.12f, 0.7f, (float)rnd.NextDouble()) * (0.35f + 0.65f * edge)),
-                    scatter = new Vector2((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 700f,
-                    z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble()),
-                    zOff = 900f + 2200f * (float)rnd.NextDouble(),
-                    delay = (float)rnd.NextDouble() * 2.2f, phase = (float)rnd.NextDouble() * 6.283f,
+                    scatter = Scatter(rnd),
+                    z = Depth(rnd, photoCount),
+                    zOff = FlyIn(rnd),
+                    delay = (float)rnd.NextDouble() * 2.2f, phase = Phase(rnd),
                 });
             }
             return m;
@@ -222,8 +221,8 @@ namespace Dacapo.Story
             {
                 var t = d;
                 t.scatter = Vector2.zero;
-                t.z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble());
-                t.zOff = 0f; t.delay = 0f; t.phase = (float)rnd.NextDouble() * 6.283f;
+                t.z = Depth(rnd, photoCount);
+                t.zOff = 0f; t.delay = 0f; t.phase = Phase(rnd);
                 m.tiles.Add(t);
                 sum += t.pos;
             }
@@ -234,14 +233,13 @@ namespace Dacapo.Story
                 for (int n = 0; n < 1400; n++)
                 {
                     var src = dots[rnd.Next(dots.Count)];
-                    float gx = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;
-                    float gy = (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f;
+                    float gx = Bell(rnd), gy = Bell(rnd);
                     var col = src.color; col.a = Mathf.Lerp(0.25f, 0.8f, (float)rnd.NextDouble());
                     float s = Mathf.Lerp(0.8f, 1.8f, (float)rnd.NextDouble());
                     m.tiles.Add(new Tile
                     {
                         pos = m.center + new Vector2(gx * 330f, gy * 190f), size = src.size * s, color = col, late = true,
-                        z = Mathf.Lerp(260f, ZMax(photoCount), (float)rnd.NextDouble()), phase = (float)rnd.NextDouble() * 6.283f,
+                        z = Depth(rnd, photoCount), phase = Phase(rnd),
                     });
                 }
             }
@@ -280,7 +278,15 @@ namespace Dacapo.Story
         static bool Bright(float[] lum, int i, int j, int cols) { return lum[j * cols + i] > 0.45f; }
         static Vector2 CellPos(Vector2Int c, float cw, float ch, int cols, int rows) { return new Vector2((c.x + 0.5f - cols * 0.5f) * cw, (c.y + 0.5f - rows * 0.5f) * ch); }
 
-        // 읽을 수 없는(Read/Write 꺼진) 그림도 작은 렌더 텍스처로 줄여 읽는다
+        static float Luma(Color c) { return (0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) * c.a; }
+
+        // 조각마다 다른 값 뽑기 (부르는 순서가 곧 모양이므로 순서를 바꾸지 않는다)
+        static float Bell(System.Random rnd) { return (float)(rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 2f; }   // 대략 -3..3 의 종 모양
+        static Vector2 Scatter(System.Random rnd) { return new Vector2((float)rnd.NextDouble() - 0.5f, (float)rnd.NextDouble() - 0.5f) * 700f; }
+        static float Depth(System.Random rnd, int pages) { return Mathf.Lerp(260f, ZMax(pages), (float)rnd.NextDouble()); }
+        static float FlyIn(System.Random rnd) { return 900f + 2200f * (float)rnd.NextDouble(); }
+        static float Phase(System.Random rnd) { return (float)rnd.NextDouble() * 6.283f; }
+
         // 밝은 부분(피아노)이 차지하는 네모를 찾는다 (uv 0~1). 둘레에 여백을 조금 두고, 그림이 너무 작게 보이지 않게 자동으로 확대하는 데 쓴다
         static Rect BrightBounds(Texture2D src)
         {
@@ -292,7 +298,7 @@ namespace Dacapo.Story
                 {
                     if (i > W * 0.88f && j < H * 0.18f) continue;      // 생성 도구의 작은 로고 자리 (오른쪽 아래)
                     var c = px[j * W + i];
-                    if ((0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b) * c.a < 0.14f) continue;
+                    if (Luma(c) < 0.14f) continue;
                     if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
                 }
             if (x1 < 0) return new Rect(0f, 0f, 1f, 1f);
@@ -302,6 +308,7 @@ namespace Dacapo.Story
             return new Rect(ux0, uy0, ux1 - ux0, uy1 - uy0);
         }
 
+        // 읽을 수 없는(Read/Write 꺼진) 그림도 작은 렌더 텍스처로 줄여 읽는다
         static Color[] ReadSmall(Texture2D src, int w, int h, Rect uv)
         {
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);

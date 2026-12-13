@@ -26,9 +26,7 @@ namespace Dacapo
             {
                 var c = canvasRoot.GetChild(i) as RectTransform;
                 if (c == null || c == host || c == skip || !c.gameObject.activeSelf || c.name == "Background") continue;
-                var g = c.GetComponent<CanvasGroup>();
-                if (g == null) g = c.gameObject.AddComponent<CanvasGroup>();
-                view.items.Add(new Item { rt = c, group = g, basePos = c.anchoredPosition });
+                view.items.Add(new Item { rt = c, group = UiFactory.GetGroup(c), basePos = c.anchoredPosition });
             }
             view.Apply(0f);
         }

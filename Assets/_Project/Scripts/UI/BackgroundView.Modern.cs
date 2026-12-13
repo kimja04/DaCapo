@@ -175,9 +175,6 @@ namespace Dacapo
             haze.Add(new Haze { img = img, anchor = anchor, baseAlpha = alpha, speed = speed, phase = Hash(haze.Count, 51f) * 6.28f });
         }
 
-        /// <summary>별똥별을 바로 하나 흘린다 (확인용). 이미 지나가는 중이면 무시</summary>
-        public void TriggerShootingStar() { if (streakStart < 0f) nextStreak = Time.time; }
-
         // ------------------------------------------------------------------
         // 별 모으기: 배경 별을 끌어와 글씨/아이콘을 만든다
         // ------------------------------------------------------------------

@@ -261,10 +261,8 @@ namespace Dacapo.V2
         void AddShard(Vector2 from, Vector2 to, Vector2 vel, float life, float shardSize, Color color, bool inward)
         {
             var img = UiFactory.Img("Shard", ShardLayer, ModernGlow.Shard(Random.Range(0, 3)), color);
-            img.raycastTarget = false;
             var rt = img.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = from;
             rt.sizeDelta = Vector2.one * shardSize;
             shards.Add(new Shard { rt = rt, img = img, from = from, to = to, vel = vel, life = life, size = shardSize, color = color,
@@ -319,7 +317,6 @@ namespace Dacapo.V2
             float motion = Time.time * theme.motion;
             float s = 1f + 0.10f * Pulse + 0.04f * Mathf.Sin(Time.time * 2f + phase);
             var bob = new Vector2(0f, Mathf.Sin(motion * 1.3f + phase) * size * 0.035f);
-            gem.rectTransform.localScale = new Vector3(s, s, 1f);
             gem.rectTransform.anchoredPosition = bob;
             // 반짝임은 별 자체에서: 가끔 별 몸이 하얗게 밝아지며 살짝 커지고, 별 윗 꼭짓점에 작은 빛이 맺혔다 사라진다
             // (예전처럼 별 뒤에 큰 십자 빛을 띄우면 뒤에서 다른 광원이 깜빡이는 것처럼 보였다)
@@ -521,7 +518,7 @@ namespace Dacapo.V2
 
         static void SetMarkPiece(Image img, Vector2 offset, Vector2 dims)
         {
-            img.rectTransform.anchoredPosition = offset + new Vector2(0f, 0f);
+            img.rectTransform.anchoredPosition = offset;
             img.rectTransform.sizeDelta = dims;
         }
 

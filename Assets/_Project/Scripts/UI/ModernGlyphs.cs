@@ -142,7 +142,7 @@ namespace Dacapo
             return pts;
         }
 
-        static Vector2[] Join(params Vector2[][] parts)
+        internal static Vector2[] Join(params Vector2[][] parts)
         {
             var all = new List<Vector2>();
             foreach (var p in parts) all.AddRange(p);
@@ -150,7 +150,7 @@ namespace Dacapo
         }
 
         // 꺾은선을 따라 일정한 간격으로 점을 찍는다.
-        static void Sample(List<Vector2> output, Vector2[] line, float spacing)
+        internal static void Sample(List<Vector2> output, Vector2[] line, float spacing)
         {
             output.Add(line[0]);
             float acc = 0f; // 마지막 점에서 이 구간 시작까지 이미 걸어온 거리

@@ -37,6 +37,14 @@ namespace Dacapo.Story
         public const string DateReply = "2026. 12. 7.";
         public const string DateTicket = "2026년 12월 8일";
 
+        /// <summary>문서들의 id (= 컷신에서 보여 줄 사진 이름)</summary>
+        public static List<string> Ids(IEnumerable<StoryDocument> docs)
+        {
+            var ids = new List<string>();
+            foreach (var d in docs) ids.Add(d.id);
+            return ids;
+        }
+
         // ------------------------------------------------------------------ 프롤로그: 지금 (신문 → 편지 묶음)
         public static List<StoryDocument> Prologue
         {

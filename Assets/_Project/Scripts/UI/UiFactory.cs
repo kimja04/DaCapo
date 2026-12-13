@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace Dacapo
@@ -29,13 +31,51 @@ namespace Dacapo
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 
-            // 화면 크기가 달라도 1920x1080 기준으로 자동 확대/축소
-            var scaler = go.GetComponent<CanvasScaler>();
+            FitScreen(go.GetComponent<CanvasScaler>());
+            return canvas;
+        }
+
+        /// <summary>화면 크기가 달라도 1920x1080 기준으로 자동 확대/축소</summary>
+        public static void FitScreen(CanvasScaler scaler)
+        {
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        /// <summary>씬이 바뀌어도 남는 전환용 화면</summary>
+        public static Canvas CreatePersistentCanvas(string name, int sortingOrder)
+        {
+            var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler));
+            Object.DontDestroyOnLoad(go);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
             return canvas;
+        }
+
+        /// <summary>화면을 만들기 전 준비: 카메라는 단색 배경, 클릭을 받을 EventSystem 이 없으면 만든다</summary>
+        public static void PrepareScreen(Color background)
+        {
+            if (Camera.main != null) { Camera.main.clearFlags = CameraClearFlags.SolidColor; Camera.main.backgroundColor = background; }
+            if (Object.FindAnyObjectByType<EventSystem>() != null) return;
+            new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        }
+
+        /// <summary>CanvasGroup 을 찾고, 없으면 붙여서 돌려준다</summary>
+        public static CanvasGroup GetGroup(Component target)
+        {
+            var g = target.GetComponent<CanvasGroup>();
+            return g != null ? g : target.gameObject.AddComponent<CanvasGroup>();   // 유니티 객체는 ?? 를 쓰면 안 된다
+        }
+
+        /// <summary>클릭을 받지 않는 빈 층 (안의 그림들 밝기를 한꺼번에 바꿀 때)</summary>
+        public static CanvasGroup Layer(string name, Transform parent)
+        {
+            var g = Rect(name, parent).gameObject.AddComponent<CanvasGroup>();
+            g.interactable = false; g.blocksRaycasts = false;
+            return g;
         }
 
         public static RectTransform Rect(string name, Transform parent)

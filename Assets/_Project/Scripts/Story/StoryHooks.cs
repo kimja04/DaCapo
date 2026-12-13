@@ -35,15 +35,19 @@ namespace Dacapo.Story
             }
             if (all.Count == 0) { done(); return; }
             // 완료 화면의 별 조각들 속으로 들어가며 사진을 보고, 끝나면 스테이지 맵으로 이어진다 (결과 화면으로 되돌아가지 않는다)
-            var ids = new System.Collections.Generic.List<string>();
-            foreach (var d in all) ids.Add(d.id);
-            PianoDive.PlayFromScreen(ids, () =>
+            PianoDive.PlayFromScreen(StoryDocs.Ids(all), () =>
             {
                 StageSelection.ReturningFrom = -1;
                 StageSelection.CurrentIndex = -1;
-                MenuAudio.SceneChanging(StageSelection.SelectScene);   // 스테이지 음악을 줄이며 나감
-                UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
+                OpenSelect();
             });
+        }
+
+        /// <summary>컷신이 끝난 뒤 스테이지 선택 화면으로</summary>
+        internal static void OpenSelect()
+        {
+            MenuAudio.SceneChanging(StageSelection.SelectScene);   // 스테이지 음악을 줄이며 나감
+            UnityEngine.SceneManagement.SceneManager.LoadScene(StageSelection.SelectScene);
         }
 
         /// <summary>튜토리얼을 깬 뒤 "본 스테이지 시작" (튜토리얼 이야기는 본 스테이지를 끝낸 뒤에 나온다)</summary>

@@ -170,7 +170,7 @@ namespace Dacapo
                 Center(hitRects[i], slot, new Vector2(150f, 150f));
             }
             Center(introLabel.text.rectTransform, ButtonsCenter() + new Vector2(0f, -64f),
-                frame == null ? new Vector2(470f, 64f) : new Vector2(Mathf.Max(200f, holderRect.rect.width * 0.5f - (RingCenter().x + RingSize().x * 0.5f) - 20f), 64f));
+                frame == null ? new Vector2(470f, 64f) : new Vector2(Mathf.Max(200f, SideWidth - 20f), 64f));
         }
 
         static void Center(RectTransform rt, Vector2 position, Vector2 size)
@@ -225,22 +225,17 @@ namespace Dacapo
             for (int i = 0; i < bars.Length; i++)
             {
                 barGlows[i] = ModernGlow.Line(holder, "RingGlow" + i, theme.ringColor);
-                barGlows[i].rectTransform.anchorMin = barGlows[i].rectTransform.anchorMax = barGlows[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
             }
             for (int i = 0; i < bars.Length; i++)
             {
                 bars[i] = UiFactory.Img("RingBar" + i, holder, null, theme.ringColor);
-                bars[i].rectTransform.anchorMin = bars[i].rectTransform.anchorMax = bars[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
             }
             for (int i = 0; i < EmberCount; i++)
             {
                 embers[i] = UiFactory.Img("Ember" + i, holder, SpriteFactory.SoftCircle(), theme.ringColor);
-                embers[i].rectTransform.anchorMin = embers[i].rectTransform.anchorMax = embers[i].rectTransform.pivot = new Vector2(0.5f, 0.5f);
             }
             headGlow = UiFactory.Img("RingHeadGlow", holder, SpriteFactory.SoftCircle(), theme.ringColor);
             headCore = UiFactory.Img("RingHead", holder, SpriteFactory.Circle(), Color.white);
-            foreach (var img in new[] { headGlow, headCore })
-                img.rectTransform.anchorMin = img.rectTransform.anchorMax = img.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         }
 
         void BuildHints(RectTransform holder)
@@ -254,15 +249,12 @@ namespace Dacapo
 
             for (int i = 0; i < IconKinds.Length; i++)
             {
-                var slot = ButtonSlot(i);
                 var label = UiFactory.Label("Key" + KeyNames[i], holder, KeyNames[i], 26, theme.textMuted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Center(label.rectTransform, slot + new Vector2(0f, -66f), new Vector2(220f, 40f));
                 keyLabels[i] = new FadeLabel(label);
 
                 // 눈에 보이지 않는 클릭 영역 (아이콘이 모여 있을 때만 받는다)
                 var hit = UiFactory.Rect("Hit" + KeyNames[i], hitRoot);
-                hitRects[i] = hit;
-                Center(hit, slot, new Vector2(150f, 150f));
+                hitRects[i] = hit;   // 자리는 PlaceHints 가 정한다
                 var img = hit.gameObject.AddComponent<Image>();
                 img.color = new Color(1f, 1f, 1f, 0f);
                 img.raycastTarget = true;
@@ -276,7 +268,6 @@ namespace Dacapo
             }
 
             var intro = UiFactory.Label("TabIntro", holder, "Tab을 누르면\n버튼이 보여요", 24, theme.textMuted, TextAnchor.MiddleCenter);
-            Center(intro.rectTransform, ButtonsCenter() + new Vector2(0f, -64f), new Vector2(470f, 40f));
             introLabel = new FadeLabel(intro);
         }
 
@@ -331,8 +322,6 @@ namespace Dacapo
             if (!itemsReady) { itemsReady = true; return; }
             if (changed) ShowCount(revealed);
         }
-
-        /// <summary>Tab을 누른 것과 같은 상태로 만든다 (캡처/검사용)</summary>
 
         // ---------------- 별 파티클 ----------------
 

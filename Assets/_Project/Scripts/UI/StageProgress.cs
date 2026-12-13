@@ -106,13 +106,6 @@ namespace Dacapo
         /// <summary>앞 스테이지를 깼으면 열린다 (첫 스테이지는 처음부터 열림)</summary>
         public static bool IsOpen(int i) => IsValidIndex(i) && (i == 0 || IsCleared(i - 1) || IsCleared(i));
 
-        public static int ClearedCount()
-        {
-            int n = 0;
-            for (int i = 0; i < Count; i++) if (IsCleared(i)) n++;
-            return n;
-        }
-
         public static void MarkCleared(int i, int rating, int stars)
         {
             if (!IsValidIndex(i)) return;

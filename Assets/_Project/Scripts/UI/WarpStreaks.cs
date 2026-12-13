@@ -37,15 +37,8 @@ namespace Dacapo
         public static WarpStreaks Begin(Vector2 centerCanvas, string sceneName, StageTheme theme, bool inward = false)
         {
             MenuAudio.SceneChanging(sceneName);   // 종이 넘김 소리, 스테이지로 가면 메인 음악을 지금부터 줄임
-            var go = new GameObject("WarpStreaks", typeof(Canvas), typeof(CanvasScaler));
-            DontDestroyOnLoad(go);
-            var canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 31000;               // 모든 화면 위 (SceneFader 아래)
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            var go = UiFactory.CreatePersistentCanvas("WarpStreaks", 31000).gameObject;   // 모든 화면 위 (SceneFader 아래)
+            UiFactory.FitScreen(go.GetComponent<CanvasScaler>());
             var w = go.AddComponent<WarpStreaks>();
             w.layer = (RectTransform)go.transform;
             w.center = centerCanvas;
@@ -80,9 +73,6 @@ namespace Dacapo
             s.speed = 0.6f + (float)rnd.NextDouble() * 0.8f;
             s.width = 3f + (float)rnd.NextDouble() * 5f;
         }
-
-        /// <summary>바뀐 뒤 경과 시간 (아직 안 바뀌었으면 -1). 도착 연출이 맵을 펼칠 때 쓴다</summary>
-        public float SinceSwitch { get { return switchedAt < 0f ? -1f : t - switchedAt; } }
 
         void Update()
         {

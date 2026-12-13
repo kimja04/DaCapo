@@ -93,15 +93,12 @@ namespace Dacapo.V2
             caption.rectTransform.sizeDelta = new Vector2(1000f, 44f);
             caption.rectTransform.anchoredPosition = new Vector2(0f, 495f);
 
-            boardGroup = boardArea.GetComponent<CanvasGroup>();
-            if (boardGroup == null) boardGroup = boardArea.gameObject.AddComponent<CanvasGroup>();
+            boardGroup = UiFactory.GetGroup(boardArea);
             hudGroups.Clear();
             foreach (Transform ch in root)
             {
                 if (ch == boardArea || ch == layer || ch.name == "Background" || ch.GetComponent<WarpArrival>() != null) continue;
-                var g = ch.GetComponent<CanvasGroup>();
-                if (g == null) g = ch.gameObject.AddComponent<CanvasGroup>();
-                hudGroups.Add(g);
+                hudGroups.Add(UiFactory.GetGroup(ch));
             }
             BuildReplay();
             BuildResult();
@@ -120,8 +117,7 @@ namespace Dacapo.V2
 
         void Clear()
         {
-            if (sky != null) { sky.ReleaseStars(ratingGroup); sky.ReleaseStars(countGroup); }
-            ratingGroup = countGroup = null;
+            ReleaseSkyStars();
             if (layer != null) Destroy(layer.gameObject);
             if (pathLayer != null) Destroy(pathLayer.gameObject);
             layer = pathLayer = null;
@@ -160,7 +156,7 @@ namespace Dacapo.V2
             else
                 StartSilentReplay();
             caption.text = "내가 만든 곡  ·  Space 건너뛰기";
-            if (ratingGroup != null && sky != null) { sky.ReleaseStars(ratingGroup); sky.ReleaseStars(countGroup); ratingGroup = countGroup = null; }
+            ReleaseSkyStars();
             SetResultVisible(false);
         }
 
@@ -290,7 +286,7 @@ namespace Dacapo.V2
             pieceRoot.anchoredPosition = new Vector2(0f, 40f);
             pieceRoot.localScale = Vector3.one * 0.72f;
             pieceRoot.localRotation = Quaternion.Euler(0f, 0f, -2.5f);
-            pieceEdges = Group(pieceRoot, "Edges"); pieceWriting = Group(pieceRoot, "Writing");
+            pieceEdges = UiFactory.Layer("Edges", pieceRoot); pieceWriting = UiFactory.Layer("Writing", pieceRoot);
             var rnd = new System.Random(index + 3);
             foreach (var p in edges) { pieceDots.Add(Dot(pieceEdges.transform, p, 3.6f, A(dust, 0.95f), false)); pieceDelay.Add((float)rnd.NextDouble() * 0.9f); }
             foreach (var p in writing) { pieceDots.Add(Dot(pieceWriting.transform, p, 2.9f, A(dust, 0.9f), false)); pieceDelay.Add(0.4f + (float)rnd.NextDouble() * 1.0f); }
@@ -373,7 +369,7 @@ namespace Dacapo.V2
             b.rt = UiFactory.Rect("Button", buttonsRoot);
             b.rt.anchoredPosition = new Vector2(x, 0f);
             b.rt.sizeDelta = new Vector2(190f, 140f);
-            b.icon = Group(b.rt, "Icon");
+            b.icon = UiFactory.Layer("Icon", b.rt);
             foreach (var p in icon) Dot(b.icon.transform, p + new Vector2(0f, 18f), 3.2f, A(theme.dustColor, 1f), true);
             b.label = UiFactory.Label("Label", b.rt, label, 20, A(theme.textPrimary, 0.55f), TextAnchor.MiddleCenter, FontStyle.Normal);
             b.label.rectTransform.sizeDelta = new Vector2(220f, 30f);
@@ -425,7 +421,7 @@ namespace Dacapo.V2
         {
             if (phase == Phase.Leaving) return;
             phase = Phase.Leaving; leaveT = 0f;
-            if (sky != null) { sky.ReleaseStars(ratingGroup); sky.ReleaseStars(countGroup); ratingGroup = countGroup = null; }
+            ReleaseSkyStars();
             StageSelection.ReturningFrom = Mathf.Max(0, StageSelection.CurrentIndex);
             StageSelection.CurrentIndex = -1;
             WarpStreaks.Begin(Vector2.zero, StageSelection.SelectScene, theme, true);
@@ -465,12 +461,11 @@ namespace Dacapo.V2
 
         // ------------------------------------------------------------------ 도구
 
-        CanvasGroup Group(Transform parent, string name)
+        // 배경 별이 만든 별점·개수 글씨를 놓아 준다
+        void ReleaseSkyStars()
         {
-            var rt = UiFactory.Rect(name, parent);
-            var g = rt.gameObject.AddComponent<CanvasGroup>();
-            g.interactable = false; g.blocksRaycasts = false;
-            return g;
+            if (sky != null) { sky.ReleaseStars(ratingGroup); sky.ReleaseStars(countGroup); }
+            ratingGroup = countGroup = null;
         }
 
         Image Dot(Transform parent, Vector2 pos, float size, Color c, bool halo)
