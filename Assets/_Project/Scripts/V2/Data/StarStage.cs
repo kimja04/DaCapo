@@ -109,7 +109,7 @@ namespace Dacapo.V2
 
         [Header("체크포인트 (R로 돌아올 자리)")]
         [Tooltip("정답 경로의 걸음 번호 순서대로 적습니다. 정답대로 그 걸음에 도달하면 위치·지나온 칸·인벤토리·예산·별·도돌이표 상태를 저장하고, " +
-                 "R을 누르면 마지막으로 도달한 체크포인트로 돌아갑니다 (없으면 처음으로). 악기 층 모드의 Stems는 칸 순서대로 별을 먹을 때 켭니다")]
+                 "R을 누르면 마지막 체크포인트로, 그 자리에서 또 누르면 그 앞 체크포인트로 돌아갑니다 (더 없으면 처음으로). 악기 층 모드의 Stems는 칸 순서대로 별을 먹을 때 켭니다")]
         public List<StageCheckpoint> checkpoints = new List<StageCheckpoint>();
 
         /// <summary>정답 경로 글 전부 (Answer Route + Extra Answer Routes)</summary>

@@ -331,6 +331,12 @@ namespace Dacapo.V2
             return new Snapshot { State = state, Records = records.ToArray(), History = history.ToArray() };
         }
 
+        /// <summary>저장한 뒤로 달라진 것이 없는지 (그 체크포인트 자리에 그대로 있는지)</summary>
+        public bool IsAt(Snapshot snapshot)
+        {
+            return snapshot != null && records.Count == snapshot.Records.Length && state.Equals(snapshot.State);
+        }
+
         /// <summary>저장한 상태로 돌아갑니다 (체크포인트로 돌아가기, R)</summary>
         public void Restore(Snapshot snapshot)
         {

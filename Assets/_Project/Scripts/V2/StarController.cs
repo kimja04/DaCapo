@@ -14,7 +14,7 @@ namespace Dacapo.V2
     ///               다카포·도돌이표는 바로 선택한다. 나들이 중 도돌이표(3)는 이동 전 취소, 이동 후 조기 복귀
     ///               아이템을 쓰면 이동 연출(박에 맞춰 이동·소리)이 끝난 뒤 실제로 적용됨. 연출 중에도 R·Shift+R은 받음
     ///   완주하기  : Enter 또는 버튼 (별이 조건을 채웠을 때)
-    ///   체크포인트로 : R  (마지막으로 도달한 체크포인트, 없으면 처음으로. 결과 화면에서도)
+    ///   체크포인트로 : R  (마지막 체크포인트, 그 자리에서 또 누르면 그 앞 … 마지막엔 처음. 결과 화면에서도)
     ///   처음부터     : Shift+R, Tab 아이콘, 결과 화면 버튼 (체크포인트 기록도 지움)
     ///   되돌리기(Z)는 없음 (2026-12-10). 체크포인트는 StarStage.checkpoints, docs/sound-design.md "악기 층 모드"
     /// </summary>
@@ -358,18 +358,18 @@ namespace Dacapo.V2
         }
 
         /// <summary>
-        /// R: 마지막으로 도달한 체크포인트로 돌아간다 (없으면 처음부터와 같음).
+        /// R: 마지막 체크포인트로 돌아간다. 이미 그 자리면 한 단계 앞 체크포인트로, 더 없으면 처음부터와 같음.
         /// 조각 재생 모드: 드럼은 계속, 체크포인트 뒤 조각은 취소·짧게 줄이고 다음 걸음은 체크포인트 다음 조각부터 (SyncTo).
         /// 악기 층 모드: 켜진 스템과 재생은 그대로.
         /// </summary>
         void ReturnToCheckpoint()
         {
             if (InputLocked) return;
-            if (checkpoints == null || !checkpoints.HasSaved) { RestartPuzzle(); return; }
+            if (checkpoints == null || !checkpoints.CanStepBack) { RestartPuzzle(); return; }
             heldDir = null; aim.Cancel();
             StopTravel(true);
             if (audioOut != null) audioOut.OnUndoOrReset();
-            checkpoints.RestoreLast();
+            checkpoints.StepBack();
             if (logActions) Debug.Log("[V2] 체크포인트 " + (checkpoints.ReachedIndex + 1) + "로 돌아감 → " + puzzle.Current + "  남은 이동 " + puzzle.BudgetLeft + ", 별 " + puzzle.Stars);
         }
 

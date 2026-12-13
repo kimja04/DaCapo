@@ -502,7 +502,7 @@ namespace Dacapo.V2.EditorTools
                 Require(cp.HasSaved && fired == 1 && cp.ReachedIndex == 0, "2걸음 정답: 저장");
                 var saved = r.P.State;
                 r.Go(D, L);
-                Require(cp.RestoreLast() && r.P.State.Equals(saved) && r.P.Records.Count == 2 && r.P.Current == V(2, 0), "체크포인트로 복원 (위치·지나온 칸·예산)");
+                Require(cp.StepBack() && r.P.State.Equals(saved) && r.P.Records.Count == 2 && r.P.Current == V(2, 0), "체크포인트로 복원 (위치·지나온 칸·예산)");
                 Require(fired == 1, "복원으로 다시 발동하지 않음");
                 r.Go(R);
                 Require(r.P.Current == V(3, 0) && r.P.BudgetUsed == 3, "복원 뒤 이어서 진행");
@@ -516,6 +516,17 @@ namespace Dacapo.V2.EditorTools
                 r.Go(D, R);
                 Require(cp.HasSaved && fired == 2, "다른 정답 경로로도 발동");
                 cp.Detach();
+
+                stage.checkpoints = new List<StageCheckpoint> { new StageCheckpoint { step = 1 }, new StageCheckpoint { step = 2 } };
+                var r2 = new Run1(Map("S...|....", budget: 10));
+                var two = new CheckpointTracker(r2.P, stage);
+                r2.Go(R, R, R);
+                Require(two.StepBack() && r2.P.Current == V(2, 0) && two.ReachedIndex == 1, "R 한 번: 마지막 체크포인트");
+                Require(two.StepBack() && r2.P.Current == V(1, 0) && two.ReachedIndex == 0, "그 자리에서 R: 그 앞 체크포인트");
+                Require(!two.CanStepBack && !two.StepBack(), "첫 체크포인트에서 R: 처음부터");
+                r2.Go(R);
+                Require(two.ReachedIndex == 1 && two.CanStepBack, "다시 도달하면 다시 저장");
+                two.Detach();
             }
             finally { ScriptableObject.DestroyImmediate(stage); }
         }
