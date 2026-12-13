@@ -197,8 +197,12 @@ namespace Dacapo.V2
         }
 
         /// <summary>악기 층 모드 아이템 효과음. fallbackToPack = 세트에 음원이 없을 때 팩의 공통 아이템 사용 효과음을 낼지</summary>
+        // 아이템 사용 효과음은 2026-12-14에 뺌 (뜬금없게 들림). 다시 넣으려면 true
+        static readonly bool layerItemSfxOn = false;
+
         void PlayLayerItemSfx(ItemKind item, bool up, bool fallbackToPack)
         {
+            if (!layerItemSfxOn) return;
             var slot = stage.layerSong != null ? stage.layerSong.ItemSfxOf(item, up) : null;
             if (slot != null && layerItemSource != null) { layerItemSource.PlayOneShot(slot.clip, slot.volume); return; }
             if (fallbackToPack && sfx != null) sfx.Play(SfxKind.ItemUse);
