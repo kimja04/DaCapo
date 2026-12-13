@@ -18,13 +18,13 @@ MonoBehaviour:
   stems:
   - name: Piano
     clip: {fileID: 8300000, guid: 3bba36c58b23f194bb126eabf6ee8d3d, type: 3}
-    audibleAtStart: 1
+    audibleAtStart: 0
     volume: 1
     group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
     startOffsetSeconds: 0
   - name: Bass
     clip: {fileID: 8300000, guid: f0148c377ec8b99448dd4ba901beb961, type: 3}
-    audibleAtStart: 0
+    audibleAtStart: 1
     volume: 1
     group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
     startOffsetSeconds: 0
@@ -41,7 +41,7 @@ MonoBehaviour:
   loopSeamLeadSeconds: 0
   loopCrossfadeSeconds: 0.02
   freeTempo: 1
-  unlockSeconds: 4.556
+  unlockSeconds: 7.56
   leadInSeconds: 3.429
   countdownBeatSeconds: 0.512
   loopStartSeconds: 68.46
