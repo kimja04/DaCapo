@@ -234,6 +234,8 @@ namespace Dacapo
 
         /// <summary>버튼 클릭. Button에는 자동으로 연결되므로, Button이 아닌 직접 만든 클릭 처리에서만 부르면 됩니다</summary>
         public static void Click() { if (instance != null) instance.PlayClick(); }
+        /// <summary>같은 클릭 소리를 작게 (volume = 칸 볼륨에 곱하는 값)</summary>
+        public static void Click(float volume) { if (instance != null) instance.PlayClick(volume); }
         /// <summary>스테이지 선택 창 열기</summary>
         public static void SelectOpen() { if (instance != null) instance.PlayPopup(true); }
         /// <summary>스테이지 선택 창 닫기</summary>
@@ -241,12 +243,12 @@ namespace Dacapo
         /// <summary>종이 넘김 소리만 (씬 전환 없이: 컷신 글 넘기기, 결과 화면 편지, 아이템 설명). volume = 칸 볼륨에 곱하는 값</summary>
         public static void PageSound(float volume = 1f) { if (instance != null) instance.PlayPage(volume); }
 
-        void PlayClick()
+        void PlayClick(float volume = 1f)
         {
             int f = Time.frameCount;
             // 같은 프레임에 선택 창·종이 넘김(전환 아닌 것)이 있으면 클릭은 생략. 화면 전환은 클릭 + 0.15초 뒤 종이 넘김이라 생략하지 않음
             if (clickFrame == f || popupFrame == f || pageFrame == f) return;
-            var s = Play(cfg.uiSfx != null ? cfg.uiSfx.click : null, 1f);
+            var s = Play(cfg.uiSfx != null ? cfg.uiSfx.click : null, volume);
             if (s != null) { clickFrame = f; clickTime = Time.unscaledTime; lastClick = s; }
         }
 

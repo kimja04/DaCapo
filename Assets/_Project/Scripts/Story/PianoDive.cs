@@ -388,7 +388,7 @@ namespace Dacapo.Story
             }
             // 화면을 누를 때까지 가만히 숨 쉬듯 기다린다
             while (intro && !Pressed()) yield return null;
-            if (intro) MenuAudio.Click();
+            if (intro) MenuAudio.Click(0.35f);   // 오프닝에서 화면을 누를 때는 클릭 소리를 작게
             tileFade = 1f;
 
             // 2) 사진 한 장씩: 조각들 사이를 지나 가까이 가고, 누르면 다음 사진으로 날아간다
