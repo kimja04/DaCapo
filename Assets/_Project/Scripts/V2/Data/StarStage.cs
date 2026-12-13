@@ -11,14 +11,14 @@ namespace Dacapo.V2
 
     /// <summary>
     /// 체크포인트 하나 (docs/sound-design.md "악기 층 모드"). 정답 경로대로 step번째 걸음에 도달하면 발동합니다.
-    /// 발동하면 퍼즐 상태를 저장하고(R로 돌아올 자리), 악기 층 모드면 stems의 스템을 켭니다.
+    /// 발동하면 퍼즐 상태를 저장합니다(R로 돌아올 자리). 악기 층 모드의 stems는 걸음과 상관없이, n번째 칸의 것이 n번째 별을 먹을 때 켜집니다.
     /// </summary>
     [System.Serializable]
     public class StageCheckpoint
     {
         [Tooltip("정답 경로의 몇 번째 걸음에서 발동할지 (1부터). 이동·아이템 사용·도돌이표 놓기·복귀가 각각 한 걸음, 자동 복귀는 세지 않음")]
         [Min(1)] public int step = 1;
-        [Tooltip("이때 켤 스템 이름 (Layer Song의 스템 Name과 똑같이). 악기 층 모드에서만 씀. 비워도 됨")]
+        [Tooltip("악기 층 모드: 이 칸이 n번째면 n번째 별을 먹을 때 켤 스템 이름 (Layer Song의 스템 Name과 똑같이, 어느 길로 먹든 켜짐). 비워도 됨")]
         public List<string> stems = new List<string>();
         [Tooltip("이 체크포인트에서 울릴 짧은 효과음. 비우면 Layer Song의 기본 체크포인트 효과음 (악기 층 모드), 그것도 비면 소리 없음")]
         public AudioClip sfx;
@@ -109,7 +109,7 @@ namespace Dacapo.V2
 
         [Header("체크포인트 (R로 돌아올 자리)")]
         [Tooltip("정답 경로의 걸음 번호 순서대로 적습니다. 정답대로 그 걸음에 도달하면 위치·지나온 칸·인벤토리·예산·별·도돌이표 상태를 저장하고, " +
-                 "R을 누르면 마지막으로 도달한 체크포인트로 돌아갑니다 (없으면 처음으로). 악기 층 모드에서는 그때 스템을 켭니다")]
+                 "R을 누르면 마지막으로 도달한 체크포인트로 돌아갑니다 (없으면 처음으로). 악기 층 모드의 Stems는 칸 순서대로 별을 먹을 때 켭니다")]
         public List<StageCheckpoint> checkpoints = new List<StageCheckpoint>();
 
         /// <summary>정답 경로 글 전부 (Answer Route + Extra Answer Routes)</summary>

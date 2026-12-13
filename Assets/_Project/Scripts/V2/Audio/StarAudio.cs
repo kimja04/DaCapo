@@ -26,7 +26,7 @@ namespace Dacapo.V2
     /// F5~F12 테스트 키는 이 모드에서 쓰지 않습니다.
     ///
     /// musicMode가 Layers면 악기 층 모드 (LayerSongPlayer, docs/sound-design.md "악기 층 모드"):
-    /// 스템을 모두 동시에 반복하고, 체크포인트(CheckpointTracker)에 도달하면 적힌 스템을 다음 마디에 켭니다.
+    /// 스템을 모두 동시에 반복하고, 별을 먹을 때마다 다음 스템을 다음 마디에 켭니다.
     /// 경로 이탈 효과·조각·코드는 쓰지 않고, 효과음은 팩에서 가져옵니다. R(체크포인트로)은 음악을 건드리지 않습니다.
     /// </summary>
     public sealed class StarAudio : MonoBehaviour
@@ -105,6 +105,7 @@ namespace Dacapo.V2
         LayerSongPlayer layers;
         CheckpointTracker checkpoints;
         bool wasFinished;
+        int starStems;   // 악기 층 모드: 별 몇 개째의 스템까지 켰는지
         /// <summary>악기 층 모드인지 (스테이지의 musicMode = Layers이고 곡이 재생 가능)</summary>
         public bool LayerMode { get { return layers != null; } }
         public LayerSongPlayer Layers { get { return layers; } }
@@ -227,7 +228,7 @@ namespace Dacapo.V2
             return ok;
         }
 
-        /// <summary>체크포인트를 연결합니다. 도달하면 효과음(+ 악기 층 모드는 스템 켜기)</summary>
+        /// <summary>체크포인트를 연결합니다. 도달하면 효과음 (악기 층 모드의 스템은 먹은 별 개수로 켬: EnableStarStems)</summary>
         public void AttachCheckpoints(CheckpointTracker tracker)
         {
             if (checkpoints != null) checkpoints.Reached -= OnCheckpoint;
@@ -239,7 +240,6 @@ namespace Dacapo.V2
         {
             if (layers != null)
             {
-                layers.Enable(cp.stems);
                 layers.PlayCheckpointSfx(cp.sfx, cp.sfxVolume, stage.soundPack != null ? stage.soundPack.sfxGroup : null);
             }
             else if (cp.sfx != null)
@@ -254,7 +254,7 @@ namespace Dacapo.V2
                 }
                 checkpointSfx.PlayOneShot(cp.sfx, cp.sfxVolume);
             }
-            Debug.Log("[체크포인트] " + (index + 1) + "번 도달 (걸음 " + cp.step + ")" + (layers != null && cp.stems != null && cp.stems.Count > 0 ? " → 스템 켬: " + string.Join(", ", cp.stems) : ""));
+            Debug.Log("[체크포인트] " + (index + 1) + "번 도달 (걸음 " + cp.step + ")");
             if (TestKeysOn) Changed?.Invoke();
         }
 
@@ -264,6 +264,7 @@ namespace Dacapo.V2
         public void OnRestart()
         {
             if (layers != null) layers.ResetToInitial();
+            starStems = 0;
         }
 
         /// <summary>퍼즐을 연결합니다. 조각 재생 모드는 퍼즐이 바뀔 때마다(행동·체크포인트로·처음부터) 조각 번호를 쓴 예산에 맞춥니다.</summary>
@@ -282,10 +283,27 @@ namespace Dacapo.V2
             int before = OffRouteSteps;
             OffRouteSteps = route != null ? route.OffSteps(puzzle.Records, map, travelStep) : 0;
             if (fragments != null) fragments.SyncTo(puzzle.BudgetUsed + travelBudget, OffRouteSteps, LastStepItem());
+            if (layers != null) EnableStarStems();
             // 악기 층 모드: 완주하면 모든 스템을 켬 (곡 에셋의 Enable All On Clear)
             if (layers != null && puzzle.IsFinished && !wasFinished && layers.Song.enableAllOnClear) layers.EnableAll();
             wasFinished = puzzle.IsFinished;
             if (before != OffRouteSteps && TestKeysOn) Changed?.Invoke();
+        }
+
+        // 악기 층 모드: 어느 길로 먹든, n번째 별을 먹으면 Checkpoints n번째 칸의 Stems를 켠다.
+        // R(체크포인트로)로 별이 줄어도 켠 악기는 그대로 두고, 처음부터(Shift+R)에서만 처음 상태로 돌린다
+        void EnableStarStems()
+        {
+            var list = stage.checkpoints;
+            if (list == null) return;
+            while (starStems < list.Count && starStems < puzzle.Stars)
+            {
+                var cp = list[starStems++];
+                if (cp == null || cp.stems == null || cp.stems.Count == 0) continue;
+                layers.Enable(cp.stems);
+                Debug.Log("[악기 층] 별 " + starStems + "개 → 스템 켬: " + string.Join(", ", cp.stems));
+                if (TestKeysOn) Changed?.Invoke();
+            }
         }
 
         // 마지막 걸음에 쓴 아이템 (진행 중인 연출이 있으면 그 아이템). 붙임줄·글리산도 효과용
