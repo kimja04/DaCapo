@@ -290,8 +290,6 @@ namespace Dacapo.V2
             pieceRoot.anchoredPosition = new Vector2(0f, 40f);
             pieceRoot.localScale = Vector3.one * 0.72f;
             pieceRoot.localRotation = Quaternion.Euler(0f, 0f, -2.5f);
-            var glow = UiFactory.Img("Glow", pieceRoot, SpriteFactory.SoftCircle(), A(theme.ringColor, 0.05f));
-            glow.rectTransform.sizeDelta = Vector2.one * 520f;
             pieceEdges = Group(pieceRoot, "Edges"); pieceWriting = Group(pieceRoot, "Writing");
             var rnd = new System.Random(index + 3);
             foreach (var p in edges) { pieceDots.Add(Dot(pieceEdges.transform, p, 3.6f, A(dust, 0.95f), false)); pieceDelay.Add((float)rnd.NextDouble() * 0.9f); }
