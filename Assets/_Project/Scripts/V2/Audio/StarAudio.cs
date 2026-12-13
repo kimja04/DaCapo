@@ -175,7 +175,35 @@ namespace Dacapo.V2
             return ok;
         }
 
-        // 악기 층 모드: 스템 재생기 + 팩의 효과음만
+        // 악기 층 모드의 아이템 효과음: 곡 에셋의 공용 세트(ItemSfxSet) 우선, 그 칸이 비면 팩의 공통 아이템 사용 효과음
+        AudioSource layerItemSource;
+
+        void InitLayerItemSfx()
+        {
+            if (stage.layerSong.itemSfx == null) return;
+            var go = new GameObject("LayerItemSfx");
+            go.transform.SetParent(transform, false);
+            layerItemSource = go.AddComponent<AudioSource>();
+            layerItemSource.playOnAwake = false; layerItemSource.loop = false; layerItemSource.spatialBlend = 0f; layerItemSource.priority = 32;
+            // 조각 재생 모드와 같이 사운드 팩의 SFX 그룹 (팩이 없으면 곡 에셋의 효과음 그룹)
+            layerItemSource.outputAudioMixerGroup = stage.soundPack != null && stage.soundPack.sfxGroup != null ? stage.soundPack.sfxGroup : stage.layerSong.sfxGroup;
+            foreach (ItemKind k in System.Enum.GetValues(typeof(ItemKind)))
+                for (int u = 0; u < 2; u++)
+                {
+                    var slot = stage.layerSong.ItemSfxOf(k, u == 0);
+                    if (slot != null) slot.clip.LoadAudioData();
+                }
+        }
+
+        /// <summary>악기 층 모드 아이템 효과음. fallbackToPack = 세트에 음원이 없을 때 팩의 공통 아이템 사용 효과음을 낼지</summary>
+        void PlayLayerItemSfx(ItemKind item, bool up, bool fallbackToPack)
+        {
+            var slot = stage.layerSong != null ? stage.layerSong.ItemSfxOf(item, up) : null;
+            if (slot != null && layerItemSource != null) { layerItemSource.PlayOneShot(slot.clip, slot.volume); return; }
+            if (fallbackToPack && sfx != null) sfx.Play(SfxKind.ItemUse);
+        }
+
+        // 악기 층 모드: 스템 재생기 + 팩의 효과음만 (아이템 효과음은 곡 에셋의 공용 세트 우선)
         bool InitLayers()
         {
             ShowLabels = false;
@@ -185,6 +213,7 @@ namespace Dacapo.V2
             player.transform.SetParent(transform, false);
             layers = player.AddComponent<LayerSongPlayer>();
             bool ok = layers.Init(stage.layerSong);
+            InitLayerItemSfx();
             if (stage.soundPack != null)
             {
                 packs.Clear(); packs.Add(stage.soundPack);
@@ -288,6 +317,12 @@ namespace Dacapo.V2
                 fragments.PlayItemSfx(item, IsUpward(to - from));
                 travelItemSfxPlayed = true;
                 if (fragments.Mood != null) fragments.Mood.OnItemUsed(item);
+            }
+            else if (layers != null && Ready)
+            {
+                // 악기 층 모드: 공용 세트의 아이템 효과음 (칸이 비면 팩의 공통 아이템 사용 효과음)
+                PlayLayerItemSfx(item, IsUpward(to - from), true);
+                travelItemSfxPlayed = true;
             }
         }
 
@@ -441,7 +476,8 @@ namespace Dacapo.V2
 
         /// <summary>이동 연출이 시작될 때의 아이템 사용 효과음</summary>
         /// (조각 재생 모드는 팩의 공통 효과음 대신 곡 에셋의 아이템별 효과음을 OnTravelBegin에서 냄)
-        public void OnItemUsed() { travelNotes.Clear(); if (Ready && sfx != null && fragments == null) sfx.Play(SfxKind.ItemUse); }
+        /// (악기 층 모드도 OnTravelBegin에서 아이템별 효과음을 냄: 곡 에셋의 공용 세트 우선)
+        public void OnItemUsed() { travelNotes.Clear(); if (Ready && sfx != null && fragments == null && layers == null) sfx.Play(SfxKind.ItemUse); }
 
         // 행동 기록에 칸별 도수와 착지 패턴을 남긴다. 이동 연출이 이미 울렸으면 그때 쓴 도수·패턴을 그대로 옮긴다.
         void RecordTravel(ActionRecord r, ref int noteCursor)
@@ -495,11 +531,18 @@ namespace Dacapo.V2
             }
             if (layers != null)
             {
-                // 악기 층 모드: 음악은 체크포인트가 바꾼다. 여기서는 효과음만 (연출이 있었으면 아이템 사용 효과음은 시작 때 냄)
-                for (int i = recordsBefore; i < records.Count && !travelPlayed; i++)
+                // 악기 층 모드: 음악은 체크포인트가 바꾼다. 여기서는 효과음만 (연출이 있었으면 아이템 효과음은 시작 때 냄)
+                // 조각 재생 모드와 같이 공용 세트 우선: 연출 없이 바로 적용된 아이템(도돌이표 놓기 등)과 조기 복귀. 자동 복귀는 소리 없음
+                bool layerAlready = travelPlayed || travelItemSfxPlayed;
+                travelItemSfxPlayed = false;
+                for (int i = recordsBefore; i < records.Count && !layerAlready; i++)
                 {
+                    var r = records[i];
                     ItemKind used;
-                    if (!records[i].Auto && StarRules.ItemOf(records[i].Kind, out used) && sfx != null) sfx.Play(SfxKind.ItemUse);
+                    if (r.Auto) continue;
+                    // 조기 복귀는 세트에 도돌이표 소리가 있을 때만 (예전에도 팩 효과음은 내지 않았음)
+                    if (r.Kind == ActionKind.RepeatReturn) PlayLayerItemSfx(ItemKind.Repeat, false, false);
+                    else if (StarRules.ItemOf(r.Kind, out used)) PlayLayerItemSfx(used, IsUpward(map.CellOf(r.Cell) - map.CellOf(r.From)), true);
                 }
                 PlayPickupSfx(step);
                 return;

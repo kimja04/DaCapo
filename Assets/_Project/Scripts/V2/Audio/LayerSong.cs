@@ -9,7 +9,8 @@ namespace Dacapo.V2
     /// 스테이지가 시작되면 모든 스템을 같은 시각에 동시에 재생하고 계속 반복합니다 (멈추지 않음).
     /// 처음엔 "Audible At Start"를 켠 스템만 들리고, 체크포인트(StarStage.checkpoints)에 도달할 때마다 적힌 스템을
     /// 다음 마디 첫 박부터 Fade In Bars마디 동안 키웁니다.
-    /// 스템 파일은 모두 같은 길이, 0초부터 같은 위치에서 시작해야 합니다 (한 곡에서 한꺼번에 뽑은 파일).
+    /// 스템 파일은 0초부터 같은 위치에서 시작해야 합니다 (한 곡에서 한꺼번에 뽑은 파일). 따로 뽑아 시작이 어긋난 파일은 스템의 Start Offset Seconds로 맞춥니다.
+    /// 길이가 달라도 위치로 맞추므로 어긋나지 않고, 가장 짧은 스템 길이(UsableSeconds) 안에서 재생·반복합니다.
     /// </summary>
     [CreateAssetMenu(menuName = "Dacapo/V2/Layer Song", fileName = "LayerSong")]
     public class LayerSong : ScriptableObject
@@ -27,6 +28,9 @@ namespace Dacapo.V2
             [Range(0f, 1f)] public float volume = 1f;
             [Tooltip("믹서 그룹. 비우면 믹서 없이 바로 출력 (드럼·베이스는 Master/Backing, 멜로디 악기는 Master/Melody 권장)")]
             public AudioMixerGroup group;
+            [Tooltip("이 스템 파일이 다른 스템보다 늦게 시작하는 만큼(초). 재생 위치에 이만큼 더해 읽어 다른 스템과 맞춥니다 (음수면 앞당겨진 파일). " +
+                     "같은 프로젝트에서 한꺼번에 뽑았으면 0")]
+            public float startOffsetSeconds;
         }
 
         [Header("박자")]
@@ -88,6 +92,11 @@ namespace Dacapo.V2
         [Tooltip("효과음 믹서 그룹 (Master/SFX 권장). 비우면 스테이지 사운드 팩의 SFX 그룹")]
         public AudioMixerGroup sfxGroup;
 
+        [Header("아이템 효과음 (쓰는 순간 바로)")]
+        [Tooltip("공용 아이템 효과음 세트 (Assets/_Project/Audio/Songs/ItemSfxSet.asset, 조각 재생 모드와 같은 소리). " +
+                 "그 아이템 칸에 음원이 있으면 그것, 비어 있으면 스테이지 사운드 팩의 공통 아이템 사용 효과음. 이 칸을 비우면 모두 사운드 팩 것")]
+        public ItemSfxSet itemSfx;
+
         [Header("박자 가이드 (캐릭터가 박에 맞춰 뜀. 강조는 마디 첫 박)")]
         public BeatGuide beatGuide = new BeatGuide();
 
@@ -130,6 +139,29 @@ namespace Dacapo.V2
             if (loopEnd <= loopStart + 0.01) { loopStart = 0.0; loopEnd = fileSeconds; }   // 잘못 적었으면 파일 전체
             int startBar = loopStartBar - System.Math.Max(0, leadInBars);
             start = leadInBars <= 0 ? loopStart : startBar <= 1 ? 0.0 : BarStartSeconds(startBar);
+        }
+
+        /// <summary>공용 세트에서 이 아이템의 효과음 (음원이 없으면 null → 사운드 팩 효과음). up = 글리산도가 오른쪽·위로</summary>
+        public ItemSfxSlot ItemSfxOf(ItemKind item, bool up)
+        {
+            var slot = itemSfx != null ? itemSfx.SfxOf(item, up) : null;
+            return slot != null && slot.clip != null ? slot : null;
+        }
+
+        /// <summary>
+        /// 모든 스템이 함께 쓸 수 있는 길이(초) = 스템마다 (파일 길이 - Start Offset) 중 가장 짧은 값.
+        /// 재생은 위치로 맞추므로 길이가 달라도 어긋나지 않고, 이 길이 안에서만 재생·반복합니다. 음원이 비면 0
+        /// </summary>
+        public double UsableSeconds
+        {
+            get
+            {
+                double min = double.MaxValue;
+                if (stems != null)
+                    foreach (var s in stems)
+                        if (s != null && s.clip != null) min = System.Math.Min(min, s.clip.samples / (double)s.clip.frequency - s.startOffsetSeconds);
+                return min == double.MaxValue ? 0.0 : System.Math.Max(0.0, min);
+            }
         }
 
         /// <summary>재생할 수 있는지: 스템이 하나 이상이고, 모든 스템에 이름과 음원이 있음</summary>

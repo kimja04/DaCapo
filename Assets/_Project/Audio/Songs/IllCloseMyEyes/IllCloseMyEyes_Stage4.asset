@@ -56,6 +56,7 @@ MonoBehaviour:
   checkpointSfx: {fileID: 0}
   checkpointSfxVolume: 0.8
   sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  itemSfx: {fileID: 11400000, guid: 9fc2081282e2456184834e3e5f03f887, type: 2}
   beatGuide:
     enabled: 0
     beatScale: 0.05

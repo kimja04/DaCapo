@@ -41,9 +41,17 @@ MonoBehaviour:
   theme: {fileID: 11400000, guid: 2610204add324968abfbcb6eea335837, type: 2}
   sound: {fileID: 11400000, guid: aea6d0dea90c6b64488d2557804410f4, type: 2}
   soundPack: {fileID: 11400000, guid: 45f5118529b9d0548b6871e08a1b2e48, type: 2}
-  musicMode: 1
+  musicMode: 2
   fragmentSong: {fileID: 11400000, guid: cdb56740fca07df4791e155fad442ba6, type: 2}
+  layerSong: {fileID: 11400000, guid: c8d8942a102745f798aa7fda1add34d6, type: 2}
   answerRoute: "→ → → → → ↓ ↓ 글리← ↑ ↑ → 붙임← ← ← ↑ ↑ 글리→ 붙임→"
+  extraAnswerRoutes: []
+  checkpoints:
+  - step: 8
+    stems:
+    - Drums
+    sfx: {fileID: 0}
+    sfxVolume: 0.8
   chordRules: {fileID: 11400000, guid: 6ea39121dbc54490beebf339f1788201, type: 2}
   chordSeed: 86809
   chordLayout: 

@@ -46,7 +46,8 @@ namespace Dacapo.V2.EditorTools
             log.AppendLine("BPM " + song.bpm + ", " + song.beatsPerBar + "박자, 1마디 " + bar.ToString("F4") + "초, 첫 박 " + song.firstBeatSeconds.ToString("0.###") +
                 "초, 켤 때 " + song.fadeInBars + "마디 페이드인");
             if (song.stems == null || song.stems.Count == 0) { Line(false, "스템이 없습니다 (음원을 넣을 때까지 이 곡을 쓰는 스테이지는 사운드 팩으로 재생)"); return problems; }
-            double first = -1;
+            // 모든 스템이 함께 쓸 수 있는 길이 (가장 짧은 스템, Start Offset 반영). 재생은 위치로 맞추므로 길이가 달라도 어긋나지 않음
+            double first = song.UsableSeconds > 0 ? song.UsableSeconds : -1;
             int audible = 0;
             for (int i = 0; i < song.stems.Count; i++)
             {
@@ -58,12 +59,16 @@ namespace Dacapo.V2.EditorTools
                 if (s.audibleAtStart) audible++;
                 if (s.clip == null) { Line(false, label + ": 음원이 비어 있습니다"); continue; }
                 double len = s.clip.samples / (double)s.clip.frequency;
-                if (first < 0) first = len;
-                Line(System.Math.Abs(len - first) <= 0.001, label + ": " + len.ToString("F3") + "초" + (s.audibleAtStart ? ", 처음부터 들림" : ", 처음엔 음소거") +
-                    (System.Math.Abs(len - first) <= 0.001 ? "" : " (첫 스템 " + first.ToString("F3") + "초와 다름. 반복할수록 어긋남)"));
+                double usable = len - s.startOffsetSeconds;
+                Line(true, label + ": " + len.ToString("F3") + "초, " + s.clip.frequency + "Hz" + (s.audibleAtStart ? ", 처음부터 들림" : ", 처음엔 음소거") +
+                    (System.Math.Abs(s.startOffsetSeconds) > 0.0001 ? ", 시작 보정 " + s.startOffsetSeconds.ToString("0.####") + "초" : "") +
+                    (usable - first > 0.001 ? " (가장 짧은 스템에 맞춰 " + first.ToString("F3") + "초까지만 씀)" : ""));
                 Import(s.clip, Line);
             }
             if (audible == 0) log.AppendLine("  참고: 처음부터 들리는 스템이 없습니다 (첫 체크포인트까지 무음)");
+            log.AppendLine(song.itemSfx != null
+                ? "  아이템 효과음: " + song.itemSfx.name + " (칸이 빈 아이템은 사운드 팩의 아이템 사용 효과음)"
+                : "  아이템 효과음: 사운드 팩 (Item Sfx 칸이 비어 있음)");
             if (first > 0 && song.freeTempo)
             {
                 // 템포 고정 아님: 초 단위

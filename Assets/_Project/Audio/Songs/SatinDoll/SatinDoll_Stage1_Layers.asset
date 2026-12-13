@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3679cd712b9d4e2980c6fc4537b9e7c8, type: 3}
+  m_Name: SatinDoll_Stage1_Layers
+  m_EditorClassIdentifier: Assembly-CSharp::Dacapo.V2.LayerSong
+  bpm: 120
+  beatsPerBar: 4
+  firstBeatSeconds: 0
+  stems:
+  - name: Piano
+    clip: {fileID: 8300000, guid: 3bba36c58b23f194bb126eabf6ee8d3d, type: 3}
+    audibleAtStart: 1
+    volume: 1
+    group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+    startOffsetSeconds: 0
+  - name: Bass
+    clip: {fileID: 8300000, guid: f0148c377ec8b99448dd4ba901beb961, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+    startOffsetSeconds: 0
+  - name: Drums
+    clip: {fileID: 8300000, guid: ef4ec8926e294ad4e806bfd207ec93fe, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+    startOffsetSeconds: 0
+  loopStartBar: 1
+  loopEndBar: 0
+  leadInBars: 0
+  countdownBeats: 4
+  loopSeamLeadSeconds: 0
+  loopCrossfadeSeconds: 0.02
+  freeTempo: 1
+  unlockSeconds: 4.556
+  leadInSeconds: 3.429
+  countdownBeatSeconds: 0.512
+  loopStartSeconds: 68.46
+  loopEndSeconds: 259.47
+  freeFadeInSeconds: 1
+  freeFadeOutSeconds: 1
+  fadeInBars: 0.5
+  fadeOutBars: 0.5
+  enableAllOnClear: 1
+  checkpointSfx: {fileID: 0}
+  checkpointSfxVolume: 0.8
+  sfxGroup: {fileID: 8921076228353959929, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+  itemSfx: {fileID: 11400000, guid: 9fc2081282e2456184834e3e5f03f887, type: 2}
+  beatGuide:
+    enabled: 0
+    beatScale: 0.05
+    accentScale: 0.05
+    beatRing: 0.15
+    accentRing: 0.5
+    beatRingSpread: 0.35
+    accentRingSpread: 0.8
+    glow: 0.08

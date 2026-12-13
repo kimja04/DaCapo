@@ -75,8 +75,8 @@ namespace Dacapo.V2
             }
             beat = song.BeatSeconds;
             bar = song.BarSeconds;
-            var first = song.stems[0].clip;
-            fileSeconds = first.samples / (double)first.frequency;
+            // 길이가 다른 스템이 있으면 모두 함께 쓸 수 있는 길이(가장 짧은 스템, Start Offset 반영) 안에서만 재생·반복
+            fileSeconds = song.UsableSeconds;
             song.Region(fileSeconds, out startPos, out unlockPos, out loopStartPos, out loopEndPos);
             crossfade = song.loopCrossfadeSeconds;
             seamLead = song.freeTempo ? 0.0 : Math.Min(song.loopSeamLeadSeconds, Math.Max(0.0, loopStartPos - crossfade));   // 템포 고정 아님: 반복 위치가 이미 이음매
@@ -88,10 +88,10 @@ namespace Dacapo.V2
             for (int i = 0; i < song.stems.Count; i++)
             {
                 var stem = song.stems[i];
-                double len = stem.clip.samples / (double)stem.clip.frequency;
-                if (Math.Abs(len - fileSeconds) > 0.001)
-                    Debug.LogWarning("LayerSongPlayer: 스템 '" + stem.name + "' 길이(" + len.ToString("F3") + "초)가 첫 스템(" + fileSeconds.ToString("F3") +
-                        "초)과 달라 어긋납니다. 같은 길이로 다시 뽑으세요.", song);
+                double len = stem.clip.samples / (double)stem.clip.frequency - stem.startOffsetSeconds;
+                if (len - fileSeconds > 0.001)
+                    Debug.Log("[악기 층] 스템 '" + stem.name + "' 길이 " + len.ToString("F3") + "초 중 " + fileSeconds.ToString("F3") +
+                        "초까지만 씀 (가장 짧은 스템에 맞춤. 위치로 맞추므로 어긋나지 않음)", song);
                 var l = new Layer { stem = stem, on = stem.audibleAtStart };
                 l.env = new GainEnvelope(l.on ? 1f : 0f);
                 for (int k = 0; k < 2; k++)
@@ -168,9 +168,10 @@ namespace Dacapo.V2
             foreach (var l in layers)
             {
                 var s = l.sources[0];
-                // 시작 위치가 파일 처음보다 앞이면(템포 고정 아님) 그만큼 늦게 0초부터
-                s.timeSamples = SampleAt(s.clip, Math.Max(0.0, startPos));
-                s.PlayScheduled(origin + Math.Max(0.0, -startPos));
+                // 시작 위치가 파일 처음보다 앞이면(템포 고정 아님, 또는 Start Offset이 음수) 그만큼 늦게 0초부터
+                double filePos = startPos + l.stem.startOffsetSeconds;
+                s.timeSamples = SampleAt(s.clip, Math.Max(0.0, filePos));
+                s.PlayScheduled(origin + Math.Max(0.0, -filePos));
             }
             active = 0; seamIndex = 0; seamScheduled = false;
             if (Free)
@@ -198,7 +199,7 @@ namespace Dacapo.V2
                 var a = l.sources[active];
                 var b = l.sources[next];
                 b.Stop();
-                b.timeSamples = SampleAt(b.clip, loopStartPos - seamLead);
+                b.timeSamples = SampleAt(b.clip, loopStartPos - seamLead + l.stem.startOffsetSeconds);
                 b.PlayScheduled(splice);
                 l.gains[next].Envelope = l.env;
                 l.gains[next].Master = new GainEnvelope(0f).WithRamp(splice, crossfade, 1f);
