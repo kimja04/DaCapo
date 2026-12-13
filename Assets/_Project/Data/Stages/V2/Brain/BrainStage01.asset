@@ -28,7 +28,7 @@ MonoBehaviour:
   usedHint: 
   layout: '#############
 
-    #*....*######
+    #*.....######
 
     #.####~######
 
@@ -40,9 +40,9 @@ MonoBehaviour:
 
     #############'
   budget: 20
-  minStarsToFinish: 4
-  autoFinishAtStars: 4
-  starRatingThresholds: 020000000300000004000000
+  minStarsToFinish: 3
+  autoFinishAtStars: 3
+  starRatingThresholds: 010000000200000003000000
   repeatMaxMoves: 8
   repeatClearsExcursion: 0
   pitchUpSemitones: 12
@@ -58,10 +58,6 @@ MonoBehaviour:
   - step: 7
     stems:
     - Drums
-    sfx: {fileID: 0}
-    sfxVolume: 0.8
-  - step: 12
-    stems: []
     sfx: {fileID: 0}
     sfxVolume: 0.8
   - step: 15

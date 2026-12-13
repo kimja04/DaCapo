@@ -55,12 +55,17 @@ MonoBehaviour:
   answerRoute: "← ← ← ← ← ← ↑ ↑ 도돌이 → → → 복귀 ← 붙임← ← 다카포 글리←←←←←← ↓ ↓ 도돌이 → → → → → 당김←←↓"
   extraAnswerRoutes: []
   checkpoints:
-  - step: 13
+  - step: 12
+    stems:
+    - Bass
+    sfx: {fileID: 0}
+    sfxVolume: 0.8
+  - step: 16
     stems:
     - Drums
     sfx: {fileID: 0}
     sfxVolume: 0.8
-  - step: 17
+  - step: 26
     stems:
     - Brass
     sfx: {fileID: 0}

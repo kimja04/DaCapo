@@ -250,13 +250,13 @@
 - 곡 구조: 64마디 코러스. 1코러스 21~84마디, 2코러스 85~148마디, 3코러스는 149마디에 시작해 157마디(파일 끝)에서 잘림.
   77~84마디와 141~142마디가 같은 자리 브레이크(베이스·피아노 쉼)라 64마디 단위로 판단
 - 곡 에셋 값: BPM 140, 4박자, 첫 박 0초
-  - 스템: Piano(처음부터 들림, Melody 그룹), Bass(처음부터 들림, Backing), Drums(처음엔 음소거, Backing), Brass(처음엔 음소거, Melody)
+  - 스템: Drums(처음부터 들림, Backing), Bass(처음엔 음소거, Backing), Piano·Brass(처음엔 음소거, Melody) (2026-12-14)
   - Loop Start Bar 21 / Loop End Bar 149 → 반복 128마디 = 두 코러스 (34.286 ~ 253.714초, 219.429초).
     파일 끝(158마디)까지 반복하면 3코러스 9마디째에서 1코러스 처음으로 넘어가 형식이 깨져서 149마디로 잡음. 바꾸려면 Loop End Bar (0 = 파일 끝)
   - Lead In Bars 2 → 19마디 첫 박(30.857초)부터 재생, 8박 동안 입력 잠금. 앞 4박(19마디)은 숫자 없이 캐릭터 박자 가이드만,
     20마디 4박에 4·3·2·1 (Countdown Beats 4), 21마디 첫 박(34.286초)에 입력 잠금 해제. 시작부터 잠금 해제까지 3.429초
   - Loop Seam Lead Seconds 0.09 → 반복 이음매를 149마디 첫 박 0.09초 앞(253.624초 → 34.196초)에 둠. 피아노의 72ms 당김음이 두 바퀴째에도 들림
-  - 체크포인트: Step 12(도돌이표 조기 복귀) → Drums, Step 19(붙임→) → Brass. 완주하면 모두 켜짐
+  - 체크포인트 (2026-12-14, 별 위치): Step 11 → Bass, Step 19 → Piano, Step 21 → Brass. 네 번째 별은 완주
 
 ### 시작 구간과 반복 구간 (곡 에셋, 2026-12-10)
 - Loop Start Bar: 반복 시작 마디 (1이면 파일 처음부터). Loop End Bar: 이 마디 첫 박에 닿으면 반복 시작으로 (0이면 파일 끝)
@@ -286,7 +286,7 @@
 - Lead In Seconds 3.429 (Caravan 시작 구간 2마디와 같은 길이). 피아노가 파일 맨 앞이라 3.031초 무음 뒤 시작, 마지막 1.342초에 4·3·2·1
 - 반복 99.832 ~ 174.732초 (74.900초) = 81마디 ~ 145마디 첫 박 0.26초 앞 = 코러스 두 번(3코러스 17마디 ~ 5코러스 17마디, 8마디 프레이즈 경계).
   이음매 양쪽 소리 -31dB / -28dB (주변 평균보다 약 10dB 작음). 템포는 약 200 → 208 BPM에서 넘어감
-- 스템: Piano·Bass 처음부터, Drums·Brass 음소거. 체크포인트 Step 14 Drums, Step 23 Brass
+- 스템 (2026-12-14): Piano만 처음부터. 체크포인트(별 위치) Step 13 Bass, Step 17 Drums, Step 23 Brass
 
 ### I Wish I Knew 값 (BrainStage05, 2026-12-11)
 - 파일: Audio/Songs/IWishIKnew/I_wish_I_know_s05_Piano·Bass·drum·Brass.wav. 44.1kHz 16bit 스테레오, 모두 6,698,087샘플 = 151.884초
@@ -296,7 +296,7 @@
 - Lead In Seconds 3.429. 3.169초 무음 뒤 시작, 마지막 1.266초에 4·3·2·1
 - 반복 39.243 ~ 151.519초 (112.276초) = 33마디 ~ 129마디 첫 박 0.145초 앞 = 코러스 세 번(2~4코러스). 마지막 음 직전에 넘어감.
   이음매 양쪽 소리 -25dB / -23dB. 템포는 약 206 → 198 BPM으로 넘어감
-- 스템: Piano·Bass 처음부터, Drums·Brass 음소거. 체크포인트 Step 13 Drums, Step 17 Brass
+- 스템 (2026-12-14): Piano만 처음부터. 체크포인트(별 위치) Step 12 Bass, Step 16 Drums, Step 26 Brass
 ### Satin Doll 값 (BrainStage01, 2026-12-13)
 - 곡 에셋: Audio/Songs/SatinDoll/SatinDoll_Stage1_Layers.asset (예전 조각 곡 SatinDoll_Stage1은 그대로 둠)
 - 파일: satin doll only piano·bass·drum.wav. 48kHz 16bit 스테레오. 길이 다름: 피아노 340.872 / 베이스 340.392 / 드럼 343.691초
@@ -309,12 +309,14 @@
 - Unlock Seconds 7.56 (베이스 첫 음, 2026-12-14부터. 전에는 피아노 첫 음 4.556), Countdown Beat Seconds 0.512, Lead In Seconds 3.429 → 4.131초부터 재생, 7.56초에 잠금 해제
 - 반복 68.46 ~ 259.47초 (191.01초) = 2코러스 첫 박 ~ 5코러스 첫 박, 각각 0.05초 앞 = 코러스 세 번(2~4).
   두 이음매 모두 첫 박 직전의 조용한 자리 (-40dB / -41dB, 주변 -25dB). 템포는 약 118.5 → 117로 넘어감 (5코러스 앞까지면 124 → 117이라 뺌)
-- 스템 (2026-12-14): Bass만 처음부터, Piano·Drums 음소거. 체크포인트는 정답 경로의 별 세 곳: Step 7(첫 별) → Drums, Step 12(둘째 별) → 켜는 악기 없음(저장만),
-  Step 15(셋째 별) → Piano. 선율이 마지막에 들어오게 한 순서. 네 번째 별은 완주
+- 스템 (2026-12-14): Bass만 처음부터, Piano·Drums 음소거. 별은 3개 (둘째 별을 뺌, 정답 경로·걸음 수는 그대로이고 해는 여전히 하나).
+  체크포인트(별 위치) Step 7 → Drums, Step 15 → Piano. 선율이 마지막에 들어오게 한 순서. 세 번째 별은 완주
 
 ### Hot House 값 (BrainStage02, 2026-12-13)
 - 곡 에셋: Audio/Songs/HotHouse/HotHouse_Stage2_Layers.asset (예전 조각 곡 HotHouse_Stage2는 그대로 둠)
-- 파일: hot house bass & piano.wav (스템 이름 PianoBass), hot house drum.wav (Drums). 48kHz 16bit 스테레오. PianoBass 94.781초, Drums 167.381초 → PianoBass 길이 94.781초 안에서 재생
+- 파일: hot house bass.wav (Bass), hot house piano.wav (Piano), hot house drum.wav (Drums). 48kHz 16bit 스테레오. Bass·Piano 94.781초, Drums 167.381초 → 94.781초 안에서 재생
+  - Bass·Piano는 2026-12-14에 hot house bass & piano.wav를 음원 분리 도구(Demucs htdemucs_ft)로 나눈 것. Piano = 원본 - Bass라서 둘을 함께 틀면 원본과 같음.
+    음원 담당에게서 따로 뽑은 파일을 받으면 바꿔 넣기. 원본 파일은 그대로 둠
 - **드럼 파일이 0.1533초 늦게 시작함**: 두 파일에 서로의 소리가 조금씩 새 있어 파형을 맞춰 보면 6곳(9~88초) 모두 드럼이 153.3ms 뒤에서 가장 닮음
   (상관 0.08~0.13, 0ms에서는 0에 가까움). 박 맞춰 보기도 보정하면 타격이 20~40ms 안으로 맞음 → Drums의 Start Offset Seconds 0.1533.
   다시 뽑을 때 두 파일을 같은 위치에서 뽑으면 0으로
@@ -324,7 +326,8 @@
 - Unlock Seconds 8.405 (피아노 첫 음), Countdown Beat Seconds 0.65 (게임 1박 = 에이블톤 2박, 시작 근처 184 BPM), Lead In Seconds 3.429 → 4.976초부터
 - 반복 8.38 ~ 90.98초 (82.60초) = 1코러스 첫 박 ~ 3코러스 첫 박, 각각 약 0.03초 앞 = 코러스 두 번. Loop Crossfade 0.03초
   (반복 시작 쪽은 피아노가 들어오기 직전이라 조용하고, 끝 쪽은 드럼 울림이 약간 끊길 수 있음). 템포는 약 191 → 184로 넘어감
-- 스템: PianoBass 처음부터, Drums 음소거. 체크포인트 Step 8(글리←) → Drums
+- 스템 (2026-12-14): Drums만 처음부터, Bass·Piano 음소거. 별은 3개 (첫 별을 뺌, 정답 경로·걸음 수는 그대로이고 해는 여전히 하나).
+  체크포인트(별 위치) Step 8 → Bass, Step 14 → Piano. 세 번째 별은 완주
 
 - Music Mode가 Layers인데 곡이 비어 있거나 스템 칸이 하나라도 비면 사운드 팩으로 대신 재생 (F1 줄 앞에 "[악기 층 곡·음원 없음 → 사운드 팩]")
 
@@ -383,7 +386,7 @@
 - 스템의 Start Offset Seconds (2026-12-13): 따로 뽑아 시작이 어긋난 파일을 맞춤. 재생 위치에 이 값을 더해 읽음 (양수 = 그 파일이 늦게 시작)
 
 ### 체크포인트 (모든 음악 모드 공통)
-- StarStage의 Checkpoints. 체크포인트가 없으면 R은 처음부터와 같음 (지금: 1 Step 7·12·15, 2 Step 8, 3 Step 12·19, 4 Step 14·23, 5 Step 13·17)
+- StarStage의 Checkpoints. 체크포인트가 없으면 R은 처음부터와 같음 (지금: 1 Step 7·15, 2 Step 8·14, 3 Step 11·19·21, 4 Step 13·17·23, 5 Step 12·16·26)
 - 발동: 행동 기록(자동 복귀 제외)이 정답 경로 중 하나의 앞부분과 같고(경로 이탈 0) 걸음 수가 Step과 같을 때. 체크포인트마다 한 번만
   (처음부터 하면 다시). 완주한 순간에는 저장하지 않음
 - 저장: 위치, 지나온 칸, 얻은 별·아이템, 인벤토리, 쓴 예산, 도돌이표 나들이 상태, 경로 기록을 통째로 (StarPuzzle.Save / Restore)

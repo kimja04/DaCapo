@@ -16,18 +16,24 @@ MonoBehaviour:
   beatsPerBar: 4
   firstBeatSeconds: 0
   stems:
-  - name: PianoBass
-    clip: {fileID: 8300000, guid: 579a6dc3cb70ee840b543461d6b56845, type: 3}
-    audibleAtStart: 1
-    volume: 1
-    group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
-    startOffsetSeconds: 0
   - name: Drums
     clip: {fileID: 8300000, guid: c5b11fdb625289142ba6fdff6e18a986, type: 3}
-    audibleAtStart: 0
+    audibleAtStart: 1
     volume: 1
     group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
     startOffsetSeconds: 0.1533
+  - name: Bass
+    clip: {fileID: 8300000, guid: 028e820069e141f2a48aad7c2dc188e1, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+    startOffsetSeconds: 0
+  - name: Piano
+    clip: {fileID: 8300000, guid: 9bc04b6f9f1f4b35846bdc9ad63a1465, type: 3}
+    audibleAtStart: 0
+    volume: 1
+    group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
+    startOffsetSeconds: 0
   loopStartBar: 1
   loopEndBar: 0
   leadInBars: 0

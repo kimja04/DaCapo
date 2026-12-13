@@ -23,7 +23,7 @@ MonoBehaviour:
     group: {fileID: 5696445729602497111, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   - name: Bass
     clip: {fileID: 8300000, guid: fe04d5f4542d5e5419531772d5c73f57, type: 3}
-    audibleAtStart: 1
+    audibleAtStart: 0
     volume: 1
     group: {fileID: 461213144819533632, guid: 17584b79a8e75a74180b7961c20dc903, type: 2}
   - name: Drums
