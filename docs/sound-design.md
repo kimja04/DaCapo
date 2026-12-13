@@ -482,7 +482,8 @@
 - 스테이지 음악과 겹치지 않게: MenuAudio.QuietAtDsp(메인 음악 페이드가 끝나는 시각) 뒤에 시작
   - 조각 재생: 인트로 시작 = max(지금 + 0.3초, QuietAtDsp). 드럼 시작·잠금 해제·카운트다운도 그만큼 뒤로
   - 사운드 팩: 반주 시작도 같은 규칙 (코드 효과음은 이동할 때 바로 나므로 페이드 중 이동하면 겹칠 수 있음)
-- UI 효과음: Assets/_Project/Audio/UI/UiSfxSet.asset (칸: Click = sfx_click, Page = sfx_parper_flip-1, Select Open·Close = 비어 있음). 칸이 비면 소리 없음. 믹서 UI 그룹, UI Volume 1, Normalize 끔
+- UI 효과음: Assets/_Project/Audio/UI/UiSfxSet.asset (칸: Click = sfx_click, Page = 비어 있음 (2026-12-14, 아래 참고), Select Open·Close = 비어 있음). 칸이 비면 소리 없음. 믹서 UI 그룹, UI Volume 1, Normalize 끔
+  - 2026-12-14: 종이(책) 넘김 소리를 모두 뺌. 스테이지 진입·화면 전환, 스토리 사진 넘김, 결과 화면 편지, 아이템 설명이 모두 Page 칸 하나를 쓰므로 칸만 비움. 아래의 종이 넘김 설명은 칸을 다시 채웠을 때의 동작
   - Click: 모든 Button에 자동 연결 (0.3초마다 새 Button을 찾아 UiClickSound를 붙이고 onClick에 연결. 소리 뺄 버튼은 UiClickSound의 Mute).
     Button이 아닌 직접 만든 클릭: 시작 화면 시작, 인트로 건너뛰기·문 열기, StageSelect 고르기, 결과 화면 버튼
   - Page(씬 전환): SceneFader.Go, WarpStreaks.Begin, 허브 → 스테이지, 스테이지 → 맵, StageProgress, 엔딩 씬

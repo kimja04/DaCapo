@@ -16,7 +16,7 @@ MonoBehaviour:
     clip: {fileID: 8300000, guid: 18d39ceb04f0abd40bb046ea3e50669c, type: 3}
     volume: 1
   page:
-    clip: {fileID: 8300000, guid: 69181c828ac25044e99133b93d6533ba, type: 3}
+    clip: {fileID: 0}
     volume: 1
   selectOpen:
     clip: {fileID: 0}
