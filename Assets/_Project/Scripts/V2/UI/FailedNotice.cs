@@ -37,7 +37,7 @@ namespace Dacapo.V2
             rect.sizeDelta = new Vector2(900f, height);
             var text = rect.gameObject.AddComponent<Text>();
             text.font = PianoDive.TitleFont();
-            text.fontStyle = FontStyle.Italic;
+            text.fontStyle = PianoDive.TitleStyle;
             text.fontSize = size;
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;

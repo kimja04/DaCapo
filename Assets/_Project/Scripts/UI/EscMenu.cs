@@ -133,7 +133,7 @@ namespace Dacapo
             UiFactory.Stretch(rect);
             var text = rect.gameObject.AddComponent<Text>();
             text.font = PianoDive.TitleFont();
-            text.fontStyle = FontStyle.Italic;
+            text.fontStyle = PianoDive.TitleStyle;
             text.fontSize = FontSize;
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;

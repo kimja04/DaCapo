@@ -181,7 +181,7 @@ namespace Dacapo.Story
             tr.sizeDelta = new Vector2(2000f, 520f);
             title = tr.gameObject.AddComponent<Text>();
             title.font = TitleFont();
-            title.fontStyle = FontStyle.Italic;
+            title.fontStyle = TitleStyle;
             title.fontSize = 350;
             title.alignment = TextAnchor.LowerCenter;
             title.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -250,10 +250,16 @@ namespace Dacapo.Story
             return c;
         }
 
-        // Resources/Fonts/TitleSerif.ttf 가 있으면 그것을, 없으면 컴퓨터에 있는 고급스러운 세리프 글꼴을 쓴다
+        // 게임에 넣은 글꼴 Bodoni Moda Italic (OFL, Resources/Fonts). 맥과 윈도우에서 같은 모양
+        static Font BundledTitleFont { get { return Resources.Load<Font>("Fonts/TitleSerif"); } }
+
+        /// <summary>제목 글꼴에 줄 기울임. 넣은 글꼴은 이미 이탤릭이라 더 기울이지 않는다</summary>
+        internal static FontStyle TitleStyle { get { return BundledTitleFont != null ? FontStyle.Normal : FontStyle.Italic; } }
+
+        // 넣은 글꼴을 쓰고, 파일이 없을 때만 컴퓨터에 있는 세리프 글꼴을 쓴다
         internal static Font TitleFont()
         {
-            var f = Resources.Load<Font>("Fonts/TitleSerif");
+            var f = BundledTitleFont;
             if (f != null) return f;
             return Font.CreateDynamicFontFromOSFont(new[] { "Didot", "Bodoni 72", "Baskerville", "Georgia", "Times New Roman" }, 400);
         }
