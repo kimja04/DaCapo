@@ -234,6 +234,13 @@
 - 코드: Scripts/V2/Audio/LayerSong.cs(곡 에셋), LayerSongPlayer.cs(재생), Core/CheckpointTracker.cs(체크포인트), StarAudio.cs(모드 분기),
   점검 메뉴 Dacapo > Validate V2 Layer Songs
 
+### 악기별 화면 효과 (InstrumentFx, 2026-12-14)
+
+- `Resources/InstrumentFx/<곡 에셋 이름>.json` 이 있는 곡에서만 켜진다. 지금은 `Caravan_Stage3` (3스테이지) 하나.
+- 드럼 = 박마다 맵 둘레 링, 베이스 = 맵 테두리가 음마다 바깥으로 일그러짐, 피아노 = 배경 점 반짝임, 브라스 = 캐릭터 둘레 빛. 색은 스테이지 테마.
+- 켜진 곡에서는 예전의 박 반짝임(테두리 굵기·밝기, 캐릭터 고리)을 쓰지 않는다. 들리는 악기만 반응한다.
+- 음원을 바꾸면 데이터를 다시 뽑는다: `python3 Tools/make_instrument_notes.py Caravan_Stage3 Bass=… Piano=… Brass=…` (ffmpeg 필요).
+
 ### 곡 배치 (스템 분리가 끝나면 음원을 넣는다)
 | 스테이지 | 곡 | 곡 에셋 |
 | BrainStage03 | Caravan | Assets/_Project/Audio/Songs/Caravan/Caravan_Stage3.asset |

@@ -431,10 +431,26 @@ namespace Dacapo
             foreach (var label in keyLabels) label.Tick(dt);
         }
 
+        // ---- 테두리를 다른 곳(악기별 효과)에서 그릴 때: HUD 는 선·빛·머리·불씨를 숨기고 자리와 남은 비율만 알려 준다 ----
+        bool ringHidden;
+        public RectTransform RingHolder { get { return (RectTransform)ringTrack.transform.parent; } }
+        public Vector2 RingSizeNow { get { return RingSize(); } }
+        public Vector2 RingCenterNow { get { return RingCenter(); } }
+        public float RingRemain { get { return Mathf.Clamp01(ringShown); } }
+
+        public void HideRing()
+        {
+            ringHidden = true;
+            ringTrack.enabled = headGlow.enabled = headCore.enabled = false;
+            for (int i = 0; i < bars.Length; i++) bars[i].enabled = barGlows[i].enabled = false;
+            for (int i = 0; i < EmberCount; i++) embers[i].enabled = false;
+        }
+
         // 남은 박 테두리: 맨 위 왼쪽에서 시계 방향으로, 남은 비율만큼 선이 남는다. (가로 w, 세로 h인 사각형. 정방형이면 w == h)
         void UpdateRing(float dt, float pulse)
         {
             ringShown = Mathf.Lerp(ringShown, ringTarget, 1f - Mathf.Exp(-dt * 9f));
+            if (ringHidden) return;
             var size = RingSize(); var c = RingCenter();
             float w = size.x, h = size.y, hw = w * 0.5f, hh = h * 0.5f;
             Center(ringTrack.rectTransform, c, size);

@@ -27,6 +27,8 @@ namespace Dacapo.V2
         Image finishFill;
         bool finishHighlight;
         ModernHud modern;   // 모던 UI 테마: 상단 바 대신 숨김 HUD (Tab, 별이 만드는 글씨, 박 테두리)
+        /// <summary>모던 UI 의 숨김 HUD (없으면 null)</summary>
+        public ModernHud Modern { get { return modern; } }
 
         public static StarHud Build(RectTransform root, StarStage stage, StageTheme theme, RectTransform boardGrid = null)
         {

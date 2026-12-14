@@ -18,6 +18,11 @@ namespace Dacapo
     {
         internal enum StarState { Free, Moving, Held, Returning }
 
+        /// <summary>배경에 떠 있는 점 수 (악기별 효과의 피아노 반짝임이 점 하나를 골라 그 위에 빛을 얹는다)</summary>
+        public int DotCount { get { return dust.Count; } }
+        /// <summary>i번째 점. 모여서 글씨·아이콘이 된 점은 null</summary>
+        public RectTransform FreeDustAt(int i) { return dust[i].state == StarState.Free ? dust[i].core.rectTransform : null; }
+
         internal sealed class Dust
         {
             public Image halo, core;

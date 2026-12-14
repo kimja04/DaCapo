@@ -145,12 +145,18 @@ namespace Dacapo.V2
             var audioOut = gameObject.AddComponent<StarAudio>();
             if (!audioOut.Init(stage)) Debug.LogWarning("StarBootstrap: 소리 설정에 문제가 있어 일부 소리가 나지 않습니다.");
 
-            System.Func<float> pulse = () => audioOut.Pulse;
-            ModernHud.ExternalPulse = pulse;
-            board.PulseSource = pulse;
-            // 박자 가이드 (조각 재생 모드): 캐릭터가 매 박 + 격자 박에 맞춰 움직임. 인트로 카운트다운부터 같은 박으로 이어짐
-            board.AccentSource = () => audioOut.AccentPulse;
-            board.Guide = audioOut.Guide;
+            // 악기별 화면 효과가 있는 곡은 박마다 반짝이는 테두리·캐릭터 고리를 쓰지 않는다 (InstrumentFx 가 대신함)
+            bool instrumentFx = audioOut.LayerMode && hud.Modern != null && InstrumentFx.HasDataFor(audioOut.Layers.Song);
+            ModernHud.ExternalPulse = null;
+            if (!instrumentFx)
+            {
+                System.Func<float> pulse = () => audioOut.Pulse;
+                ModernHud.ExternalPulse = pulse;
+                board.PulseSource = pulse;
+                // 박자 가이드 (조각 재생 모드): 캐릭터가 매 박 + 격자 박에 맞춰 움직임. 인트로 카운트다운부터 같은 박으로 이어짐
+                board.AccentSource = () => audioOut.AccentPulse;
+                board.Guide = audioOut.Guide;
+            }
             // 조각 재생 모드: 인트로 끝 4, 3, 2, 1 (맵은 보이고 이동만 잠금)
             if (audioOut.FragmentMode) IntroCountdown.Create(boardArea, audioOut.Fragments, theme);
             // 악기 층 모드: 시작 구간(Lead In Bars)이 있으면 그 끝에 같은 카운트다운
@@ -161,6 +167,7 @@ namespace Dacapo.V2
             // 체크포인트 (R로 돌아올 자리, 악기 층 모드의 스템 켜기). 모든 음악 모드에서 씀
             var checkpoints = new CheckpointTracker(puzzle, stage);
             audioOut.AttachCheckpoints(checkpoints);
+            if (instrumentFx) InstrumentFx.Create(audioOut, puzzle, board, hud.Modern, backdrop, theme);
             if (onLessonCompleted != null)
             {
                 void SaveWhenFinished()

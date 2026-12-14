@@ -18,7 +18,7 @@ namespace Dacapo.V2
     ///   처음부터     : Shift+R, Tab 아이콘, 결과 화면 버튼 (체크포인트 기록도 지움)
     ///   되돌리기(Z)는 없음 (2026-12-10). 체크포인트는 StarStage.checkpoints, docs/sound-design.md "악기 층 모드"
     /// </summary>
-    public sealed class StarController : MonoBehaviour
+    public sealed partial class StarController : MonoBehaviour
     {
         [Header("키를 누르고 있을 때")]
         [Tooltip("처음 누른 뒤 반복 이동이 시작되기까지(초)")]
