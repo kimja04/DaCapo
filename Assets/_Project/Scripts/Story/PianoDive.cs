@@ -47,7 +47,6 @@ namespace Dacapo.Story
         IList<string> pageIds;
         Action onDone;
         float time;
-        bool skip;
 
         public static readonly Color Navy = new Color(0.004f, 0.008f, 0.03f, 1f);
         /// <summary>조각의 기본 색 (스테이지 맵의 별가루도 같은 색을 쓴다)</summary>
@@ -252,7 +251,7 @@ namespace Dacapo.Story
         }
 
         // Resources/Fonts/TitleSerif.ttf 가 있으면 그것을, 없으면 컴퓨터에 있는 고급스러운 세리프 글꼴을 쓴다
-        static Font TitleFont()
+        internal static Font TitleFont()
         {
             var f = Resources.Load<Font>("Fonts/TitleSerif");
             if (f != null) return f;
@@ -315,6 +314,7 @@ namespace Dacapo.Story
         static bool Pressed()
         {
             var k = Keyboard.current; var m = Mouse.current;
+            if (EscMenu.Blocking) return false;
             return (k != null && (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
                 || (m != null && m.leftButton.wasPressedThisFrame);
         }
@@ -380,7 +380,7 @@ namespace Dacapo.Story
 
             // 2) 사진 한 장씩: 조각들 사이를 지나 가까이 가고, 누르면 다음 사진으로 날아간다
             int count = Mathf.Min(cards.Count, pageIds.Count);
-            for (int i = 0; i < count && !skip; i++)
+            for (int i = 0; i < count; i++)
             {
                 bool first = i == 0;
                 yield return Fly(CardCam(i), first ? 3.1f : 2.5f, u =>
@@ -394,11 +394,9 @@ namespace Dacapo.Story
                 {
                     wait += Time.deltaTime;
                     if (wait > 0.8f && Pressed()) advanced = true;
-                    var kb = Keyboard.current;
-                    if (kb != null && kb.escapeKey.wasPressedThisFrame) { skip = true; advanced = true; }
                     yield return null;
                 }
-                if (skip) MenuAudio.Click(); else MenuAudio.PageSound();   // 건너뛰기는 클릭, 다음 사진은 종이 넘김
+                MenuAudio.PageSound();   // 다음 사진은 종이 넘김
                 captionTarget = 0f;
             }
 
@@ -410,10 +408,10 @@ namespace Dacapo.Story
 
             // 3) 마지막 사진을 지나 계속 앞으로 날아가 곧바로 스테이지 맵으로 이어진다 (되돌아오지 않는다)
             titleBase = 0f;
-            if (cam.z < 1f) cam = Vector3.zero;                         // 사진을 하나도 안 보고 건너뛴 경우
+            if (cam.z < 1f) cam = Vector3.zero;                         // 볼 사진이 하나도 없었던 경우
             Vector3 from = cam;
             float endZ = Mathf.Max(from.z, PianoMosaic.ZMax(pageIds.Count)) + 200f;        // 조각들이 모두 지나가고 빈 어둠만 남을 때까지
-            float dur = skip ? 1.4f : 4.2f; t = 0f;
+            float dur = 4.2f; t = 0f;
             while (t < dur)
             {
                 t += Time.deltaTime;
@@ -436,7 +434,7 @@ namespace Dacapo.Story
             // 뒤로 물러나 처음 보았던 전체 모습으로
             titleBase = 0f;
             Vector3 from = cam;
-            float t = 0f, dur = skip ? 2f : 4.2f;
+            float t = 0f, dur = 4.2f;
             int last = cards.Count - 1;
             while (t < dur)
             {

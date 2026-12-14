@@ -71,6 +71,9 @@ namespace Dacapo.V2
         /// <summary>지금 화면의 컨트롤러 (자동 시연·테스트용)</summary>
         public static StarController Current { get; private set; }
 
+        /// <summary>Esc 가 지금 할 일이 있는지 (아이템 설명 닫기, 조준 취소). 그러면 Esc 메뉴를 열지 않는다</summary>
+        public bool WantsEsc { get { return ItemInfoOpen || aim.Active; } }
+
         public void Init(StarPuzzle p, StarBoardView b, StarHud h, InventoryBar inv, StarResultPanel r, StarAudio a)
         {
             Current = this;
@@ -408,9 +411,10 @@ namespace Dacapo.V2
             var kb = Keyboard.current;
             if (travel != null)
             {
-                if (!HandleRestartKeys(kb)) AdvanceTravel(TravelNow());
+                if (EscMenu.Blocking || !HandleRestartKeys(kb)) AdvanceTravel(TravelNow());
                 return;
             }
+            if (EscMenu.Blocking) { heldDir = null; return; }   // Esc 메뉴가 떠 있음
             if (ItemInfoOpen)
             {
                 heldDir = null;

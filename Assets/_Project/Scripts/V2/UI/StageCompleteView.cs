@@ -261,7 +261,8 @@ namespace Dacapo.V2
         {
             if (t < 0.4f) return false;
             var kb = Keyboard.current; var mouse = Mouse.current;
-            return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame)) || (mouse != null && mouse.leftButton.wasPressedThisFrame);
+            if (EscMenu.Blocking) return false;
+            return (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) || (mouse != null && mouse.leftButton.wasPressedThisFrame);
         }
 
         // ------------------------------------------------------------------ 2)·3)·4) 결과, 편지 조각, 버튼
@@ -300,7 +301,7 @@ namespace Dacapo.V2
             if (replay) { AddButton(x, ModernGlyphs.Icon(IconKind.Play, 46f), "다시 듣기  Space", () => StartReplay()); x += gap; }
             AddButton(x, ModernGlyphs.Icon(IconKind.Undo, 46f), "체크포인트로  R", () => CheckpointClicked?.Invoke()); x += gap;
             AddButton(x, ModernGlyphs.Icon(IconKind.Restart, 46f), "처음부터  Shift+R", () => RestartClicked?.Invoke()); x += gap;
-            AddButton(x, Envelope(50f), "목차로  Esc", Leave);
+            AddButton(x, Envelope(50f), "목차로", Leave);
             SetResultVisible(false);
         }
 
@@ -380,6 +381,7 @@ namespace Dacapo.V2
         void UpdateButtons(float dt, bool active)
         {
             var mouse = Mouse.current; var kb = Keyboard.current;
+            active &= !EscMenu.Blocking;
             for (int i = 0; i < buttons.Count; i++)
             {
                 var b = buttons[i];
@@ -392,7 +394,6 @@ namespace Dacapo.V2
             }
             if (!active || kb == null) return;
             if (kb.spaceKey.wasPressedThisFrame && CanReplay) StartReplay();
-            else if (kb.escapeKey.wasPressedThisFrame) Leave();
             // R(체크포인트로)과 Shift+R(처음부터)은 StarController 가 이미 받는다
         }
 

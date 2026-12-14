@@ -173,13 +173,6 @@ namespace Dacapo.V2
             SceneManager.LoadScene(node.sceneName);
         }
 
-        internal static void AddReturnButton(RectTransform root, StageTheme theme, Action back)
-        {
-            var rect = MakeButton(root, "BrainMapButton", "맵 선택", theme, null, new Vector2(156, 58), back);
-            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
-            rect.anchoredPosition = new Vector2(-48, -20);
-        }
-
         static RectTransform MakeButton(RectTransform parent, string name, string label, StageTheme theme,
             Sprite sprite, Vector2 size, Action onClick)
         {

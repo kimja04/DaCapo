@@ -124,7 +124,7 @@ namespace Dacapo.V2
             if (!string.IsNullOrEmpty(returnScene))
             {
                 returnToMap = () => { MenuAudio.SceneChanging(returnScene); UnityEngine.SceneManagement.SceneManager.LoadScene(returnScene); };
-                BrainHub.AddReturnButton(root, theme, returnToMap);
+                EscMenu.SetMapReturn(this, returnToMap);      // Esc 메뉴의 "Back to Map"
             }
             var result = StarResultPanel.Build(root, theme, returnToMap, startAfterLesson, art);
             var itemInfo = ItemInfoPopup.Build(root, theme, boardArt);

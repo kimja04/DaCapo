@@ -453,7 +453,7 @@ namespace Dacapo
                 if (k >= 1f) { letter.localScale = Vector3.one; if (arriveGroup != null) arriveGroup.alpha = 1f; ApplyArrivalScale(1f); arriving = false; }
             }
             if (returning >= 0) UpdateReturn(dt);
-            else if (!warping && !endingPending && endingT < 0f && !popup.IsVisible) UpdateHover();
+            else if (!warping && !endingPending && endingT < 0f && !popup.IsVisible && !EscMenu.Blocking) UpdateHover();
             hint.text = allCleared && assembleK > 0.5f ? "모든 조각이 모였어요  ·  조각을 눌러 다시 들어가기" : "흩어진 조각을 눌러 들어가기";
             hint.color = WithAlpha(theme.textPrimary, (warping || endingPending ? 0f : 0.35f) * Mathf.Clamp01((time - 1f) / 1.2f));
 

@@ -417,7 +417,7 @@ namespace Dacapo
                 return;
             }
 
-            var kb = Keyboard.current;
+            var kb = EscMenu.Blocking ? null : Keyboard.current;
             if (kb != null && kb.tabKey.wasPressedThisFrame) tabToggled = !tabToggled;
             bool want = tabToggled;
             if (kb != null && kb.spaceKey.wasPressedThisFrame && onPlay != null) onPlay();
