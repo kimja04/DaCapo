@@ -27,6 +27,8 @@ namespace Dacapo.V2
         Image finishFill;
         bool finishHighlight;
         ModernHud modern;   // 모던 UI 테마: 상단 바 대신 숨김 HUD (Tab, 별이 만드는 글씨, 박 테두리)
+        FailedNotice failedNotice;      // "Failed / Press R" (예시: 1스테이지만. 나머지는 한글 안내 줄)
+        bool UsesFailedNotice { get { return stage.name == "BrainStage01"; } }
         /// <summary>모던 UI 의 숨김 HUD (없으면 null)</summary>
         public ModernHud Modern { get { return modern; } }
 
@@ -278,8 +280,12 @@ namespace Dacapo.V2
             modern.SetBeats(p.BudgetUsed, p.Map.Budget);
 
             var status = p.Status;
+            bool notice = UsesFailedNotice && status == PlayStatus.Failed;
+            if (notice && failedNotice == null) failedNotice = FailedNotice.Create((RectTransform)message.transform.parent);
+            if (failedNotice != null) failedNotice.gameObject.SetActive(notice);
             string text; Color color = theme.textPrimary;
             if (aim != null && aim.Active) { text = aim.Hint(); color = StarVisuals.AimTarget; }
+            else if (notice) text = "";
             else if (status == PlayStatus.Failed) { text = "더 갈 수 없습니다. 별이 " + p.Map.Settings.minStarsToFinish + "개 필요해요  ·  R 체크포인트로 · Shift+R 처음부터"; color = theme.failColor; }
             else if (status == PlayStatus.Blocked) { text = "더 갈 수 없습니다. 완주하기를 눌러 주세요 (Enter)"; color = StarVisuals.StarColor; }
             else if (p.InExcursion) { text = RepeatHint(p); color = StarVisuals.ReturnPoint; }
