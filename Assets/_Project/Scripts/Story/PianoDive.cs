@@ -25,6 +25,8 @@ namespace Dacapo.Story
     {
         const float D = PianoMosaic.D;
         const float TitleLift = 120f;      // 제목을 화면 아래에서 띄우는 높이 (p 의 꼬리가 잘리지 않게)
+        // 넣은 글꼴은 글자 아래 여백이 글자 크기의 0.40 으로, 배치를 맞췄던 Didot Italic(0.29)보다 커서 그 차이만큼 내린다
+        const float BundledTitleDrop = 0.11f;
 
         // 카메라: x, y 는 월드, z 는 앞으로 나아간 거리 (0,0,0 에서 보면 피아노)
         Vector3 cam;
@@ -33,6 +35,7 @@ namespace Dacapo.Story
         readonly List<PianoTileCloud> clouds = new List<PianoTileCloud>();
         Image cover;
         Text title;
+        float titleY;                   // 다 떠올랐을 때의 제목 높이
         Text caption;
         float captionTarget, captionAlpha;
         float titleBase;
@@ -195,6 +198,7 @@ namespace Dacapo.Story
                 title.text = "Begin Again";
                 title.fontSize = 300;
             }
+            titleY = TitleLift - (BundledTitleFont != null ? BundledTitleDrop * title.fontSize : 0f);
             tr.gameObject.AddComponent<PianoTitleGradient>();
 
             // 사진 아래 한 줄 자막 (사진에 가까이 도착하면 떠오르고, 다음 사진으로 넘어갈 때 사라진다)
@@ -509,7 +513,7 @@ namespace Dacapo.Story
             {
                 title.color = new Color(1f, 1f, 1f, titleBase);
                 var tr = (RectTransform)title.transform;
-                tr.anchoredPosition = new Vector2(0f, TitleLift - (1f - titleBase) * 60f);
+                tr.anchoredPosition = new Vector2(0f, titleY - (1f - titleBase) * 60f);
             }
 
             // 카드(스토리 사진): 깊이에 맞춰 위치와 크기를 정한다
