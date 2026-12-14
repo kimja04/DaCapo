@@ -236,10 +236,11 @@
 
 ### 악기별 화면 효과 (InstrumentFx, 2026-12-14)
 
-- `Resources/InstrumentFx/<곡 에셋 이름>.json` 이 있는 곡에서만 켜진다. 지금은 `Caravan_Stage3` (3스테이지) 하나.
+- `Resources/InstrumentFx/<곡 에셋 이름>.json` 이 있는 곡에서만 켜진다. 지금은 1~5스테이지의 곡 모두.
 - 드럼 = 박마다 맵 둘레 링, 베이스 = 맵 테두리가 음마다 바깥으로 일그러짐, 피아노 = 배경 점 반짝임, 브라스 = 캐릭터 둘레 빛. 색은 스테이지 테마.
 - 켜진 곡에서는 예전의 박 반짝임(테두리 굵기·밝기, 캐릭터 고리)을 쓰지 않는다. 들리는 악기만 반응한다.
-- 음원을 바꾸면 데이터를 다시 뽑는다: `python3 Tools/make_instrument_notes.py Caravan_Stage3 Bass=… Piano=… Brass=…` (ffmpeg 필요).
+- 드럼 링은 3스테이지는 곡 에셋의 BPM 에 맞추고, 나머지(자유 템포)는 음원에서 뽑은 박 목록에 맞춘다. 첫 박 표시는 Loop Start Seconds 를 기준으로 셈한 추정. 160 BPM 넘는 곡(4·5스테이지)은 두 박에 한 번.
+- 음원이나 반복 시작 값을 바꾸면 데이터를 다시 뽑는다: `python3 Tools/make_instrument_notes.py <곡 에셋 이름> Bass=… Piano=… [Brass=…] [Drums=… --bpm= --downbeat= --drum-offset=]` (ffmpeg 필요. 자유 템포 곡만 Drums=).
 
 ### 곡 배치 (스템 분리가 끝나면 음원을 넣는다)
 | 스테이지 | 곡 | 곡 에셋 |

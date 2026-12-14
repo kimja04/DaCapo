@@ -7,7 +7,8 @@ namespace Dacapo.V2
 {
     /// <summary>
     /// 악기 층 모드의 악기별 화면 효과. 들리는 악기만 반응하고, 색은 모두 스테이지 테마를 따른다.
-    ///  - 드럼: 박마다 맵 테두리 모양의 링이 바깥으로 퍼짐 (마디 첫 박은 크게, 새로 들어올 때는 세 겹)
+    ///  - 드럼: 박마다 맵 테두리 모양의 링이 바깥으로 퍼짐 (마디 첫 박은 크게, 새로 들어올 때는 세 겹).
+    ///    박이 일정한 곡은 곡 에셋의 BPM, 자유 템포 곡은 데이터의 Drums 박 목록 (세기 1 = 첫 박. 빠른 곡은 두 박에 한 번)
     ///  - 베이스: 맵 테두리(남은 이동 선)가 음마다 아래 가운데부터 바깥으로 일그러짐
     ///  - 피아노: 음마다 맵 바깥의 배경 점 하나가 반짝임
     ///  - 브라스: 캐릭터 둘레의 빛이 소리를 따라 커지고 새 음에서 번짐
@@ -134,7 +135,8 @@ namespace Dacapo.V2
             if (playing)
             {
                 if (drumsJoined) Entrance();
-                Beat(pos);
+                if (drums == null || drums.notes == null) Beat(pos);
+                else if (Strike(drums, pos)) BeatRing(drums.power > 0.75f);
                 Strike(bass, pos);
                 if (Strike(piano, pos)) Sparkle(piano.power);
                 Strike(brass, pos);
@@ -170,9 +172,10 @@ namespace Dacapo.V2
             long beat = (long)Math.Floor(beats);
             if (beat == lastBeat) return;
             lastBeat = beat;
-            bool strong = beat % Mathf.Max(1, layers.Song.beatsPerBar) == 0;
-            AddRing(strong ? strongRing : thinRing, 0f, BeatRingLife, strong ? 64f : 36f, strong ? 0.85f : 0.5f);
+            BeatRing(beat % Mathf.Max(1, layers.Song.beatsPerBar) == 0);
         }
+
+        void BeatRing(bool strong) { AddRing(strong ? strongRing : thinRing, 0f, BeatRingLife, strong ? 64f : 36f, strong ? 0.85f : 0.5f); }
 
         void Entrance() { for (int i = 0; i < 3; i++) AddRing(entranceRing, i * 0.14f, EntranceLife, 230f, 1f); }
 
