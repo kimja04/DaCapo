@@ -24,9 +24,9 @@ namespace Dacapo.Story
     public sealed class PianoDive : MonoBehaviour
     {
         const float D = PianoMosaic.D;
-        const float TitleLift = 120f;      // 제목을 화면 아래에서 띄우는 높이 (p 의 꼬리가 잘리지 않게)
-        // 넣은 글꼴은 글자 아래 여백이 글자 크기의 0.40 으로, 배치를 맞췄던 Didot Italic(0.29)보다 커서 그 차이만큼 내린다
-        const float BundledTitleDrop = 0.11f;
+        const float TitleBottomGap = 12f;  // 제목의 가장 아래(p, g 의 꼬리)와 화면 아래 사이. 화면 하단에 맞춰 쓴 것처럼 붙인다
+        // 넣은 글꼴은 글자 상자 아래(0.40)가 꼬리(0.26)보다 글자 크기의 0.14 만큼 더 비어 있어, 그만큼 상자를 더 내린다
+        const float BundledTitleSlack = 0.14f;
 
         // 카메라: x, y 는 월드, z 는 앞으로 나아간 거리 (0,0,0 에서 보면 피아노)
         Vector3 cam;
@@ -198,7 +198,7 @@ namespace Dacapo.Story
                 title.text = "Begin Again";
                 title.fontSize = 300;
             }
-            titleY = TitleLift - (BundledTitleFont != null ? BundledTitleDrop * title.fontSize : 0f);
+            titleY = TitleBottomGap - (BundledTitleFont != null ? BundledTitleSlack * title.fontSize : 0f);
             tr.gameObject.AddComponent<PianoTitleGradient>();
 
             // 사진 아래 한 줄 자막 (사진에 가까이 도착하면 떠오르고, 다음 사진으로 넘어갈 때 사라진다)
